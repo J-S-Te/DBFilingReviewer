@@ -1,0 +1,66 @@
+package review
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"dbfilingreviewer/internal/material"
+)
+
+// TestComprehensiveAPI 用途 验证全面审核独立于保护等级，离线时仍保留硬缺陷及未执行说明。
+// 参数 t 为合成 Word 接口测试上下文。
+// 返回值 无。
+func TestComprehensiveAPI(t *testing.T) {
+	token := strings.Repeat("f", 32)
+	reader, err := material.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := Handler(token, reader, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		extra string
+		code  int
+	}{
+		{"", 200}, {`"reviewProfile":"unknown",`, 400}, {`"reviewProfile":"comprehensive",`, 200},
+	} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, syntheticRequest(t, token, tc.extra))
+		if res.Code != tc.code {
+			t.Fatalf("%s: %d %s", tc.extra, res.Code, res.Body.String())
+		}
+		if tc.code != 200 {
+			continue
+		}
+		var out struct {
+			Output
+			Details *struct {
+				Status      string
+				Limitations []string
+				Reviewed    int
+			} `json:"comprehensive"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if tc.extra == "" && out.Details != nil {
+			t.Fatal("默认审核意外增加模型范围")
+		}
+		if tc.extra != "" && (out.Details == nil || out.Details.Status != "partial" || len(out.Details.Limitations) == 0 || out.Details.Reviewed == 0) {
+			t.Fatal("离线全面审核缺少逐项信息或未覆盖说明")
+		}
+		found := false
+		for _, c := range out.Coverage.Conclusions {
+			if c.Conclusion == "defect" && strings.Contains(c.Reason, "定级时间") && len(c.Evidence) > 0 {
+				found = true
+			}
+		}
+		if !found || out.Calls != 0 || len(out.Checks) != 12 {
+			t.Fatal("硬缺陷被过滤或未经授权调用模型")
+		}
+	}
+}

@@ -1,10 +1,12 @@
 # DBFilingReviewer · 等保备案材料审核
 
-基线为原平台内网 main 的 `ef0c293`。本仓库提供独立的 Go 审核服务和 Vue 3 组件库。宿主后端鉴权、读取一版案件附件并调用服务，浏览器只与宿主交互。新服务无需访问原平台数据库，不创建用户或案件表。
+基线为原平台内网 main 的 `ef0c293`。本仓库只提供 Go 审核后端、HTTP 接口、Go 客户端和离线评测工具。服务独立运行，无需访问原平台数据库，不创建用户或案件表。
+
+接入时，`Ai_Agent` 保留全部前端页面、原件预览和人工复核。平台后端鉴权后读取同一版案件附件，调用审核 API 并保存结果。浏览器只与平台交互。
 
 ## 启动和验证
 
-使用 Go 1.26、Node 24 和 pnpm 12。纯 DOCX 文本审核无需启动数据库。旧 DOC 转换、PDF 和图像处理按材料需要在服务机准备 LibreOffice Writer、Poppler、Tesseract 和中英文语言包。图像脱敏无法完成时保留核验缺口，不能依此确认通过。
+使用 Go 1.26。纯 DOCX 文本审核无需启动数据库。旧 DOC 转换、PDF 和图像处理按材料需要在服务机准备 LibreOffice Writer、Poppler、Tesseract 和中英文语言包。图像脱敏无法完成时保留核验缺口，不能依此确认通过。
 
 ```sh
 export REVIEW_SERVICE_TOKEN="$(openssl rand -hex 32)"
@@ -41,6 +43,43 @@ curl --fail-with-body http://127.0.0.1:18446/v1/audits \
 - 错误包括 400 参数或材料不合要求、401 服务鉴权失败、429 并发满、503 请求的模型通道不可用、504 执行中止。单件无法解析、模型回执部分缺失时也可能返回带缺口的快照。
 - 接口同步执行，处理时限 10 分钟。宿主负责预审排队、审核批次、同版幂等、取消、授权留痕、结果加密和复核持久化。请求重发可能产生重复调用，建议宿主使用材料摘要、名录、规则、模型配置和授权状态联合区分批次。服务不回写原平台。
 
+### 接入独立服务
+
+[HTTP 契约](api/v1/openapi.yaml) 和 [Go 类型](api/v1/contract.go) 描述同一版协议。宿主只需调用 [客户端](client/client.go)，无需导入审核引擎或读取模型配置。服务不读取宿主的文件路径，原件由宿主检查权限后流式上传。服务返回附件 ID 和原件定位信息，宿主负责校验每次预览和下载的案件访问权限。
+
+同级目录开发时，宿主可用 Go workspace 同时加载这两个模块，也可在宿主 go.mod 中按实际相对目录引用。下面的示例假定宿主位于 Ai_Agent/grade-business，独立服务与 Ai_Agent 同级。
+
+```go
+require dbfilingreviewer v0.0.0
+replace dbfilingreviewer => ../../DBFilingReviewer
+```
+
+跨仓构建时可让宿主的构建环境提供固定版本的模块目录，或直接按 HTTP 协议调用。仅运行已编译的服务时两个仓库不必位于同一台主机。两端共用审核服务凭据，模型密钥只保存在审核服务端。客户端只允许回环 HTTP 和 HTTPS，禁止重定向，审核请求不会自动重试。若出现 429，可通过 `errors.As` 取出 `*client.HTTPError` 的 Status 和 RetryAfter，结合队列和幂等策略处理。
+
+[可执行示例](examples/host/main.go) 默认不外发材料。启动服务后，另一个终端通过密钥管理工具注入相同的 REVIEW_SERVICE_TOKEN，进入本仓库运行下面的命令。输出为完整审核快照，应在有权查看原文的环境使用。
+
+```sh
+export REVIEW_URL=http://127.0.0.1:18446
+go run ./examples/host -level 2 备案表.doc 定级报告.docx
+```
+
+宿主创建 `client.New` 后可复用客户端，使用 `Ready(ctx)` 检查就绪，再调用 `Audit(ctx, req)`。每次请求的 `v1.Attachment.Body` 由宿主打开和关闭，文件名只传基本名称。示例使用固定的合成附件标识，实际对接须换成当前案件的真实附件 ID。结果的 `RawJSON` 用于宿主存档和版本比对，类型化字段供后端查询。对下一版设置 `req.Previous = snapshot.Previous()` 可保留完整的比对依据。宿主需自行区分案件及材料版本，不得跨案件复用。
+
+### 全面审核
+
+在 manifest 中增加 `"reviewProfile":"comprehensive"`，Go 客户端使用 `v1.Comprehensive`。省略时沿用原审核流程，不发起跨章复核。`level` 只表示材料中的保护等级。宿主生成同版缓存键时还要纳入 reviewProfile、附件身份和外发授权，以免把普通审核快照当作全面审核结果。
+
+- 先运行原规则、语义及授权的视觉核验，保留正式缺陷。按同一对象对照表六和 R04 的类别、级别与主存储地点。拓扑核对区分设备名称、实例编号、数量、分区和连接关系。
+- 仅授权文本且服务已配置模型时，才追加最多 4 窗跨章核验，共享单案调用与用量上限，阶段最长 15 秒。每窗正文最多 3500 字，检查 10 组业务、数据、安全职责、服务影响和定级关系，优先检查首轮仍存疑的章节。找不到两侧连续原句时保留限制说明。二次语义核对只提供线索，不得撤销确定性缺陷。
+- `comprehensive.items` 提供逐项定位。reviewed 和 unresolved 分别为明细条数和待核明细数，不能与正式问题数相加。secondaryCalls 已包含在总 calls 中。未配对、授权不足、预算耗尽或回执未验证时，查看 `comprehensive.status` 和 `limitations`。complete 表示该流程执行完成，仍应检查结论，不代表材料合格。
+- 仅以 `coverage.conclusions` 生成可裁决卡片。`comprehensive.items` 仅补充核验依据，避免重复生成补正问题。模型不可用时，已授权的请求可能返回 503，不要擅自更改授权或改按本地结论放行。
+
+### 证据和待核的判读
+
+- 报告的投运日按实际投运字段或明确的投运事件取证。建设日期、计划日期和定级日期各自核对。报告中的日期提取成功后，跨材料核对仍由同一对象的双边证据决定。
+- 模型返回了检查项但引文无法核实，保留字段级缺口。表一行业归属缺证时，唯一可定位的勾选项用于导航。同一位置、同一原因的本地与语义待核合成一张卡，勾选事实不能证明行业归属。
+- 拓扑图的分区、边界、部署、连线分别验收。完整报告四个维度且至少一项有可验证引文时，其余维度可以明确填不可读。调用回执有效仍可能有待核项。逐设备名称和数量须分别核对，按图像及设备范围结清。
+
 ## 模型接入
 
 复制 `config/filing-audit.example.json` 为不受版本管理的 `config/filing-audit.local.json`，填写实际模型名和基址，设置 REVIEW_MODEL_CONFIG 并注入密钥。示例域名不会提供真实服务。纯文本只需保留 text 并把 include_images 设为 false。新配置不自动把文本密钥发送到视觉服务。
@@ -50,37 +89,21 @@ curl --fail-with-body http://127.0.0.1:18446/v1/audits \
 - 历史单通道配置继续使用 `config/filing-audit.deepseek.example.json` 和 DEEPSEEK_API_KEY，可选 DEEPSEEK_BASE_URL、DEEPSEEK_VISION_MODEL。新旧两种配置不可混用。原有 deepseek 阶段标识保留，避免破坏历史证据和界面契约。
 - 协议扩展位置为 `internal/filingaudit/model_endpoint.go` 的 modelProtocol 和路由构造函数。其他原生协议尚未实现。新协议须独立验证鉴权、请求格式、响应计量、截断和超时，保留现有的出站授权、像素脱敏、并发和预算、证据校验。
 
-## Vue 组件
-
-在 web 目录安装锁定依赖、构建后，可通过宿主本地依赖引入 `@dbfiling/reviewer` 和 `@dbfiling/reviewer/style.css`。Vue 与 Vue Router 由宿主提供。
-
-```vue
-<script setup lang="ts">
-import { AuditResult, type AuditResponse, type FilingRuleEvidence } from '@dbfiling/reviewer'
-import '@dbfiling/reviewer/style.css'
-defineProps<{ snapshot: AuditResponse }>()
-const emit = defineEmits<{ locate: [ref: FilingRuleEvidence] }>()
-</script>
-<template>
-  <AuditResult :result="snapshot" @locate="emit('locate', $event)" />
-</template>
-```
-
-`AuditResult` 直接消费宿主转交的结果，无需案件路由。locate 返回完整原件引用，宿主据 attachmentId、Word 或 PDF 锚点定位。开启 reviewable 后监听 review 事件自行保存复核，或使用 actions 插槽。原件下载必须重新校验用户对该案件的访问权。
-
-`FilingReview`、`PrecheckPanel`、`FilingMaterialReview` 和 `FilingReviewDocument` 适用于保留原平台同源接口的宿主。其中完整审阅页需要 Vue Router、原 /api/v1/filings 下的案件、附件、预审、历史对比和人工复核接口。用 app.provide(reviewPermissionKey, 宿主权限判断函数) 提供入口权限。服务端仍须逐项鉴权。部署 Word/PDF 预览时连同构建目录下的异步 JS 和 assets/review-pdf-6.5.438 一并发布到对应静态路径。单独启动审核 API 不提供上述案件接口。
-
 ## 维护和回归
 
 ```sh
 go test -race ./...
 go vet ./...
 go build ./...
-pnpm --dir web install --frozen-lockfile
-pnpm --dir web typecheck
-pnpm --dir web test
-pnpm --dir web build
 go run ./scripts/benchmark -suite "$SYNTHETIC_SUITE" -as-of 2026-12-14
 ```
 
 评测目录的每个 case_* 需要备案表.docx、定级报告.docx、expected.json。默认离线评测，不会把未执行的模型项算作已通过。材料、密钥和评测输出留在私有工作目录。批量评测入口只允许显式授权的合成文本出站。
+
+## 构建和发布边界
+
+本仓库的 [CI](.github/workflows/ci.yml) 在 PR 和 main 推送时运行。它执行 Go 静态检查、离线规则和接口测试、竞态测试，构建镜像并核对版本。私有黄金材料、模型计费和服务器凭据不进入公共 CI。
+
+测试环境由 DBReviewerWeb 拉取本仓库最新 main 的成功推送记录。两个 PR 可并行评审。只有主平台已经发布后，平台才按通过 CI 的提交构建审核镜像，使用平台实际调用端验证合成文档，再按镜像摘要更新审核实例。发布顺序、开关和回退说明见平台的 `grade-business/deploy/filing-reviewer.md`。
+
+`GET /version` 返回服务名、API 版本与构建提交。直接运行 Go 时版本为 development。镜像启动时默认在容器内监听 18446，宿主只应映射回环端口。生产调用者可发送 `X-Reviewer-Revision` 锁定请求版本。遇到 409 应重新读取路由及任务状态，避免自动重放产生重复计费。审核响应通过同名头标明实际版本，usage 只返回计量和有限的请求标识、图像数量与摘要，industryType 用于平台行业回填。

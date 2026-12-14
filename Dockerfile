@@ -1,0 +1,26 @@
+FROM golang:1.26-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY api/ api/
+COPY cmd/reviewer/ cmd/reviewer/
+COPY internal/ internal/
+ARG REVISION
+RUN echo "$REVISION" | grep -Eq '^[a-f0-9]{40}$' && \
+    CGO_ENABLED=0 go build -trimpath -buildvcs=false \
+    -ldflags="-s -w -X dbfilingreviewer/internal/review.revision=$REVISION" \
+    -o /reviewer ./cmd/reviewer
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates fonts-noto-cjk libreoffice-writer poppler-utils poppler-data \
+    tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=build /reviewer /usr/local/bin/reviewer
+COPY config/filing-audit.deepseek.example.json /etc/reviewer/deepseek.json
+ARG REVISION
+LABEL org.opencontainers.image.revision=$REVISION
+USER 65532:65532
+ENV HOME=/tmp REVIEW_ADDR=0.0.0.0:18446
+EXPOSE 18446
+ENTRYPOINT ["/usr/local/bin/reviewer"]

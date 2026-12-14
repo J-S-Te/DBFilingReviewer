@@ -2,8 +2,6 @@
 *.local.json
 *.key
 *.pem
-web/node_modules/
-web/dist/
 scripts/benchmark/workdir/*
 scripts/benchmark/suite/
 __pycache__/
