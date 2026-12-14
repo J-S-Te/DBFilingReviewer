@@ -11,13 +11,17 @@ import (
 	"strings"
 	"time"
 
+	v1 "dbfilingreviewer/api/v1"
 	"dbfilingreviewer/internal/filingaudit"
 	"dbfilingreviewer/internal/filingpolicy"
 	"dbfilingreviewer/internal/material"
 )
 
-const maxFiles = 32
-const maxBytes = 80 << 20
+// revision 仅由镜像构建注入，开发环境不冒充已发布版本。
+var revision = "development"
+
+const maxFiles = v1.MaxAttachments
+const maxBytes = v1.MaxBytes
 
 // Handler 用途 为宿主后端提供无状态的受限审核入口，不读取案件库或浏览器会话。
 // 参数 token 为服务间密钥，reader 为材料处理器，client 为空时仅允许本地规则。
@@ -28,14 +32,26 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 	}
 	slots := make(chan struct{}, 2)
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{
+			"service": "DBFilingReviewer", "apiVersion": "v1", "revision": revision,
+		})
+	})
+	mux.HandleFunc("GET "+v1.ReadyPath, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"status":"ready"}`)
 	})
-	mux.HandleFunc("POST /v1/audits", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST "+v1.AuditPath, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
 			http.Error(w, "服务凭据无效", 401)
+			return
+		}
+		w.Header().Set("X-Reviewer-Revision", revision)
+		if expected := r.Header.Get("X-Reviewer-Revision"); expected != "" && expected != revision {
+			http.Error(w, "审核版本已变化，请重新读取路由", http.StatusConflict)
 			return
 		}
 		select {
@@ -90,13 +106,16 @@ func manifest(r *http.Request) (Input, error) {
 	var in Input
 	fields := r.MultipartForm.Value["manifest"]
 	invalid := errors.New("请核对 manifest、等级、授权及附件清单")
-	if len(fields) != 1 || len(fields[0]) > 256<<10 {
+	if len(fields) != 1 || len(fields[0]) > v1.MaxManifestBytes {
 		return in, invalid
 	}
 	dec := json.NewDecoder(strings.NewReader(fields[0]))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || in.Level < 0 || in.Level > 5 || in.AuthorizeImages && !in.AuthorizeText {
 		return in, invalid
+	}
+	if in.ReviewProfile != "" && in.ReviewProfile != v1.Comprehensive {
+		return in, errors.New("审核策略仅支持 comprehensive 或省略")
 	}
 	if len(in.Attachments) == 0 || len(in.Attachments) > maxFiles || len(r.MultipartForm.File) != len(in.Attachments) {
 		return in, invalid
@@ -121,7 +140,7 @@ func manifest(r *http.Request) (Input, error) {
 				return in, invalid
 			}
 		case "filing_form", "classification_report", filingpolicy.DirectDocumentKind, filingaudit.ExpertOpinion, filingaudit.AuthorizationLetter:
-			if file.Size > 20<<20 || (ext != ".doc" && ext != ".docx" && ext != ".pdf") {
+			if file.Size > v1.MaxDocumentBytes || (ext != ".doc" && ext != ".docx" && ext != ".pdf") {
 				return in, invalid
 			}
 		default:

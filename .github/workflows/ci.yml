@@ -1,0 +1,43 @@
+name: DBFilingReviewer CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+concurrency:
+  group: filing-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+      - name: 安装文档处理依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk libreoffice-writer \
+            poppler-utils poppler-data tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
+      - name: 编译、静态检查、离线黄金规则与接口回归
+        run: |
+          go mod verify
+          go build ./...
+          go vet ./...
+          go test -race -count=1 -timeout 15m ./...
+      - name: 验证可部署镜像和构建身份
+        run: |
+          docker build --build-arg REVISION="$GITHUB_SHA" -t reviewer:ci .
+          export REVIEW_SERVICE_TOKEN=$(openssl rand -hex 32)
+          docker run -d --name reviewer -p 127.0.0.1:18446:18446 -e REVIEW_SERVICE_TOKEN reviewer:ci
+          trap 'docker rm -f reviewer' EXIT
+          curl --retry-all-errors --retry-delay 1 --retry 5 --max-time 3 -fsS http://127.0.0.1:18446/readyz
+          curl -fsS http://127.0.0.1:18446/version |
+            jq -e --arg rev "$GITHUB_SHA" '.revision == $rev and .apiVersion == "v1"'

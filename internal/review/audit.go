@@ -2,28 +2,22 @@ package review
 
 import (
 	"context"
-	"dbfilingreviewer/internal/filingaudit"
 	"sync"
 	"time"
+
+	v1 "dbfilingreviewer/api/v1"
+	"dbfilingreviewer/internal/filingaudit"
 )
 
-type Input struct {
-	Previous        []filingaudit.AuditConclusion               `json:"previous,omitempty"`
-	Level           int                                         `json:"level"`
-	Unit            *filingaudit.Unit                           `json:"unit"`
-	Directory       map[string]filingaudit.DirectoryAuditRecord `json:"directory"`
-	AuthorizeText   bool                                        `json:"authorizeText"`
-	AuthorizeImages bool                                        `json:"authorizeImages"`
-	Attachments     []struct {
-		ID   string `json:"id"`
-		Kind string `json:"kind"`
-	} `json:"attachments"`
-}
+type Input = v1.Manifest[filingaudit.AuditConclusion]
 
 type Output struct {
-	Checks   []filingaudit.Result  `json:"checks"`
-	Issues   []filingaudit.Issue   `json:"issues"`
-	Coverage *filingaudit.Coverage `json:"coverage"`
+	IndustryType  string                           `json:"industryType,omitempty"`
+	Usage         []filingaudit.Usage              `json:"usage,omitempty"`
+	Comprehensive *filingaudit.ComprehensiveReview `json:"comprehensive,omitempty"`
+	Checks        []filingaudit.Result             `json:"checks"`
+	Issues        []filingaudit.Issue              `json:"issues"`
+	Coverage      *filingaudit.Coverage            `json:"coverage"`
 
 	Mode             string `json:"mode"`
 	Calls            int64  `json:"calls"`
@@ -38,10 +32,14 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 	docs = filingaudit.FilingReviewMaterials(docs)
 	unit := filingaudit.Unit{DirectoryUnbound: true}
 	if input.Unit != nil {
-		unit = *input.Unit
+		unit = filingaudit.Unit(*input.Unit)
+	}
+	directory := make(map[string]filingaudit.DirectoryAuditRecord, len(input.Directory))
+	for code, record := range input.Directory {
+		directory[code] = filingaudit.DirectoryAuditRecord(record)
 	}
 	plan := Plan(docs, unit)
-	plan = append(plan, filingaudit.PlanDirectoryAuditChecks(docs, input.Directory)...)
+	plan = append(plan, filingaudit.PlanDirectoryAuditChecks(docs, directory)...)
 	var batch filingaudit.BatchResult
 	var metrics Output
 	var blocked map[string]string
@@ -72,11 +70,27 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 	if len(checks) == 0 {
 		checks = filingaudit.Evaluate(docs, unit, time.Now().In(time.FixedZone("CST", 8*3600)))
 	}
+	var detail *filingaudit.ComprehensiveReview
+	callsBefore := metrics.Calls
+	if input.ReviewProfile == v1.Comprehensive {
+		var extra []filingaudit.AuditSubcheck
+		var second *filingaudit.ModelClient
+		if input.AuthorizeText {
+			second = client
+		}
+		detail, extra = filingaudit.PlanComprehensive(ctx, docs, batch, second)
+		plan = append(plan, extra...)
+	}
 	result := Publish(docs, plan, checks, batch, finished, input.Level, true, blocked)
+	if detail != nil {
+		detail.Finalize(docs, result.Coverage, metrics.Calls-callsBefore)
+		result.Comprehensive = detail
+	}
 	if input.Previous != nil {
 		result.Coverage.ComparePreviousConclusions(input.Previous)
 	}
 	result.Mode = mode
+	result.Usage = metrics.Usage
 	result.Calls = metrics.Calls
 	result.PromptTokens = metrics.PromptTokens
 	result.CompletionTokens = metrics.CompletionTokens
@@ -108,6 +122,14 @@ func observe(ctx context.Context, limits filingaudit.ModelBatchLimits, metrics *
 		}
 		mu.Lock()
 		defer mu.Unlock()
+		// 仅向平台同步计量，不把模型原文和内部跟踪载荷带入结果快照。
+		u.Content = nil
+		if trace := u.Trace; trace != nil {
+			u.Trace = &filingaudit.ModelCallTrace{
+				CallID: trace.CallID, InputDigest: trace.InputDigest, ImageCount: trace.ImageCount,
+			}
+		}
+		metrics.Usage = append(metrics.Usage, u)
 		metrics.Calls++
 		metrics.PromptTokens += u.PromptTokens
 		metrics.CompletionTokens += u.CompletionTokens

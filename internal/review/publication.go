@@ -28,7 +28,7 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	filingaudit.PublishVerifiedPersonnel(checks, docs)
 	filingaudit.ApplyProvenFieldSubchecks(checks, plan)
 	filingaudit.ApplyDirectoryAuditReceipts(checks, plan)
-	filingaudit.AttachFilingIndustry(checks, docs, batch.IndustryType)
+	industry := filingaudit.AttachFilingIndustry(checks, docs, batch.IndustryType)
 	checks = filingaudit.EnforceEvidenceBoundResults(checks)
 	batch.SubcheckPlan = plan
 	coverage := filingaudit.AuditCoverage(docs, batch, checks, finished)
@@ -47,5 +47,5 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	filingaudit.AttachWordEvidenceAnchors(docs, checks, coverage, issues)
 	filingaudit.AttachIssueSnapshots(checks, issues)
 	coverage.Conclusions = filingaudit.BuildAuditConclusionsWithResults(coverage, issues, checks, docs...)
-	return Output{Checks: checks, Coverage: coverage, Issues: issues}
+	return Output{IndustryType: industry, Checks: checks, Coverage: coverage, Issues: issues}
 }

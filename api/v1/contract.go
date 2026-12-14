@@ -1,0 +1,129 @@
+// Package v1 定义宿主与审核服务之间的 HTTP 契约，仅依赖标准库。
+package v1
+
+import (
+	"encoding/json"
+	"io"
+)
+
+const (
+	ReadyPath        = "/readyz"
+	AuditPath        = "/v1/audits"
+	Comprehensive    = "comprehensive"
+	MaxAttachments   = 32
+	MaxBytes         = 80 << 20
+	MaxDocumentBytes = 20 << 20
+	MaxManifestBytes = 256 << 10
+)
+
+// Manifest 中的历史结论由宿主原样透传，服务端按完整发布类型严格解码。
+type Manifest[C any] struct {
+	Level           int                        `json:"level"`
+	ReviewProfile   string                     `json:"reviewProfile,omitempty"`
+	AuthorizeText   bool                       `json:"authorizeText"`
+	AuthorizeImages bool                       `json:"authorizeImages"`
+	Unit            *Unit                      `json:"unit,omitempty"`
+	Directory       map[string]DirectoryRecord `json:"directory,omitempty"`
+	Previous        []C                        `json:"previous,omitzero"`
+	Attachments     []Attachment               `json:"attachments"`
+}
+
+type Request = Manifest[json.RawMessage]
+
+// Attachment 用宿主唯一 ID 关联文件。文件名和原件流只进入对应 multipart 文件段。
+type Attachment struct {
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"`
+	Filename string    `json:"-"`
+	Body     io.Reader `json:"-"`
+}
+
+type Unit struct {
+	Name, Code, District          string
+	DirectoryUnbound              bool   `json:"directoryUnbound,omitempty"`
+	DirectoryAuthorityFingerprint string `json:"directoryAuthorityFingerprint,omitempty"`
+}
+
+type DirectoryRecord struct {
+	Name, District, Affiliation, SuperiorDepartment string
+	ApprovedObjects                                 []string
+	HistoryComplete                                 bool
+}
+
+// Snapshot 是宿主查询常用字段的视图。持久化和转交组件请用 RawJSON 保留扩展字段。
+type Snapshot struct {
+	IndustryType     string               `json:"industryType,omitempty"`
+	Usage            []json.RawMessage    `json:"usage,omitempty"`
+	Mode             string               `json:"mode"`
+	Calls            int64                `json:"calls"`
+	PromptTokens     int64                `json:"promptTokens"`
+	CompletionTokens int64                `json:"completionTokens"`
+	Coverage         Coverage             `json:"coverage"`
+	Checks           []json.RawMessage    `json:"checks"`
+	Issues           []json.RawMessage    `json:"issues"`
+	Comprehensive    *ComprehensiveReview `json:"comprehensive,omitempty"`
+	RawJSON          json.RawMessage      `json:"-"`
+}
+
+type Coverage struct {
+	Status           string            `json:"status"`
+	Gaps             []json.RawMessage `json:"gaps"`
+	Conclusions      []Conclusion      `json:"conclusions"`
+	FixedConclusions []Conclusion      `json:"fixedConclusions"`
+	ConclusionDiff   json.RawMessage   `json:"conclusionDiff"`
+	VisionSkipReason string            `json:"visionSkipReason"`
+}
+
+type Conclusion struct {
+	ID         string     `json:"id"`
+	Title      string     `json:"title"`
+	CheckKey   string     `json:"checkKey"`
+	RuleIDs    []string   `json:"ruleIds"`
+	Conclusion string     `json:"conclusion"`
+	Reason     string     `json:"reason"`
+	Change     string     `json:"change"`
+	Evidence   []Evidence `json:"evidence"`
+}
+
+type Evidence struct {
+	AttachmentID     string `json:"attachmentId"`
+	FileName         string `json:"fileName"`
+	ScopeID          string `json:"scopeId"`
+	Location         string `json:"location"`
+	Quote            string `json:"quote"`
+	HighlightSnippet string `json:"highlightSnippet"`
+	AnchorRole       string `json:"anchorRole"`
+	VisualRegionID   string `json:"visualRegionId"`
+	WordAnchor       struct {
+		Paragraph, Table, Row, Column, TableIndex, RawRow, RawCol int
+	} `json:"wordAnchor"`
+	PDFAnchor json.RawMessage `json:"pdfAnchor"`
+}
+
+type ComprehensiveReview struct {
+	Status         string   `json:"status"`
+	Reviewed       int      `json:"reviewed"`
+	Unresolved     int      `json:"unresolved"`
+	SecondaryCalls int64    `json:"secondaryCalls"`
+	Limitations    []string `json:"limitations"`
+	Items          []struct {
+		ObjectID, Domain, Key, Subject, Status, Message string
+		Evidence                                        []Evidence
+	} `json:"items"`
+}
+
+// Previous 用途 读取服务器返回的完整终审条目供同案下一版本对比，保留未投影的字段。
+// 参数 无，接收者为客户端已验证快照。
+// 返回值 上版结论数组，没有问题时返回显式空数组。
+func (s *Snapshot) Previous() []json.RawMessage {
+	var original struct {
+		Coverage struct{ Conclusions []json.RawMessage }
+	}
+	if json.Unmarshal(s.RawJSON, &original) != nil {
+		return nil
+	}
+	if original.Coverage.Conclusions == nil {
+		return []json.RawMessage{}
+	}
+	return original.Coverage.Conclusions
+}
