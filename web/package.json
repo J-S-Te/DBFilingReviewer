@@ -1,0 +1,33 @@
+{
+  "name": "@dbfiling/reviewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit",
+    "build": "vite build && vue-tsc -p tsconfig.lib.json",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.69.0",
+    "docx-preview": "0.4.1",
+    "pdfjs-dist": "6.5.438",
+    "vue": "3.5.46",
+    "vue-router": "4.6.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@vitejs/plugin-vue": "6.0.11",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vue-tsc": "3.3.14"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/reviewer.js"
+    },
+    "./style.css": "./dist/reviewer.css"
+  }
+}
