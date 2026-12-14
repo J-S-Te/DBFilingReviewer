@@ -38,6 +38,6 @@ jobs:
           export REVIEW_SERVICE_TOKEN=$(openssl rand -hex 32)
           docker run -d --name reviewer -p 127.0.0.1:18446:18446 -e REVIEW_SERVICE_TOKEN reviewer:ci
           trap 'docker rm -f reviewer' EXIT
-          curl --retry-connrefused --retry 5 -fsS http://127.0.0.1:18446/readyz
+          curl --retry-all-errors --retry-delay 1 --retry 5 --max-time 3 -fsS http://127.0.0.1:18446/readyz
           curl -fsS http://127.0.0.1:18446/version |
             jq -e --arg rev "$GITHUB_SHA" '.revision == $rev and .apiVersion == "v1"'
