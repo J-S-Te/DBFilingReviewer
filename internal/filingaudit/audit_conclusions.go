@@ -17,6 +17,8 @@ type AuditConclusion struct {
 	dataSheet           physicalDataSheet
 	tableFact           conclusionTableFact
 	qualityFactConflict bool
+	storageGapOnly      bool
+	preferredEvidence   []Evidence
 	placeholder         bool
 
 	ID                 string                `json:"id"`
@@ -24,6 +26,7 @@ type AuditConclusion struct {
 	DomainLabel        string                `json:"domainLabel"`
 	Title              string                `json:"title"`
 	Conclusion         string                `json:"conclusion"`
+	ReviewKind         string                `json:"reviewKind,omitempty"`
 	Change             string                `json:"change,omitempty"`
 	PreviousConclusion string                `json:"previousConclusion,omitempty"`
 	Reason             string                `json:"reason"`
@@ -62,7 +65,7 @@ func BuildAuditConclusions(coverage *Coverage, issues []Issue, docs ...Document)
 	return buildAuditConclusions(coverage, issues, nil, docs)
 }
 
-// buildAuditConclusions 用途 生成审核卡片及原件查阅入口。
+// buildAuditConclusions 用途 按具体检查事项和同源证据归并卡片，生成原件查阅入口。
 // 参数 coverage、issues、checks 为终审覆盖、问题和规则回执，docs 为本批原件。
 // 返回值 按规则顺序发布的统一结论。
 func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, docs []Document) []AuditConclusion {
@@ -123,6 +126,24 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	}
 	add := func(item AuditConclusion) {
 		switch item.CheckKey {
+		case "core_commission_date", "report_commission_date", "form_report_commission_date":
+			item.Title = "投入运行日期"
+		case "report_physical_environment":
+			item.Title = "物理部署环境与网络管理责任"
+		case "report_equipment_deployment":
+			item.Title = "设备部署与分区"
+		case unitLeadResponsibilityField:
+			item.Title = "单位负责人分管网络安全职责"
+		case "filing_directory_credit", "filing_unit_name":
+			item.Title = "单位名称与名录匹配"
+		case "filing_directory_approved_objects":
+			item.Title = "历史备案与累计对象数"
+		case "filing_table_6_count":
+			item.Title = "表六适用性和张数"
+		case filingFormBranchPrefix + "personal_selection":
+			item.Title = "表六个人信息涉及情况"
+		case filingInternalFlowField:
+			item.Title = "表六内部流转与接收方归属"
 		case "report_data_system_scope":
 			item.Title = "承载数据的系统范围"
 		case "report_data_storage_location":
@@ -281,6 +302,7 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 			owner: owners.owner(anchors.bind([]Evidence{{AttachmentID: gap.AttachmentID,
 				FileName: gap.FileName, ScopeID: gap.ScopeID}}), gap.SubcheckScopeKey, "")})
 	}
+	roles := newEvidenceMaterialKinds(docs)
 	if coverage.Quality != nil {
 		for _, finding := range coverage.Quality.Findings {
 			domain, label := auditConclusionQualityDomain(finding.Category)
@@ -305,6 +327,10 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 			if conclusion == "pending" {
 				item.Blocker = "manual"
 			}
+			item.owner = owners.owner(item.Evidence, "", "")
+			if attachFieldAdvisory(result, item, coverage.Subchecks, roles) {
+				continue
+			}
 			markConflict(&item)
 			add(item)
 		}
@@ -319,11 +345,13 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	result = deduplicateConclusionsByCheckKey(result)
 	result = deduplicateConclusionsByFact(result)
 	result = deduplicateConclusionsByCanonicalFingerprint(result)
+	result = consolidateDataFlowCards(result)
 	result = consolidateObjectBlockers(result)
-	roles := newEvidenceMaterialKinds(docs)
 	addConclusionNavigation(result, docs, anchors)
 	result = consolidateTopologyConclusionCards(result, checks)
+	result = reconcileAssetScopeCards(result, coverage)
 	result = consolidateDataSheetCards(result, anchors)
+	result = coverage.Comprehensive.publishComprehensive(result, anchors)
 	for i := range result {
 		item := &result[i]
 		item.Evidence = roles.markBilateral(item.Evidence)
@@ -730,23 +758,38 @@ func deduplicateConclusionsByCheckKey(items []AuditConclusion) []AuditConclusion
 // 返回值 保留最精准一条并合并来源、证据和规则编号。
 func deduplicateConclusionsByFact(items []AuditConclusion) []AuditConclusion {
 	result := make([]AuditConclusion, 0, len(items))
+outer:
 	for _, item := range items {
-		match := -1
 		for index := range result {
 			prior := &result[index]
-			if !sameConclusionFact(*prior, item) {
+			operation := samePendingOperationDate(*prior, item)
+			if !operation && !sameConclusionFact(*prior, item) {
 				continue
 			}
-			match = index
-			break
+			mergeConclusionFacts(prior, item)
+			if operation {
+				prior.Title = "投入运行日期"
+				prior.Reason = "请核对报告中本系统正式上线或实际投入运行的日期，与备案表表二 08 对照。建设或委托日期不能代替投运日期。"
+			}
+			continue outer
 		}
-		if match < 0 {
-			result = append(result, item)
-			continue
-		}
-		mergeConclusionFacts(&result[match], item)
+		result = append(result, item)
 	}
 	return result
+}
+
+// samePendingOperationDate 用途 仅对已配对对象的报告缺少投运实填依据和双边缺证合并提示。
+// 参数 a、b 为终审候选卡，具有相同对象和各自原件坐标。
+// 返回值 两卡代表同一待确认日期且没有实质冲突时为真。
+func samePendingOperationDate(a, b AuditConclusion) bool {
+	if a.CheckKey == "report_commission_date" {
+		a, b = b, a
+	}
+	return a.CheckKey == "core_commission_date" && b.CheckKey == "report_commission_date" &&
+		a.Conclusion == "pending" && b.Conclusion == "pending" && a.owner != "" &&
+		a.owner != ambiguousObjectOwner && a.owner == b.owner &&
+		strings.Contains(a.Reason, "待核实定级报告的实填投入运行日期") &&
+		!containsAny(b.Reason, "不一致", "冲突", "矛盾", "多个日期")
 }
 
 // sameConclusionFact 用途 判断两个规则输出是否描述同一处事实。

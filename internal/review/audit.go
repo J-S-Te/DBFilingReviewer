@@ -43,6 +43,7 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 	var batch filingaudit.BatchResult
 	var metrics Output
 	var blocked map[string]string
+	comprehensive := input.ReviewProfile == v1.Comprehensive
 	mode := "local"
 	finished := false
 	if input.AuthorizeText && client != nil {
@@ -61,6 +62,13 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 		finished = err == nil && batch.RecoverableReviewGap() == nil && len(batch.Checks) > 0
 		quality, qerr := client.ReviewQuality(ctx, docs)
 		batch.Quality = &quality
+		if comprehensive && err == nil && batch.Relations == nil && ctx.Err() == nil {
+			before := metrics.Calls
+			batch.Relations = client.ReviewRelations(ctx, docs, batch.Coverage)
+			if batch.Relations != nil {
+				batch.Relations.SecondaryCalls = metrics.Calls - before
+			}
+		}
 		mode = "partial"
 		if finished && qerr == nil && (quality.Status == "complete" || quality.Status == "disabled" || quality.Status == "skipped") {
 			mode = "model"
@@ -70,21 +78,9 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 	if len(checks) == 0 {
 		checks = filingaudit.Evaluate(docs, unit, time.Now().In(time.FixedZone("CST", 8*3600)))
 	}
-	var detail *filingaudit.ComprehensiveReview
-	callsBefore := metrics.Calls
-	if input.ReviewProfile == v1.Comprehensive {
-		var extra []filingaudit.AuditSubcheck
-		var second *filingaudit.ModelClient
-		if input.AuthorizeText {
-			second = client
-		}
-		detail, extra = filingaudit.PlanComprehensive(ctx, docs, batch, second)
-		plan = append(plan, extra...)
-	}
-	result := Publish(docs, plan, checks, batch, finished, input.Level, true, blocked)
-	if detail != nil {
-		detail.Finalize(docs, result.Coverage, metrics.Calls-callsBefore)
-		result.Comprehensive = detail
+	result := Publish(docs, plan, checks, batch, finished, input.Level, true, blocked, comprehensive)
+	if mode == "model" && result.Comprehensive != nil && result.Comprehensive.Status == "partial" {
+		mode = "partial"
 	}
 	if input.Previous != nil {
 		result.Coverage.ComparePreviousConclusions(input.Previous)

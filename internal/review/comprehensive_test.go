@@ -3,6 +3,7 @@ package review
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -36,21 +37,18 @@ func TestComprehensiveAPI(t *testing.T) {
 		if tc.code != 200 {
 			continue
 		}
-		var out struct {
-			Output
-			Details *struct {
-				Status      string
-				Limitations []string
-				Reviewed    int
-			} `json:"comprehensive"`
-		}
+		var out Output
 		if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
 			t.Fatal(err)
 		}
-		if tc.extra == "" && out.Details != nil {
+		if out.Coverage == nil || !reflect.DeepEqual(out.Comprehensive, out.Coverage.Comprehensive) {
+			t.Fatal("全面审核回执与终审快照不一致")
+		}
+		if tc.extra == "" && out.Comprehensive != nil {
 			t.Fatal("默认审核意外增加模型范围")
 		}
-		if tc.extra != "" && (out.Details == nil || out.Details.Status != "partial" || len(out.Details.Limitations) == 0 || out.Details.Reviewed == 0) {
+		if detail := out.Comprehensive; tc.extra != "" && (detail == nil || !detail.Published ||
+			detail.Status != "partial" || len(detail.Limitations) == 0 || detail.Reviewed == 0) {
 			t.Fatal("离线全面审核缺少逐项信息或未覆盖说明")
 		}
 		found := false

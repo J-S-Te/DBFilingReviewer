@@ -14,9 +14,11 @@ func Plan(docs []filingaudit.Document, unit filingaudit.Unit) []filingaudit.Audi
 // Publish 用途 以生产证据门控公布本地或模型回执。
 // 参数 docs、plan、checks、batch 为原件、本地计划、审核结果和覆盖账本。
 // 参数 finished 表示模型合规阶段完成，level 为备案等级，locate 开启引文定位，blocked 记录已由本地处理的规则。
+// 参数 comprehensive 指定是否合并逐项和跨章核对回执。
 // 返回值 当前覆盖和统一终态结论。
 func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, checks []filingaudit.Result,
 	batch filingaudit.BatchResult, finished bool, level int, locate bool, blocked map[string]string,
+	comprehensive bool,
 ) Output {
 	var missing []filingaudit.Rule
 	if len(batch.Checks) != 0 {
@@ -24,6 +26,12 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	}
 	filingaudit.AppendLocalTopologyEvidence(checks, docs)
 	plan = append(plan, filingaudit.PlanInterconnectionSubchecks(docs, batch.TopologyObservations)...)
+	var detail *filingaudit.ComprehensiveReview
+	if comprehensive {
+		var extra []filingaudit.AuditSubcheck
+		detail, extra = filingaudit.PlanComprehensive(docs, batch)
+		plan = append(plan, extra...)
+	}
 	filingaudit.ApplyProvenDateSubchecks(checks, plan, docs)
 	filingaudit.PublishVerifiedPersonnel(checks, docs)
 	filingaudit.ApplyProvenFieldSubchecks(checks, plan)
@@ -46,6 +54,13 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	}
 	filingaudit.AttachWordEvidenceAnchors(docs, checks, coverage, issues)
 	filingaudit.AttachIssueSnapshots(checks, issues)
-	coverage.Conclusions = filingaudit.BuildAuditConclusionsWithResults(coverage, issues, checks, docs...)
-	return Output{IndustryType: industry, Checks: checks, Coverage: coverage, Issues: issues}
+	if detail != nil {
+		detail.Publish(docs, coverage, issues, checks, level)
+	} else {
+		coverage.Conclusions = filingaudit.BuildAuditConclusionsWithResults(coverage, issues, checks, docs...)
+	}
+	return Output{
+		IndustryType: industry, Comprehensive: coverage.Comprehensive,
+		Checks: checks, Coverage: coverage, Issues: issues,
+	}
 }

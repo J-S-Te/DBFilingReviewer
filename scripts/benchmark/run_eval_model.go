@@ -293,7 +293,8 @@ func runTextOnlyCase(ctx context.Context, client *filingaudit.ModelClient, sampl
 	if len(checks) == 0 {
 		checks = filingaudit.Evaluate(sample.docs, unit, asOf)
 	}
-	published := review.Publish(sample.docs, plan, checks, batch, finished, level, client.EvidenceLocationEnabled(), blocked)
+	published := review.Publish(sample.docs, plan, checks, batch, finished, level,
+		client.EvidenceLocationEnabled(), blocked, true)
 	coverage, conclusions := published.Coverage, published.Coverage.Conclusions
 	usage.QualityBeforeReview = qualityAdvisoryCount(batch.Quality)
 	usage.QualityAfterReview = qualityAdvisoryCount(coverage.Quality)

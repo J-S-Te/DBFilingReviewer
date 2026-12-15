@@ -66,23 +66,39 @@ type Snapshot struct {
 }
 
 type Coverage struct {
-	Status           string            `json:"status"`
-	Gaps             []json.RawMessage `json:"gaps"`
-	Conclusions      []Conclusion      `json:"conclusions"`
-	FixedConclusions []Conclusion      `json:"fixedConclusions"`
-	ConclusionDiff   json.RawMessage   `json:"conclusionDiff"`
-	VisionSkipReason string            `json:"visionSkipReason"`
+	Comprehensive    *ComprehensiveReview `json:"comprehensive,omitempty"`
+	Status           string               `json:"status"`
+	Gaps             []json.RawMessage    `json:"gaps"`
+	Conclusions      []Conclusion         `json:"conclusions"`
+	FixedConclusions []Conclusion         `json:"fixedConclusions"`
+	ConclusionDiff   json.RawMessage      `json:"conclusionDiff"`
+	VisionSkipReason string               `json:"visionSkipReason"`
+}
+
+// CitationPreview 仅保留卡片展示所需的代表性出处，完整证据仍由结论提供。
+type CitationPreview struct {
+	Evidence        []Evidence       `json:"evidence,omitempty"`
+	ReviewLocations []ReviewLocation `json:"reviewLocations,omitempty"`
+}
+
+// ReviewLocation 标明需要人工核对的原件范围。
+type ReviewLocation struct {
+	Evidence
+	Label string `json:"label"`
 }
 
 type Conclusion struct {
-	ID         string     `json:"id"`
-	Title      string     `json:"title"`
-	CheckKey   string     `json:"checkKey"`
-	RuleIDs    []string   `json:"ruleIds"`
-	Conclusion string     `json:"conclusion"`
-	Reason     string     `json:"reason"`
-	Change     string     `json:"change"`
-	Evidence   []Evidence `json:"evidence"`
+	ReviewKind      string           `json:"reviewKind,omitempty"`
+	CitationPreview *CitationPreview `json:"citationPreview,omitempty"`
+	ReviewLocations []ReviewLocation `json:"reviewLocations,omitempty"`
+	ID              string           `json:"id"`
+	Title           string           `json:"title"`
+	CheckKey        string           `json:"checkKey"`
+	RuleIDs         []string         `json:"ruleIds"`
+	Conclusion      string           `json:"conclusion"`
+	Reason          string           `json:"reason"`
+	Change          string           `json:"change"`
+	Evidence        []Evidence       `json:"evidence"`
 }
 
 type Evidence struct {
@@ -101,12 +117,16 @@ type Evidence struct {
 }
 
 type ComprehensiveReview struct {
-	Status         string   `json:"status"`
-	Reviewed       int      `json:"reviewed"`
-	Unresolved     int      `json:"unresolved"`
-	SecondaryCalls int64    `json:"secondaryCalls"`
-	Limitations    []string `json:"limitations"`
-	Items          []struct {
+	RelationTotal   int      `json:"relationTotal,omitempty"`
+	RelationChecked int      `json:"relationChecked,omitempty"`
+	RelationPending int      `json:"relationPending,omitempty"`
+	Published       bool     `json:"published,omitempty"`
+	Status          string   `json:"status"`
+	Reviewed        int      `json:"reviewed"`
+	Unresolved      int      `json:"unresolved"`
+	SecondaryCalls  int64    `json:"secondaryCalls"`
+	Limitations     []string `json:"limitations"`
+	Items           []struct {
 		ObjectID, Domain, Key, Subject, Status, Message string
 		Evidence                                        []Evidence
 	} `json:"items"`

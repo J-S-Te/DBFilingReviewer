@@ -376,17 +376,19 @@ func semanticFactRole(field, raw string, ref Evidence, src preparedSource, useSi
 		unit, _ := uniqueSemanticCoreValue(doc, unitComparisonReadings(doc), unitComparisonNameKey)
 		return (unit == "" || unitComparisonNameKey(raw) != unit) && reportDataRoleQuoted(raw, ref.Quote)
 	case "report_data_storage_location":
-		if src.Prompt.Metadata.SectionCode == "R02" {
-			return !nonPrimaryStorage.MatchString(ref.Quote) && containsOne(raw, []string{"平台", "云", "机房", "中心", "园区", "机柜", "服务器区"})
-		}
-		if !reportStoragePlace.MatchString(raw) || nonPrimaryStorage.MatchString(raw) {
+		// R02 需要联读部署与数据库两处原文，由 mergedReportStorage 统一核验。
+		if src.Prompt.Metadata.SectionCode != "R04" || !reportStoragePlace.MatchString(raw) {
 			return false
 		}
 		if clause := reportStorageClause(src.Prompt.Text); clause != "" {
-			return strings.Contains(comparable(clause), comparable(raw))
+			return specificStorageClause(clause) && strings.Contains(ref.Quote, clause) &&
+				strings.Contains(comparable(clause), comparable(raw))
 		}
-		return src.Prompt.Metadata.SubsectionCode == "R04-03" && !nonPrimaryStorage.MatchString(ref.Quote) &&
-			!containsOne(ref.Quote, []string{"计划", "备份", "预计", "拟将", "示例", "待核"})
+		// 独立小节可只填地点，不能从部署、处理或备份语句中截取一个平台名。
+		return src.Prompt.Metadata.SubsectionCode == "R04-03" &&
+			comparable(src.Prompt.Text) == comparable(raw) && carriedReportStoragePlace(raw) != "" &&
+			!nonPrimaryStorage.MatchString(raw) &&
+			!containsOne(raw, []string{"部署", "处理", "计划", "备份", "预计", "拟将", "示例", "待核"})
 	case "report_business_data_volume":
 		return src.Prompt.Metadata.SectionCode == "R06" ||
 			reportDataVolumeClause(ref.Quote) != "" && semanticScaleQuantity.MatchString(raw)
@@ -423,13 +425,19 @@ func reportDataRoleQuoted(name, quote string) bool {
 	for _, clause := range strings.FieldsFunc(quote, func(r rune) bool {
 		return strings.ContainsRune("，,；;。\n", r)
 	}) {
-		if strings.Contains(comparable(clause), name) &&
-			containsOne(clause, []string{"数据安全", "数据管理", "数据保护", "数据处理"}) &&
-			containsOne(clause, []string{"负责", "职责", "承担", "责任部门", "主管"}) {
+		if strings.Contains(comparable(clause), name) && hasDataDuty(clause) {
 			return true
 		}
 	}
 	return false
+}
+
+// hasDataDuty 用途 识别需要核对主体的数据管理职责陈述，避免将未核对的分工当作报告未提及。
+// 参数 clause 是原文中的完整分句。
+// 返回值 同时出现数据职责领域和责任关系时为真。
+func hasDataDuty(clause string) bool {
+	return containsOne(clause, []string{"数据安全", "数据管理", "数据保护", "数据处理"}) &&
+		containsOne(clause, []string{"负责", "职责", "承担", "责任部门", "主管"})
 }
 
 // semanticFactReceipt 用途 对模型事实逐条取证，证据不足时保留待核且不构造单边冲突。
@@ -440,7 +448,7 @@ func semanticFactReceipt(spec checkpointRegistration, raw []json.RawMessage, job
 ) (semanticReceipt, []value) {
 	result := Result{RuleID: spec.RuleID, Status: "manual", CheckKeys: []string{spec.CheckpointID},
 		Message: "请核对原件中本项的实填内容；目前无法确认引用位置或字段对应关系。"}
-	if job.compact {
+	if job.compact || spec.CheckpointID == "report_commission_date" {
 		result.Message = compactReviewMessage(spec.CheckpointID, result.Message)
 	}
 	var facts []value
@@ -456,6 +464,12 @@ func semanticFactReceipt(spec checkpointRegistration, raw []json.RawMessage, job
 		if spec.CheckpointID == reportDataResponsibilityField {
 			if proof := reportDataUnitProof(job); proof.source.AttachmentID != "" {
 				result.Evidence = []Evidence{proof.source}
+				if refs := filingDutyEvidence(job, proof); len(refs) != 0 {
+					result.Status = "pass"
+					result.Message = "报告已明确责任单位，表六各分类单元均已填写数据安全责任部门和负责人。"
+					result.Evidence = append(result.Evidence, refs...)
+					return semanticReceipt{spec, result, false}, nil
+				}
 				result.Message = "报告已明确「" + proof.text +
 					"」承担本对象的数据安全责任。请核实具体负责数据安全管理的部门及分工。"
 				return semanticReceipt{spec, result, false}, nil
@@ -770,6 +784,10 @@ func semanticManualJudgment(result Result, spec checkpointRegistration, item aiI
 	index map[string]preparedSource,
 ) Result {
 	if item.RuleID != spec.RuleID || item.CheckKey != spec.CheckpointID {
+		return result
+	}
+	// 投运日期的角色和原文只能由事实校验确认，不能让自由说明重新绑定其他日期。
+	if spec.CheckpointID == "report_commission_date" {
 		return result
 	}
 	for _, finding := range item.Findings[:min(64, len(item.Findings))] {

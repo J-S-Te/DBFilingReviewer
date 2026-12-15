@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -73,8 +74,14 @@ func TestHostSDK(t *testing.T) {
 		if snapshot.Mode != "local" || snapshot.Calls != 0 || snapshot.Comprehensive == nil || snapshot.Comprehensive.Status != "partial" || len(snapshot.Checks) != 12 {
 			t.Fatal("宿主未取得离线全面审核完整结果")
 		}
+		if !snapshot.Comprehensive.Published || !reflect.DeepEqual(snapshot.Comprehensive, snapshot.Coverage.Comprehensive) {
+			t.Fatal("客户端未保留已发布的全面审核明细")
+		}
 		found := false
 		for _, item := range snapshot.Coverage.Conclusions {
+			if item.Conclusion == "pending" && item.ReviewKind == "" {
+				t.Fatal("全面审核待核卡未保留分类")
+			}
 			for _, ref := range item.Evidence {
 				if item.Conclusion == "defect" && ref.AttachmentID == "form" && ref.WordAnchor.Paragraph > 0 {
 					found = true

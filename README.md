@@ -1,6 +1,6 @@
 # DBFilingReviewer · 等保备案材料审核
 
-基线为原平台内网 main 的 `ef0c293`。本仓库只提供 Go 审核后端、HTTP 接口、Go 客户端和离线评测工具。服务独立运行，无需访问原平台数据库，不创建用户或案件表。
+备案审核引擎与原平台 `024eb05` 版本同步。本仓库只提供 Go 审核后端、HTTP 接口、Go 客户端和离线评测工具。服务独立运行，无需访问原平台数据库，不创建用户或案件表。
 
 接入时，`Ai_Agent` 保留全部前端页面、原件预览和人工复核。平台后端鉴权后读取同一版案件附件，调用审核 API 并保存结果。浏览器只与平台交互。
 
@@ -69,9 +69,11 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 
 在 manifest 中增加 `"reviewProfile":"comprehensive"`，Go 客户端使用 `v1.Comprehensive`。省略时沿用原审核流程，不发起跨章复核。`level` 只表示材料中的保护等级。宿主生成同版缓存键时还要纳入 reviewProfile、附件身份和外发授权，以免把普通审核快照当作全面审核结果。
 
-- 先运行原规则、语义及授权的视觉核验，保留正式缺陷。按同一对象对照表六和 R04 的类别、级别与主存储地点。拓扑核对区分设备名称、实例编号、数量、分区和连接关系。
-- 仅授权文本且服务已配置模型时，才追加最多 4 窗跨章核验，共享单案调用与用量上限，阶段最长 15 秒。每窗正文最多 3500 字，检查 10 组业务、数据、安全职责、服务影响和定级关系，优先检查首轮仍存疑的章节。找不到两侧连续原句时保留限制说明。二次语义核对只提供线索，不得撤销确定性缺陷。
+- 先运行本地规则、语义及授权的视觉核验，保留正式缺陷。个人信息处理事实、跨材料声明冲突和定级论证分开核对。按同一对象对照表六和 R04 的类别、级别与主存储地点。拓扑核对区分设备名称、实例编号、数量、分区和连接关系。
+- 已授权文本且服务已配置模型时，才追加最多 4 窗跨章核验，共享单案调用与用量上限，阶段最长 15 秒。每窗正文最多 3500 字，每个对象计划检查 10 组业务、数据、安全职责、服务影响和定级关系，优先检查首轮仍存疑的章节。找不到两侧连续原句时保留限制说明。二次语义核对只提供线索，不得撤销确定性缺陷。
+- 顶层 `comprehensive` 和 `coverage.comprehensive` 表示同一次终审。published 表示明细已参与发布。跨章计划数、已核对和存疑数分别取 relationTotal、relationChecked、relationPending，未执行部分不计入通过。
 - `comprehensive.items` 提供逐项定位。reviewed 和 unresolved 分别为明细条数和待核明细数，不能与正式问题数相加。secondaryCalls 已包含在总 calls 中。未配对、授权不足、预算耗尽或回执未验证时，查看 `comprehensive.status` 和 `limitations`。complete 表示该流程执行完成，仍应检查结论，不代表材料合格。
+- `reviewKind` 区分材料待核、外部待查与技术未完成。优先使用 `citationPreview` 的原件证据和待核位置展示至多四个定位入口，完整出处保存在结论的 `evidence` 与 `reviewLocations` 中。
 - 仅以 `coverage.conclusions` 生成可裁决卡片。`comprehensive.items` 仅补充核验依据，避免重复生成补正问题。模型不可用时，已授权的请求可能返回 503，不要擅自更改授权或改按本地结论放行。
 
 ### 证据和待核的判读
@@ -86,10 +88,13 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 
 - text 和 vision 可分别选 `openai-compatible` 或 `deepseek`。每个通道都须明确指定 provider、base_url、model。地址为包含所需版本前缀的 HTTPS 基址或完整的 /chat/completions 地址，本机测试可用 HTTP 回环 IP。禁用重定向，禁止 URL 中携带凭据和查询参数。
 - 使用非流式 Chat Completions，要求返回单个 choices、message.content 中的 JSON 文本和 finish_reason。视觉端需接受 image_url 的 data URI。兼容模式省略 thinking、reasoning_effort 和专有图像 detail。json_mode、supports_seed、omit_sampling 默认关闭。token_field 支持 max_tokens 和 max_completion_tokens。按实际模型能力设置，供应商不支持时不要强开 JSON 模式或 seed。
+- 官方 DeepSeek 示例使用 `DeepSeek-V4.1-Flash` 全名，客户端通过官方模型列表解析唯一 ID。解析失败时保留错误，不自动切换模型。兼容网关按所配置的模型标识调用。
 - 历史单通道配置继续使用 `config/filing-audit.deepseek.example.json` 和 DEEPSEEK_API_KEY，可选 DEEPSEEK_BASE_URL、DEEPSEEK_VISION_MODEL。新旧两种配置不可混用。原有 deepseek 阶段标识保留，避免破坏历史证据和界面契约。
 - 协议扩展位置为 `internal/filingaudit/model_endpoint.go` 的 modelProtocol 和路由构造函数。其他原生协议尚未实现。新协议须独立验证鉴权、请求格式、响应计量、截断和超时，保留现有的出站授权、像素脱敏、并发和预算、证据校验。
 
 ## 维护和回归
+
+服务启动及健康探针均不发起模型推理。仅在明确授权外发和计费后，才可单独调用 `reviewer filing-model-smoke` 验证官方 DeepSeek 文本与视觉通道，或调用 `reviewer filing-topology-vision-smoke` 验证合成拓扑图和正文的对应关系。两条命令使用服务模型配置，完成后退出。
 
 ```sh
 go test -race ./...
@@ -106,4 +111,4 @@ go run ./scripts/benchmark -suite "$SYNTHETIC_SUITE" -as-of 2026-12-14
 
 测试环境由 DBReviewerWeb 拉取本仓库最新 main 的成功推送记录。两个 PR 可并行评审。只有主平台已经发布后，平台才按通过 CI 的提交构建审核镜像，使用平台实际调用端验证合成文档，再按镜像摘要更新审核实例。发布顺序、开关和回退说明见平台的 `grade-business/deploy/filing-reviewer.md`。
 
-`GET /version` 返回服务名、API 版本与构建提交。直接运行 Go 时版本为 development。镜像启动时默认在容器内监听 18446，宿主只应映射回环端口。生产调用者可发送 `X-Reviewer-Revision` 锁定请求版本。遇到 409 应重新读取路由及任务状态，避免自动重放产生重复计费。审核响应通过同名头标明实际版本，usage 只返回计量和有限的请求标识、图像数量与摘要，industryType 用于平台行业回填。
+`GET /version` 返回服务名、API 版本与构建提交。直接运行 Go 时版本为 development。镜像启动时默认在容器内监听 18446，宿主只应映射回环端口。生产调用者可发送 `X-Reviewer-Revision` 锁定请求版本。版本不一致时服务在读取材料前返回 409，宿主应重新读取路由及任务状态，避免自动重放产生重复计费。审核响应通过同名头标明实际版本，usage 只返回计量和有限的请求标识、图像数量与摘要，industryType 用于平台行业回填。
