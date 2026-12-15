@@ -116,7 +116,7 @@ func semanticCoreMatrixWithDatePolicy(object semanticObject, useSignature bool) 
 
 // compareCoreField 用途 只比较同一对象的双方唯一原件值及可跳转位置。
 // 参数 item、field、formDoc、reportDoc 为回执、字段和两个原件，useSignature 控制报告日期回退。
-// 返回值 无，缺一侧依据保持待核。
+// 返回值 无，实际存在的字段缺一侧依据保持待核，未设的可选比较标为不适用。
 func compareCoreField(item *AuditSubcheck, field semanticCoreField, formDoc, reportDoc Document, useSignature bool) {
 	reportValues := field.read(reportDoc)
 	signedDate := field.key == "core_classification_date" && useSignature && len(reportValues) == 0
@@ -138,6 +138,11 @@ func compareCoreField(item *AuditSubcheck, field semanticCoreField, formDoc, rep
 		}
 	}
 	if field.key == "core_commission_date" && right == "" {
+		if dateValue(left) != "" && reportOmitsCommissionDate(reportDoc) {
+			item.Status = "not_applicable"
+			item.Message = "备案表已填写投入运行日期，报告未声明同口径日期，跨材料比对不适用。"
+			return
+		}
 		name, _ := uniqueSemanticCoreValue(formDoc, coreObjectNames(formDoc), dateObjectName)
 		if planned, ok := matchingCommissionWindow(formDoc, reportDoc, name); ok {
 			item.Status, item.Message, item.Evidence = "checked", planned.statement, planned.finding.Evidence
@@ -306,7 +311,7 @@ func semanticReportSignatureDates(doc Document) []value {
 			}
 			line = actual[i+1]
 		}
-		dates = append(dates, value{day, doc.evidenceAt(line.Location, evidenceQuote(fieldText(line.Text)))})
+		dates = append(dates, value{day, doc.evidenceAt(line.Location, dateEvidenceQuote(fieldText(line.Text)))})
 	}
 	if len(dates) == 0 {
 		if date, found := semanticTrailingSignatureDate(doc, sections); found {
@@ -327,13 +332,13 @@ func semanticTrailingSignatureDate(doc Document, sections []string) (value, bool
 			continue
 		}
 		prior := doc.Lines[i-1]
-		if sections[i] != "R14" || sections[i-1] != "R14" || !reportStandaloneDate.MatchString(text) ||
+		day := dateValue(text)
+		if day == "" || sections[i] != "R14" || sections[i-1] != "R14" ||
 			!hasNamedSealText(prior.Text) || originalWordAnchor(line).Table != 0 {
 			return value{}, false
 		}
-		day := dateValue(text)
 		ref, ok := semanticOriginalAnchor(doc, doc.evidenceAt(line.Location, text))
-		return value{day, ref}, ok && day != ""
+		return value{day, ref}, ok
 	}
 	return value{}, false
 }

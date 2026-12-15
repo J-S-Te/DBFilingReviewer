@@ -166,27 +166,33 @@ components:
             conclusions: {type: array, nullable: true, items: {$ref: '#/components/schemas/Conclusion'}}
             fixedConclusions: {type: array, items: {$ref: '#/components/schemas/Conclusion'}}
             conclusionDiff: {type: object}
-        comprehensive:
-          type: object
-          required: [status, reviewed, unresolved, secondaryCalls, items]
-          properties:
-            status: {type: string, enum: [complete, partial]}
-            reviewed: {type: integer}
-            unresolved: {type: integer}
-            secondaryCalls: {type: integer, format: int64}
-            limitations: {type: array, items: {type: string}}
-            items:
-              type: array
-              items:
-                type: object
-                properties:
-                  objectId: {type: string}
-                  domain: {type: string}
-                  key: {type: string}
-                  subject: {type: string}
-                  status: {type: string, enum: [checked, defect, pending]}
-                  message: {type: string}
-                  evidence: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/Evidence'}}
+            comprehensive: {$ref: '#/components/schemas/ComprehensiveReview'}
+        comprehensive: {$ref: '#/components/schemas/ComprehensiveReview'}
+    ComprehensiveReview:
+      type: object
+      required: [status, reviewed, unresolved, secondaryCalls, items]
+      properties:
+        status: {type: string, enum: [complete, partial]}
+        published: {type: boolean}
+        relationTotal: {type: integer}
+        relationChecked: {type: integer}
+        relationPending: {type: integer}
+        reviewed: {type: integer}
+        unresolved: {type: integer}
+        secondaryCalls: {type: integer, format: int64}
+        limitations: {type: array, items: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              objectId: {type: string}
+              domain: {type: string}
+              key: {type: string}
+              subject: {type: string}
+              status: {type: string, enum: [checked, defect, pending, attention]}
+              message: {type: string}
+              evidence: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/Evidence'}}
     Conclusion:
       type: object
       properties:
@@ -194,10 +200,24 @@ components:
         checkKey: {type: string}
         ruleIds: {type: array, items: {type: string}}
         conclusion: {type: string}
+        reviewKind: {type: string, enum: [material, external, technical]}
+        reviewLocations: {type: array, items: {$ref: '#/components/schemas/ReviewLocation'}}
+        citationPreview:
+          type: object
+          description: 超过四个出处时提供的展示预览，原文证据和待核位置合计至多四个。
+          properties:
+            evidence: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/Evidence'}}
+            reviewLocations: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/ReviewLocation'}}
         title: {type: string}
         reason: {type: string}
         change: {type: string}
         evidence: {type: array, items: {$ref: '#/components/schemas/Evidence'}}
+    ReviewLocation:
+      allOf:
+        - {$ref: '#/components/schemas/Evidence'}
+        - type: object
+          properties:
+            label: {type: string}
     Evidence:
       type: object
       properties:

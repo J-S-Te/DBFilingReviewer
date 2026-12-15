@@ -124,9 +124,9 @@ func TestComprehensiveDataPublication(t *testing.T) {
 		carriedGradeFormFixture(t, "档案系统", "档案数据", "√1 一般数据 □2 重要及以上数据", "第三级"),
 		carriedGradeReportFixture("档案数据属于重要数据。", "第三级"),
 	}
-	detailed, extra := PlanComprehensive(t.Context(), docs, BatchResult{}, nil)
+	detailed, extra := PlanComprehensive(docs, BatchResult{})
 	checks := []Result{{RuleID: carriedDataRuleID, Status: "pass"}}
-	coverage := &Coverage{Subchecks: extra}
+	coverage := &Coverage{Subchecks: extra, Comprehensive: detailed}
 	ReconcileTerminalAuditSummary(checks, coverage, docs)
 	issues := PublishTerminalAuditIssues(checks, coverage, docs)
 	cards := BuildAuditConclusionsWithResults(coverage, issues, checks, docs...)

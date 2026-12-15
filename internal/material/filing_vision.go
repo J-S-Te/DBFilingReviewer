@@ -101,11 +101,11 @@ func effectiveWordFormat(format string, converted bool) string {
 }
 
 // readFilingEvidence 用途为在原件仍打开时按已分类范围补充本机标签和已批准的视觉区域。
-// 参数 ctx、docs、originalLines、name、source、size、model、remaining 为任务、审核范围、
-// 划分前原件锚点、文件名、原件、大小、批准配置和本批 OCR 剩余额度。
+// 参数 ctx、docs、originalLines、name、source、size、model 为任务、审核范围、
+// 划分前原件锚点、文件名、原件、大小和批准配置，末参保留兼容。
 // 返回值 无，更新对应报告和可确认归属的视觉区域及覆盖缺口。
 func readFilingEvidence(ctx context.Context, docs []filingaudit.Document, originalLines []filingaudit.Line,
-	name string, source io.ReaderAt, size int64, model *filingaudit.DeepSeek, _ *int,
+	name string, source io.ReaderAt, size int64, model *filingaudit.ModelClient, _ *int,
 ) {
 	if len(docs) == 0 {
 		return

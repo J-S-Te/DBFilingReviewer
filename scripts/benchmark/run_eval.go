@@ -345,7 +345,7 @@ func localAudit(docs []filingaudit.Document, asOf time.Time, level int) (
 	unit := filingaudit.Unit{DirectoryUnbound: true}
 	plan := review.Plan(docs, unit)
 	output := review.Publish(docs, plan, filingaudit.Evaluate(docs, unit, asOf), filingaudit.BatchResult{},
-		false, level, false, nil)
+		false, level, false, nil, true)
 	return output.Coverage, output.Coverage.Conclusions
 }
 

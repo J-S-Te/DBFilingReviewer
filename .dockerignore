@@ -16,3 +16,4 @@
 **/*.pem
 **/.env*
 **/testdata/
+!internal/filingaudit/testdata/synthetic-topology-vision.png

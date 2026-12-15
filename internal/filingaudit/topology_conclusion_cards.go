@@ -5,6 +5,7 @@ import (
 	"strings"
 )
 
+const topologyCountUnavailable = "暂无可复核的同设备、同范围图文数量证据"
 const topologyScopeCardTitle = "拓扑资产数量的核验范围"
 
 // BuildAuditConclusionsWithResults 用途 发布统一结论，包含与已验收拓扑对照对应的主卡。
@@ -18,6 +19,7 @@ func BuildAuditConclusionsWithResults(coverage *Coverage, issues []Issue, checks
 // 参数 items 为终审结论，checks 为带结构化资产对照的已核规则。
 // 返回值 同图归并后的卡片。保留独立缺陷、无图文实证和归属不明的待核。
 func consolidateTopologyConclusionCards(items []AuditConclusion, checks []Result) []AuditConclusion {
+	items = foldFailedTopologyCounts(items)
 	pictures := pairedTopologyCardImages(checks)
 	if len(pictures) == 0 {
 		return items
@@ -97,7 +99,7 @@ func topologyScopeCard(item AuditConclusion) bool {
 		item.CheckKey == topologyAssetCountField && item.Title == topologyScopeCardTitle
 }
 
-// topologyPendingAlias 用途 限定可以由结构化对照表承接的拓扑待核来源。
+// topologyPendingAlias 用途 限定同图结构化对照表可承接的资产、连线及图文待核来源。
 // 参数 item 为终审候选卡片。
 // 返回值 是图文差异、同图数量待核或名称占位时为真。
 func topologyPendingAlias(item AuditConclusion) bool {
@@ -105,7 +107,7 @@ func topologyPendingAlias(item AuditConclusion) bool {
 		return false
 	}
 	switch item.CheckKey {
-	case topologyVisualWordingField, topologyAssetCountField, "report_topology_scope":
+	case topologyVisualWordingField, topologyAssetCountField, "report_topology_scope", topologyDimensionKey("links"):
 		return true
 	case topologyAssetIdentityField:
 		return item.placeholder || item.Title == "同图设备名称待核" ||
@@ -150,6 +152,14 @@ func topologyConclusionImage(item AuditConclusion, pictures map[topologyWarningK
 // 参数 master 为资产范围卡，notice 为已覆盖其图像的附属待核。
 // 返回值 无。逐设备明细仍由资产对照表提供。
 func mergeTopologyCardNotice(master *AuditConclusion, notice AuditConclusion) {
+	if notice.CheckKey == topologyDimensionKey("links") && len(notice.Evidence) == 1 {
+		// 同图总览已逐条列出这些连线时，只追加来源，不再次展开同一条待核说明。
+		label := notice.Evidence[0].Quote
+		if label != "" && strings.Contains(master.Reason, "「"+label+"」") &&
+			strings.TrimPrefix(notice.Reason, label+" · ") == unverifiedLinkMessage(label) {
+			notice.Reason = ""
+		}
+	}
 	if notice.Reason != "" && !strings.Contains(master.Reason, notice.Reason) {
 		if master.Reason != "" {
 			master.Reason += "\n"
@@ -163,4 +173,42 @@ func mergeTopologyCardNotice(master *AuditConclusion, notice AuditConclusion) {
 			master.Sources = append(master.Sources, source)
 		}
 	}
+}
+
+// foldFailedTopologyCounts 用途 仅合并同一原图识别失败所致的空数量提示。
+// 参数 items 为已按对象和规则归属的终审卡片。
+// 返回值 保留独立数量差异及其他图片的卡片，失败原因和依赖范围一起展示。
+func foldFailedTopologyCounts(items []AuditConclusion) []AuditConclusion {
+	regions := make(map[topologyWarningKey]bool)
+	counts := make(map[topologyWarningKey]int)
+	for i, card := range items {
+		if !topologyScopeCard(card) || card.Reason != topologyCountUnavailable || len(card.Evidence) != 1 {
+			continue
+		}
+		ref := card.Evidence[0]
+		if ref.AttachmentID != "" && ref.Location != "" {
+			key := topologyWarningKey{ref.materialKey(), ref.Location, ref.VisualRegionID}
+			regions[key], counts[key] = true, i
+		}
+	}
+	if len(regions) == 0 {
+		return items
+	}
+	items = slices.Clone(items)
+	for i, card := range items {
+		if card.CheckKey != "report_topology_scope" || !topologyPendingAlias(card) ||
+			!strings.Contains(card.Reason, "调用失败") {
+			continue
+		}
+		// 失败回执可能只有原图坐标。存在多个候选裁切时不推断归属。
+		k, ok := counts[topologyConclusionImage(card, regions)]
+		if !ok || items[k].owner != card.owner || card.owner == ambiguousObjectOwner {
+			continue
+		}
+		items[i].Title = "拓扑图设备及数量核验"
+		items[k].Reason = "该图设备及数量尚未核验。"
+		mergeTopologyCardNotice(&items[i], items[k])
+		items[k].Conclusion = ""
+	}
+	return slices.DeleteFunc(items, func(item AuditConclusion) bool { return item.Conclusion == "" })
 }

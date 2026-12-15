@@ -34,6 +34,7 @@ type ModelConfig struct {
 	SummaryTimeoutSeconds             int                 `json:"summary_timeout_seconds,omitempty"`
 	MaxTokens                         int                 `json:"max_tokens"`
 	ReportMaxTokens                   int                 `json:"report_max_tokens,omitempty"`
+	TopologyMaxTokens                 int                 `json:"topology_max_tokens,omitempty"`
 	SummaryMaxTokens                  int                 `json:"summary_max_tokens,omitempty"`
 	RetryMaxTokens                    int                 `json:"retry_max_tokens,omitempty"`
 	MaxBatchModelCalls                int64               `json:"max_batch_model_calls,omitempty"`
@@ -108,7 +109,7 @@ func LoadModel(path, key string) (*ModelClient, error) {
 	root, rootErr := os.OpenRoot(filepath.Dir(path))
 	if rootErr != nil {
 		if !errors.Is(rootErr, os.ErrNotExist) || path != LocalDeepSeekConfig {
-			return nil, errors.New("无法读取 模型预审配置文件")
+			return nil, errors.New("无法读取模型预审配置文件")
 		}
 	} else {
 		defer root.Close()
@@ -120,7 +121,7 @@ func LoadModel(path, key string) (*ModelClient, error) {
 				return nil, err
 			}
 		} else if !errors.Is(err, os.ErrNotExist) || path != LocalDeepSeekConfig {
-			return nil, errors.New("无法读取 模型预审配置文件")
+			return nil, errors.New("无法读取模型预审配置文件")
 		}
 	}
 	if config.Text != nil || config.Vision != nil {
@@ -146,6 +147,11 @@ func LoadModel(path, key string) (*ModelClient, error) {
 	}
 	if strings.ContainsAny(config.VisionModel, "\r\n\x00") {
 		return nil, errors.New("DEEPSEEK_VISION_MODEL 包含非法字符")
+	}
+	vision := config.VisionModel
+	if config.IncludeImages && vision != "" && !strings.EqualFold(vision, "off") &&
+		officialDeepSeekEndpoint(endpoint) && vision != deepSeekFlashName {
+		return nil, errors.New("请将官方视觉模型 vision_model 或 DEEPSEEK_VISION_MODEL 设置为 " + deepSeekFlashName + "，或用 off 关闭")
 	}
 	return newDeepSeek(config.DeepSeekConfig, key), nil
 }
@@ -192,13 +198,13 @@ func checkDeepSeekConfigPath(path string) error {
 // 返回值 DeepSeek 模型、思考档位、超时和输出长度的默认值。
 func defaultDeepSeekConfig() DeepSeekConfig {
 	return DeepSeekConfig{
-		Model: "deepseek-flash", ReasoningEffort: "high", DocumentReasoningEffort: "high",
+		Model: deepSeekFlashName, ReasoningEffort: "high", DocumentReasoningEffort: "high",
 		TimeoutSeconds: 180, MaxTokens: 16384, GlobalModelConcurrency: 6,
 		IncludeImages: true, EnableMathPrefilter: true,
 	}
 }
 
-// readDeepSeekConfig 用途 校验可在官方请求中生效的模型和思考档位。
+// readDeepSeekConfig 用途 校验模型通道、采样参数和请求预算。
 // 参数 source 为 JSON 配置文件内容。
 // 返回值 补齐默认值的配置，或静态配置错误。
 func readDeepSeekConfig(source io.Reader) (deepSeekFile, error) {
@@ -248,8 +254,8 @@ func readDeepSeekConfig(source io.Reader) (deepSeekFile, error) {
 		if keys["include_images"] == nil {
 			config.IncludeImages = false
 		}
-	} else if config.Model != "deepseek-flash" {
-		return config, errors.New("DeepSeek-V4.1-Flash 的 API 模型标识是 deepseek-flash")
+	} else if config.Model != deepSeekFlashName {
+		return config, errors.New("请将 DeepSeek 配置的 model 设置为 " + deepSeekFlashName)
 	}
 	config.ReasoningEffort = strings.ToLower(strings.TrimSpace(config.ReasoningEffort))
 	config.DocumentReasoningEffort = strings.ToLower(strings.TrimSpace(config.DocumentReasoningEffort))
@@ -267,6 +273,10 @@ func readDeepSeekConfig(source io.Reader) (deepSeekFile, error) {
 	}
 	if config.SummaryTimeoutSeconds != 0 && (config.SummaryTimeoutSeconds < 15 || config.SummaryTimeoutSeconds > 900) {
 		return config, errors.New("DeepSeek summary_timeout_seconds 须为 0 或 15–900")
+	}
+	if config.TopologyMaxTokens != 0 &&
+		(config.TopologyMaxTokens < 2048 || config.TopologyMaxTokens > topologyTokenLimit) {
+		return config, errors.New("topology_max_tokens 须为 2048–8192，省略或为 0 时使用默认值")
 	}
 	for _, budget := range []int{config.ReportMaxTokens, config.SummaryMaxTokens, config.RetryMaxTokens} {
 		if budget != 0 && (budget < 2048 || budget > 393216) {
@@ -383,7 +393,7 @@ func (d *DeepSeek) profileWithRules(rules []Rule) string {
 	config.EnableMathPrefilter = false
 	// 引文回查仅标注终审输出，保留旧批次及模型检查点的档案指纹。
 	config.LocateEvidence = false
-	prompts := reviewPromptMaterial() + "\x00" + checkpointProtocol
+	prompts := reviewPromptMaterial() + "\x00" + checkpointProtocol + "\x00" + relationPrompt
 	if config.SemanticSectionBundles {
 		prompts += "\x00" + semanticBundlePrompt + "\x00" + semanticDefaultReasoningEffort
 		if d.productionSemantic {

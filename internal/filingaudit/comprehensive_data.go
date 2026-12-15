@@ -7,28 +7,31 @@ import (
 	"strings"
 )
 
+const detailedGradeMatch = "数据级别相符"
+
 type detailedDataReading struct {
 	name, grade, storage Evidence
+	otherSites           []Evidence
 	class                carriedDataClass
 	place                string
 }
 
 // comprehensiveData 用途 对已配对材料逐张核对表六，并反查报告独有的数据类别。
 // 参数 filing 为备案表，doc 为同对象报告。
-// 返回值 按表序及报告顺序排列的级别、主存储和类别对应关系。
+// 返回值 按表序及报告顺序排列的级别、主存储和类别对应关系，区分重名与存储缺证。
 func comprehensiveData(filing, doc Document) []ComprehensiveItem {
 	if filing.Kind != form || doc.Kind != report || !sameDateComparisonObject(filing, doc) ||
 		!separateMaterialSources(filing.evidenceAt("", ""), doc.evidenceAt("", "")) {
 		return nil
 	}
-	order, index := detailedReportData(doc)
+	order, index := detailedReportData(filing, doc)
 	var rows []detailedDataReading
 	var labels []string
 	var sheets []int
 	count := map[string]int{}
 	for sheet, table := range filingSubcheckTables(filing, 6) {
 		label, row := detailedFormData(filing, table)
-		names := strings.Split(label, "、")
+		names := splitDataList(label, "、")
 		if len(names) > 1 && !slices.ContainsFunc(names, func(key string) bool { return index[key].name.HasDirectQuote() }) {
 			category := branchFieldInput(filing, table.rows, "数据类别")
 			key := carriedGradeScope(category.text)
@@ -53,6 +56,7 @@ func comprehensiveData(filing, doc Document) []ComprehensiveItem {
 			item.Subject = strings.TrimSpace(fmt.Sprintf("表六第%d张 %s", sheets[i], name))
 			item.Status = "pending"
 			item.Message = "表六数据名称无法唯一对应报告 R04，请核实分类范围。"
+			item.storageGapOnly = false
 			item.Evidence = nil
 			for _, ref := range []Evidence{left.name, left.grade, left.storage} {
 				if ref.HasDirectQuote() {
@@ -74,7 +78,7 @@ func comprehensiveData(filing, doc Document) []ComprehensiveItem {
 
 // detailedFormData 用途 将一张物理表六上的名称、拟定级别和存储值分别绑定至实填位置。
 // 参数 filing 为备案表，table 为单张表六的行集合。
-// 返回值 可唯一核对的名称及实填证据，歧义选项不作为已确认事实。
+// 返回值 可核对的名称、级别与同格存储选项集合，缺项时不推断位置。
 func detailedFormData(filing Document, table filingSubcheckRows) (string, detailedDataReading) {
 	var row detailedDataReading
 	var label string
@@ -100,29 +104,17 @@ func detailedFormData(filing Document, table filingSubcheckRows) (string, detail
 			row.class = dataClass(selected[0])
 		}
 	}
-	cell, found := findFilingConditionCell(table, carriedPairFields[2].labels...)
-	if !found {
-		return label, row
-	}
-	storage := branchCellInput(filing, cell.value, branchLabelEvidence(filing, cell.label))
-	if ref, ok := carriedInputAnchor(filing, storage); ok {
-		row.storage = ref
-		if !strings.Contains(storage.text, "备份") && !nonPrimaryStorage.MatchString(storage.text) {
-			row.place = carriedStorageName(storage.text)
-			if row.place == "" && len(conditionalSelectedOption.FindAllString(storage.text, 2)) == 1 {
-				if match := detailedSite.FindStringSubmatch(ref.Quote); match != nil {
-					row.place = comparable(match[1])
-				}
-			}
-		}
+	place, selected := carriedStorageValue(filing, table)
+	if place != "" {
+		row.place, row.storage, row.otherSites = place, selected[0], selected[1:]
 	}
 	return label, row
 }
 
 // detailedReportData 用途 根据 R04 实际清单及正向分级建立按名称索引的原件事实。
-// 参数 doc 为同对象定级报告。
+// 参数 filing 为备案表，doc 为同对象定级报告。
 // 返回值 稳定的类别顺序与逐类证据，不向具名子集套用未限定范围的等级或地址。
-func detailedReportData(doc Document) ([]string, map[string]detailedDataReading) {
+func detailedReportData(filing, doc Document) ([]string, map[string]detailedDataReading) {
 	index := map[string]detailedDataReading{}
 	var order []string
 	add := func(name string, ref Evidence) {
@@ -149,26 +141,24 @@ func detailedReportData(doc Document) ([]string, map[string]detailedDataReading)
 		}
 		if ref, ok := semanticOriginalAnchor(doc, part.ref); ok {
 			names := carriedGradeScope(filingDataCount.FindStringSubmatch(part.text)[4])
-			for _, name := range strings.Split(names, "、") {
+			for _, name := range splitDataList(names, "、") {
 				add(name, ref)
 			}
 		}
 	}
-	grades := detailedGroupGrades(doc)
-	for _, grade := range grades {
-		add(grade.name, grade.ref)
-	}
-	for _, grade := range reportCarriedGradeReadings(doc) {
+	var grades []carriedGradeReading
+	for _, grade := range pairedCarriedGrades(filing, doc) {
 		if strings.HasPrefix(grade.ref.Quote, "全部数据均") || strings.HasPrefix(grade.ref.Quote, "所有数据均") {
 			for _, name := range order {
 				grades = append(grades, carriedGradeReading{name, grade.class, grade.ref})
 			}
 			continue
 		}
-		if grade.name == "" || strings.Contains(grade.name, "、") && !strings.Contains(grade.ref.Quote, "均") {
+		names := splitDataList(grade.name, "、")
+		if grade.name == "" || len(names) > 1 && !strings.Contains(grade.ref.Quote, "均") {
 			continue
 		}
-		for _, name := range strings.Split(grade.name, "、") {
+		for _, name := range names {
 			add(name, grade.ref)
 			grades = append(grades, carriedGradeReading{name, grade.class, grade.ref})
 		}
@@ -205,15 +195,22 @@ func readDetailedStorage(doc Document, index map[string]detailedDataReading) {
 			}
 		}
 	}
+	// 只补充未定位地点的上下文，不能把处理环节绑定为已核实地点。
+	if processing := reportProcessingEvidence(doc); processing.HasDirectQuote() {
+		for key, row := range index {
+			if !row.storage.HasDirectQuote() {
+				row.storage = processing
+				index[key] = row
+			}
+		}
+	}
 }
-
-var detailedSite = regexp.MustCompile(`^[√✓✔☒☑]\s*[0-9０-９]*\s*非云计算平台[：:\s]*([^□☐√✓✔☒☑]+(?:机房|数据中心|机柜|服务器区|[0-9]+室|[0-9]+房间))$`)
 
 var detailedStorageSubject = regexp.MustCompile(`^(.{1,80}?)(?:实际|均|主要)?(?:存储|存放|保存)`)
 
 // bindDetailedStorage 用途 仅给当前具名数据或明确全量声明绑定主存储证据。
 // 参数 doc 为报告，origin 为所在段落，clause 为当前短句，index 为 R04 类别索引。
-// 返回值 无。多处不同位置的声明保留歧义，禁止后者覆盖前者。
+// 返回值 无。保留多处不同的声明及其引文，不把不一致的地点并入单侧缺证。
 func bindDetailedStorage(doc Document, origin Evidence, clause string, index map[string]detailedDataReading) {
 	var name, place string
 	all := false
@@ -221,7 +218,7 @@ func bindDetailedStorage(doc Document, origin Evidence, clause string, index map
 		name, place = reading.data, reading.site
 	} else if subject := detailedStorageSubject.FindStringSubmatch(clause); subject != nil {
 		name = carriedGradeScope(subject[1])
-		all = subject[1] == "所有数据" || subject[1] == "全部数据" ||
+		all = subject[1] == "所有数据" || subject[1] == "全部数据" || subject[1] == "以上所有数据" ||
 			groupedStorage.FindString(clause) == subject[1]+"均" && collectiveStorage(clause, len(index))
 		// 复用主存储校验语法，名称为“记录”“信息”等时仅统一解析用的主语，证据仍引用原句。
 		canonical := "数据" + strings.TrimPrefix(clause, subject[1])
@@ -229,9 +226,9 @@ func bindDetailedStorage(doc Document, origin Evidence, clause string, index map
 			return
 		}
 		site := reportActualStorage.FindStringSubmatch(canonical)[1]
-		place = comparable(strings.TrimSuffix(site, "的数据库"))
+		place = carriedReportStoragePlace(site)
 	}
-	if place == "" || !all && index[name].name.Location == "" {
+	if !all && index[name].name.Location == "" {
 		return
 	}
 	origin.Quote = maskPersonalData(clause)
@@ -241,8 +238,11 @@ func bindDetailedStorage(doc Document, origin Evidence, clause string, index map
 	}
 	bind := func(key string) {
 		row := index[key]
-		if row.storage.Location != "" && row.place != place {
+		if row.storage.Location != "" && (row.place != place || len(row.otherSites) != 0) {
 			row.place = ""
+			if len(row.otherSites) == 0 {
+				row.otherSites = []Evidence{ref}
+			}
 		} else {
 			row.place, row.storage = place, ref
 		}
@@ -257,7 +257,7 @@ func bindDetailedStorage(doc Document, origin Evidence, clause string, index map
 	}
 }
 
-// compareDetailedData 用途 分别判定同类数据的分级及存储证据，只有互斥级别才能形成明确缺陷。
+// compareDetailedData 用途 分别判定同类数据的分级及存储地点集合，只有互斥级别才能形成明确缺陷。
 // 参数 subject 为数据名称，left、right 分别为表六和报告中的可核实事实。
 // 返回值 一条类别对照结果，优先保留有分歧的字段位置。
 func compareDetailedData(subject string, left, right detailedDataReading) ComprehensiveItem {
@@ -271,7 +271,7 @@ func compareDetailedData(subject string, left, right detailedDataReading) Compre
 		}
 		return row
 	}
-	grade := "数据级别相符"
+	grade := detailedGradeMatch
 	storage := "主存储位置相符"
 	row.Status = "checked"
 	if left.place == "" || right.place == "" || left.place != right.place {
@@ -279,17 +279,52 @@ func compareDetailedData(subject string, left, right detailedDataReading) Compre
 		storage = "主存储位置不同，请核实是否为同一地点"
 		if left.place == "" || right.place == "" {
 			storage = detailedDataGap("主存储位置", left.place == "", right.place == "")
+			switch {
+			case len(right.otherSites) > 0:
+				storage += "，请核实报告不同存储声明的适用范围"
+			case left.place != "" && storageProcessingClause(right.storage.Quote) != "":
+				storage += "。表六已填写存储位置，报告中的处理活动无法说明地点，请核实数据实际存放的机房或平台是否与表六一致"
+			case left.place != "" && strings.Contains(right.storage.Quote, "云"):
+				storage += "，请核实具体平台是否与表六实填一致"
+			case left.place != "" && len(left.otherSites) > 0:
+				storage += "。表六已填写多处存储位置，请核对表六与报告中各类数据的对应范围和主存储地点"
+			case left.place != "":
+				storage += "。表六已填写存储位置，请核实报告中对应的实际存放地点并区分备份位置"
+			default:
+				storage += "，请核实实际存放地点并区分备份位置"
+			}
 		}
 	}
 	if left.class == 0 || right.class == 0 {
 		row.Status = "pending"
-		grade = detailedDataGap("数据级别", left.class == 0, right.class == 0)
+		grade = detailedDataGap("数据级别", left.class == 0, right.class == 0) + "，请核实分级声明是否涵盖该类数据"
 	} else if left.class&right.class == 0 {
 		row.Status = "defect"
 		grade = "表六为" + left.class.label() + "，R04 为" + right.class.label() + "，级别不一致"
 	}
 	row.Message = grade + "，" + storage + "。"
-	for _, ref := range []Evidence{left.grade, right.grade, left.storage, right.storage, left.name, right.name} {
+	refs := []Evidence{left.grade, right.grade, left.storage, right.storage, left.name, right.name}
+	if row.Status == "pending" && left.class&right.class != 0 {
+		// 仅报告侧缺少具体地点时可并入共同待核，两地相异、同侧多种矛盾声明需独立处理。
+		row.storageGapOnly = left.place != "" && right.place == "" && len(right.otherSites) == 0
+
+		// 共同地点待核时，两侧清单和地点优先，报告分级原句包含名单时可同时举证。
+		reportName := right.name
+		if strings.Contains(right.grade.Quote, subject) {
+			reportName = right.grade
+		}
+		refs = []Evidence{left.name, reportName, left.storage, right.storage, left.grade, right.grade}
+		if row.storageGapOnly || len(left.otherSites)+len(right.otherSites) > 0 {
+			// 同一位置集中的各个实填选项和报告位置优先于已核对的等级。
+			reportSite := right.storage
+			if !reportSite.HasDirectQuote() {
+				reportSite = reportName
+			}
+			refs = slices.Concat([]Evidence{left.storage, reportSite}, right.otherSites, left.otherSites,
+				[]Evidence{left.name, reportName})
+		}
+	}
+	for _, ref := range refs {
 		if ref.HasDirectQuote() && len(row.Evidence) < 4 {
 			row.Evidence = appendUniqueEvidence(row.Evidence, ref)
 		}
@@ -327,8 +362,9 @@ func detailedGroupGrades(doc Document) []carriedGradeReading {
 				batchSpeculation.MatchString(sentence) {
 				continue
 			}
-			match := namedGroupGrade.FindStringSubmatch(strings.TrimSpace(sentence))
-			if match == nil {
+			statement := carriedGradeBasis.ReplaceAllString(strings.TrimSpace(sentence), "")
+			match := namedGroupGrade.FindStringSubmatch(strings.TrimLeft(statement, "，, "))
+			if match == nil || len(splitDataList(match[1], "，,")) != 1 {
 				continue
 			}
 			scope := carriedGradeScope(match[1])
@@ -340,7 +376,7 @@ func detailedGroupGrades(doc Document) []carriedGradeReading {
 			if !ok {
 				continue
 			}
-			for _, name := range strings.Split(scope, "、") {
+			for _, name := range splitDataList(scope, "、") {
 				result = append(result, carriedGradeReading{name, dataClass(match[3]), ref})
 			}
 		}
@@ -349,4 +385,4 @@ func detailedGroupGrades(doc Document) []carriedGradeReading {
 }
 
 var namedGroupGrade = regexp.MustCompile(
-	`^(?:(?:根据|依照|按照)《[^》]+》[，,\s]*)?([^，,：:。]{1,130})([，,]\s*均(?:为|属于|划分为|划为)\s*(一般数据|重要及以上数据|重要数据|核心数据))(?:[，,]|$)`)
+	`^([^：:。]{1,130})([，,]\s*均(?:为|属于|划分为|划为)\s*(一般数据|重要及以上数据|重要数据|核心数据))(?:[，,]|$)`)
