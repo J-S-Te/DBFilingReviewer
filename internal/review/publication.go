@@ -42,7 +42,7 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	coverage := filingaudit.AuditCoverage(docs, batch, checks, finished)
 	filingaudit.AttachSkippedRuleExecutions(coverage, blocked)
 	checks = filingaudit.EnforceCoverageGapState(checks, coverage)
-	filingaudit.AttachUnlocatedDefectGaps(checks, coverage)
+	filingaudit.AttachUnlocatedDefectGaps(checks, coverage, docs...)
 	filingaudit.RecordUnexecutedModelRules(coverage, missing)
 	filingaudit.PublishLocalSealChecks(checks, coverage, docs)
 	filingaudit.ReconcileTerminalAuditSummary(checks, coverage, docs)

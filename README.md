@@ -40,6 +40,7 @@ curl --fail-with-body http://127.0.0.1:18446/v1/audits \
 - `previous` 可传同一备案上次返回的 `coverage.conclusions` 数组。服务核对历史问题是否有通过依据，结果在 `coverage.conclusionDiff` 和 `coverage.fixedConclusions`。清单最大 256 KiB。
 - 宿主核实并记录外发授权后才可传 `authorizeText: true`。图像另须 `authorizeImages: true`，只授权图像会被拒绝。请勿让客户端自由选择服务端点、凭据或授权。
 - 回包包含 checks、issues、coverage、mode、calls、promptTokens 和 completionTokens。以 `coverage.conclusions` 作为问题卡片集合，不要重复拼接 checks、issues。mode 为 local、model 或 partial，代表执行路径。业务判断须看 coverage.status、gaps、quality 和具体结论，不能用 HTTP 200 或 mode=model 判定通过。未报告的 token 不能用于推算实际费用。
+- 跨材料差异分别核对双方引文和对象身份。缺一侧时保留已定位原文，名称相似但归属未确认时只提示核对。同一数据项的分级差异按原件位置合并，未具名的勾选地点按表独立提示。
 - 错误包括 400 参数或材料不合要求、401 服务鉴权失败、429 并发满、503 请求的模型通道不可用、504 执行中止。单件无法解析、模型回执部分缺失时也可能返回带缺口的快照。
 - 接口同步执行，处理时限 10 分钟。宿主负责预审排队、审核批次、同版幂等、取消、授权留痕、结果加密和复核持久化。请求重发可能产生重复调用，建议宿主使用材料摘要、名录、规则、模型配置和授权状态联合区分批次。服务不回写原平台。
 
