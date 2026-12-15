@@ -12,11 +12,10 @@ export PYTHONDONTWRITEBYTECODE=1
 go mod verify
 go build ./...
 go vet ./...
-go test -race -count=1 -timeout 15m ./...
 python3 -m unittest discover -s tests -p 'test_filing_audit*.py'
 python3 deploy/lan_service_test.py
 
-# 验证只使用合成凭据，不读取宿主配置。PR 不使用 Docker、sudo 或生产服务。
+# 验证只使用合成凭据，不读取宿主配置。PR 不使用 sudo 或生产服务。
 work=$(mktemp -d)
 umask 077
 pid=
@@ -38,6 +37,27 @@ cleanup() {
   return "$status"
 }
 trap cleanup EXIT
+# 内网最小化运行机可能没有 C 编译器。用与发布构建一致的 Go 镜像离线跑竞态。
+# 容器只接收已提交代码和校验过的依赖，不挂宿主目录、凭据或 Docker 套接字。
+if command -v "${CC:-$(go env CC)}" >/dev/null 2>&1; then
+  CGO_ENABLED=1 go test -race -count=1 -timeout 15m ./...
+else
+  echo '本机缺少 C 编译器，使用独立 Go 构建容器执行全量竞态检查'
+  mkdir "$work/source"
+  git archive "$GITHUB_SHA" | tar -xf - -C "$work/source"
+  go mod vendor -o "$work/source/vendor"
+  toolchain=$(awk 'NR == 1 && $1 == "FROM" {print $2}' Dockerfile)
+  [[ "$toolchain" =~ ^golang:[0-9]+[.][0-9]+-bookworm$ ]]
+  tar -C "$work/source" -cf - . | docker run --rm -i --network none \
+    --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges \
+    -e HOME=/tmp -e GOTELEMETRY=off -e GOPROXY=off -e GOTOOLCHAIN=local \
+    -e CGO_ENABLED=1 -w /tmp "$toolchain" bash -euc '
+      mkdir src
+      cd src
+      tar -xf - --no-same-owner
+      go test -mod=vendor -race -count=1 -timeout 15m ./...
+    '
+fi
 REVIEWER_CI_TOKEN=$(openssl rand -hex 32)
 export REVIEWER_CI_TOKEN
 if [[ "$action" == test ]]; then
