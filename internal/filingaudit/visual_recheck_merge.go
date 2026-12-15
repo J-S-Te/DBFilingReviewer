@@ -7,13 +7,18 @@ import (
 
 // ApplyVisualRecheck 用途 发布一个获准裁切的新证据，仅关闭命中的图像缺口。
 // 参数 checks、coverage、issues 为原批次的结论、覆盖和逐条问题，target、result 为补审范围及新证据。
+// 参数 docs 为本次复核通过的原件，仅用于新增图文证据定位。
 // 返回值 保留原有问题标识的结果，以及是否成功关闭目标图像覆盖。
 func ApplyVisualRecheck(checks []Result, coverage *Coverage, issues []Issue,
-	target VisualRecheckTarget, result VisualRecheckResult,
+	target VisualRecheckTarget, result VisualRecheckResult, docs ...Document,
 ) ([]Issue, bool) {
 	index := slices.IndexFunc(checks, func(check Result) bool { return check.RuleID == "assets" })
 	if index < 0 || coverage == nil || !target.matchesEvidence(result.Observation) ||
-		!topologyImageObservation(result.Observation) || !slices.ContainsFunc(coverage.Gaps, target.MatchesGap) {
+		!topologyImageObservation(result.Observation) {
+		return issues, false
+	}
+	gapIndex := slices.IndexFunc(coverage.Gaps, target.MatchesGap)
+	if gapIndex < 0 {
 		return issues, false
 	}
 	check := &checks[index]
@@ -24,6 +29,7 @@ func ApplyVisualRecheck(checks []Result, coverage *Coverage, issues []Issue,
 		return issues, false
 	}
 
+	closed := coverage.Gaps[gapIndex]
 	coverage.Gaps = slices.DeleteFunc(slices.Clone(coverage.Gaps), target.MatchesGap)
 	if len(coverage.Gaps) == 0 {
 		coverage.Status = "complete"
@@ -31,7 +37,7 @@ func ApplyVisualRecheck(checks []Result, coverage *Coverage, issues []Issue,
 	check.Evidence = appendUniqueTopologyEvidence(check.Evidence, redactEvidence(result.Observation))
 	updateRecheckedTopologyStatus(check, coverage.Gaps)
 	issues = removeRecheckedVisualIssues(issues, target, result.Observation)
-	newIssues := mergeRecheckedAssets(check, result)
+	newIssues, fields := mergeRecheckedAssets(check, result)
 	if !result.Compared && !slices.ContainsFunc(newIssues, func(issue Issue) bool { return issue.Status == "pending" }) {
 		newIssues = append(newIssues, RedactIssue(IdentifyIssue(Issue{
 			RuleID: "assets", Field: "topology_visual_comparison_pending", Kind: "pending",
@@ -49,11 +55,13 @@ func ApplyVisualRecheck(checks []Result, coverage *Coverage, issues []Issue,
 			coverage.RuleExecutions[i].Status = execution
 		}
 	}
+	target.publishRecheckedEvidence(check, coverage, closed, fields, newIssues, result, docs)
 	for _, issue := range newIssues {
 		if !slices.ContainsFunc(issues, func(prior Issue) bool { return prior.ID == issue.ID }) {
 			issues = append(issues, issue)
 		}
 	}
+	AttachIssueSnapshots(checks[index:index+1], issues)
 	return issues, true
 }
 
@@ -103,12 +111,15 @@ func removeRecheckedVisualIssues(issues []Issue, target VisualRecheckTarget, obs
 
 // mergeRecheckedAssets 用途 合并获得真实图文双证的资产事项，保留原规则其他结论。
 // 参数 check、result 为前序资产规则和本图新取得的核对。
-// 返回值 新发现的独立问题，只有同一设备同一裁切的图文双证可形成确认缺陷。
-func mergeRecheckedAssets(check *Result, result VisualRecheckResult) []Issue {
+// 返回值 新发现的独立问题及明细，只有同一设备同一裁切的图文双证可形成确认缺陷。
+func mergeRecheckedAssets(check *Result, result VisualRecheckResult) ([]Issue, []AuditSubcheck) {
 	if result.Assets == nil {
-		return nil
+		return nil, nil
 	}
 	rechecked := Result{RuleID: "assets", Status: "pass"}
+	var fields []AuditSubcheck
+	ref := result.Observation
+	doc := Document{Kind: report, AttachmentID: ref.AttachmentID, FileName: ref.FileName, ScopeID: ref.ScopeID}
 	for _, finding := range result.Assets.findings {
 		refs := recheckedAssetEvidence(finding, result.Observation)
 		if len(refs) == 0 {
@@ -116,6 +127,7 @@ func mergeRecheckedAssets(check *Result, result VisualRecheckResult) []Issue {
 		}
 		finding.Evidence = refs
 		rechecked.findings = append(rechecked.findings, finding)
+		fields = append(fields, targetAssetSubcheck(doc, finding.Subject, finding))
 		if finding.Kind == "defect" {
 			check.Status, rechecked.Status = "fail", "fail"
 			if !strings.Contains(check.Message, finding.Text) {
@@ -133,7 +145,7 @@ func mergeRecheckedAssets(check *Result, result VisualRecheckResult) []Issue {
 		}
 	}
 	check.Evidence = appendUniqueTopologyEvidence(check.Evidence, rechecked.Evidence...)
-	return AuditIssues([]Result{rechecked}, nil)
+	return AuditIssues([]Result{rechecked}, nil), fields
 }
 
 // recheckedAssetEvidence 用途 仅保留本次实际裁切对应的逐设备图文或待核证据。

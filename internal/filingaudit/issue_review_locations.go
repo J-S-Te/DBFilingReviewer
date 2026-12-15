@@ -4,6 +4,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -158,7 +159,7 @@ func verifiedIssueWordLocations(doc Document, cues []issueWordCue, label string)
 			text := comparable(fieldText(line.Text))
 			if !slices.ContainsFunc(cue.quotes, func(quote string) bool { return !strings.Contains(text, quote) }) {
 				evidence := redactEvidence(doc.evidenceAt(line.Location, ""))
-				evidence.WordAnchor = originalWordAnchor(line)
+				evidence.WordAnchor = displayWordAnchor(line)
 				ref := IssueReviewLocation{Evidence: evidence, Label: label}
 				if !slices.Contains(locations, ref) {
 					locations = append(locations, ref)
@@ -278,4 +279,12 @@ func issueReviewPosition(doc Document, target issueReviewTarget) string {
 		}
 	}
 	return found
+}
+
+// NavigationLine 用途 从平台预览得到的段号和物理格位生成旧批次的导航行，不重建审核判定。
+// 参数 text 为段落原文，anchor 为同版原件的物理段号和可选表格位置。
+// 返回值 仅供已保存引文定位的段落。
+func NavigationLine(text string, anchor WordEvidenceAnchor) Line {
+	return Line{Text: text, Location: "第 " + strconv.Itoa(anchor.Paragraph) + " 段",
+		Structure: &wordLocation{TableIndex: anchor.TableIndex, RawRow: anchor.RawRow, RawCol: anchor.RawCol}}
 }

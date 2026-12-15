@@ -1,0 +1,32 @@
+# 独立发布内网备案审核服务
+
+`compose.lan.yaml` 仅管理 DBFilingReviewer。平台继续保管原件、权限、队列、历史与复核结果。两个进程只通过审核接口交互，无须共享平台数据库或附件卷。
+
+## 配置与边界
+
+1. 将 [reviewer.env.example](reviewer.env.example) 复制到仓库外的 `/etc/dbfilingreviewer/reviewer.env`，由发布账户独占，权限设为 0600。使用独立的发布环境，避免同名环境变量覆盖配置。密钥由密钥管理系统注入。不要打印解析后的 Compose 配置。
+2. 将 `REVIEW_REVISION` 设置为本次审核服务经验证的 40 位小写提交标识。用对应的干净源码构建。平台和服务使用同一个 `REVIEW_SERVICE_TOKEN`，至少 32 个字符，建议使用 32 个随机字节的十六进制编码。平台不需要模型密钥。
+3. 在 `REVIEW_CONFIG_DIR` 指定的绝对路径准备 `filing-audit.json`。此目录只放模型配置，挂载为只读，容器用户 65532 必须可遍历目录并读取配置。双通道使用 [模型配置示例](../config/filing-audit.example.json)，填写实际受信端点和模型，分别注入 `REVIEW_TEXT_API_KEY` 和 `REVIEW_VISION_API_KEY`。使用 [旧版配置](../config/filing-audit.deepseek.example.json) 时保留已批准的模型档案，改用 `DEEPSEEK_API_KEY`，按需传入 `DEEPSEEK_BASE_URL`、`DEEPSEEK_VISION_MODEL`。两种配置选其一。该内网部署要求明确提供模型配置和密钥，缺失时会启动失败。
+4. `REVIEW_AUDIT_CALL_CONTENT` 默认关闭。仅在允许向平台回传脱敏调用明细、且平台已限制审计记录访问和保留范围时，显式设置为 `true`。模型外发还须由平台按案分别授权文本和图像。
+5. Compose 创建专用网络 `filing-review-lan`，只给同机受信平台容器加入该网络，设置 `REVIEW_SERVICE_URL=http://reviewer:18446`。平台为同机 systemd 服务时使用 `http://127.0.0.1:18446`。跨主机通过限定来源的 HTTPS 网关连接，禁止把原始端口发布到公网。
+6. `dbfilingreviewer-lan-cache` 是本机持久卷，服务以 65532 用户写入私有子目录。保留文件锁及原子重命名语义，建议底层存储加密。卷中有 30 天未使用后回收的旧 DOC 转换产物，以及加密续审检查点。文件系统只读时服务启动或保存会失败。检查点不替代平台历史入库。
+
+## 构建与切换
+
+以下命令供获得内网发布授权后在本仓库根目录执行。沿用现网备份与审批流程。先记录当前镜像标识、校验配置备份和恢复方法，确认上一版镜像可用。平台暂停接收新的审核，等待在途任务结束，避免跨版本重新计费。
+
+```sh
+docker compose --env-file /etc/dbfilingreviewer/reviewer.env -f deploy/compose.lan.yaml config --quiet
+docker compose --env-file /etc/dbfilingreviewer/reviewer.env -f deploy/compose.lan.yaml build reviewer
+docker compose --env-file /etc/dbfilingreviewer/reviewer.env -f deploy/compose.lan.yaml up -d --no-build --wait --wait-timeout 120 reviewer
+curl -fsS http://127.0.0.1:18446/readyz
+curl -fsS http://127.0.0.1:18446/version
+```
+
+首次接入先启动审核服务，再将平台接入专用网络。核对 `/version` 的 revision 与构建标识一致，并从平台使用服务凭据读取 `/v1/profile`，检查文本、视觉能力和版本。用合成材料验证平台预读、无外发审核、定位和历史查看，再恢复任务。就绪检查不调用模型，不能代替模型连通性验收。外发和计费测试需要单独授权。
+
+## 续审和回滚
+
+服务将同案标识与原件、授权、名录、审核策略、模型、构建版本绑定，单图补审同时绑定上批回执。同一任务重试、同一版本再次发起普通审核时，可沿用标识复用已验收的回执。材料或授权范围等发生变化、显式从头重审、单图补审时必须分别使用新的独立标识。从头重审之后的普通审核沿用最近一次刷新后的标识。存储卷按最后持久写入保留 24 小时，定时清理间隔 15 分钟。最多 256 案，每案最多 256 条回执、4 MiB。超出单案缓存上限、尚未保存的窗口或过期后可能重新执行。并发占用或同键异版返回 409，容量满返回 429。密钥轮换后旧检查点无法解密，提前排空任务再轮换。存储失败返回 503 或流式错误事件，禁止据此标记完成。
+
+如切换失败，暂停任务，恢复上版的配置与服务凭据，将 `REVIEW_REVISION` 恢复为前一版的已验证标识。确认上版镜像和平台协议兼容后，重新执行上面的 `up -d --no-build --wait` 与后续核验。若回退到迁移前平台，按平台原有发布流程整体恢复对应版本和模型配置。保留命名卷，不删除缓存或凭据备份。跨版本或疑似重复计量的任务先核对平台审计记录，避免自动重发。

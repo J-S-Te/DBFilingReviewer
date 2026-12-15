@@ -15,5 +15,9 @@
 **/*.key
 **/*.pem
 **/.env*
+**/*.env
+**/*.log
+**/.audit-resume-*/
+**/.filing-word-cache-*/
 **/testdata/
 !internal/filingaudit/testdata/synthetic-topology-vision.png

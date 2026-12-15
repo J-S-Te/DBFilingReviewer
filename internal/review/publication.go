@@ -20,9 +20,23 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	batch filingaudit.BatchResult, finished bool, level int, locate bool, blocked map[string]string,
 	comprehensive bool,
 ) Output {
+	var out Output
+	out.publish(docs, plan, checks, batch, finished, level, locate, blocked, comprehensive, len(batch.Checks) > 0)
+	return out
+}
+
+// publish 用途 先核实可独立保留的检查及其依据，再汇总卡片和数值。
+// 参数 docs、plan、checks、batch 为原件、本地计划、检查项和批次回执。
+// 参数 finished 为模型阶段完成情况，level 为保护等级，locate 启用引文定位。
+// 参数 blocked 为确定性规则已处理的项目，comprehensive 控制全面核对范围，modelRan 标识模型是否已受托。
+// 返回值 无，在汇总之前仅写入证据门禁已核实的检查和问题，供异常时单独留存。
+func (out *Output) publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, checks []filingaudit.Result,
+	batch filingaudit.BatchResult, finished bool, level int, locate bool, blocked map[string]string, comprehensive, modelRan bool,
+) {
 	var missing []filingaudit.Rule
-	if len(batch.Checks) != 0 {
-		checks, missing, _ = filingaudit.ModelRuleReceipts(checks)
+	var hasModelEvidence bool
+	if modelRan {
+		checks, missing, hasModelEvidence = filingaudit.ModelRuleReceipts(checks)
 	}
 	filingaudit.AppendLocalTopologyEvidence(checks, docs)
 	plan = append(plan, filingaudit.PlanInterconnectionSubchecks(docs, batch.TopologyObservations)...)
@@ -37,6 +51,11 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	filingaudit.ApplyProvenFieldSubchecks(checks, plan)
 	filingaudit.ApplyDirectoryAuditReceipts(checks, plan)
 	industry := filingaudit.AttachFilingIndustry(checks, docs, batch.IndustryType)
+	// 单位信息仍展示本地识别结果，只有确有模型依据或完成了行业核验才允许平台写回。
+	verifiedIndustry := finished && (len(missing) < len(checks) || batch.IndustryType != "")
+	if !hasModelEvidence && !verifiedIndustry {
+		industry = ""
+	}
 	checks = filingaudit.EnforceEvidenceBoundResults(checks)
 	batch.SubcheckPlan = plan
 	coverage := filingaudit.AuditCoverage(docs, batch, checks, finished)
@@ -54,13 +73,11 @@ func Publish(docs []filingaudit.Document, plan []filingaudit.AuditSubcheck, chec
 	}
 	filingaudit.AttachWordEvidenceAnchors(docs, checks, coverage, issues)
 	filingaudit.AttachIssueSnapshots(checks, issues)
+	out.Checks, out.Issues = checks, issues
 	if detail != nil {
 		detail.Publish(docs, coverage, issues, checks, level)
 	} else {
 		coverage.Conclusions = filingaudit.BuildAuditConclusionsWithResults(coverage, issues, checks, docs...)
 	}
-	return Output{
-		IndustryType: industry, Comprehensive: coverage.Comprehensive,
-		Checks: checks, Coverage: coverage, Issues: issues,
-	}
+	out.IndustryType, out.Comprehensive, out.Coverage = industry, coverage.Comprehensive, coverage
 }

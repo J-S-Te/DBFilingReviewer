@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+const baseReviewIncomplete = "基础审核有未完成的核验，详见技术未完成项。"
+
 // ComprehensiveItem 保存单个事实或关系的核对结果及原件坐标。
 type ComprehensiveItem struct {
 	storageGapOnly bool       // 逐类事实仅存储位置证据不足，供同批终审归并。
@@ -152,7 +154,7 @@ func (d *ModelClient) ReviewRelationsResuming(ctx context.Context, docs []Docume
 // 返回值 无。
 func (r *ComprehensiveReview) Finalize(docs []Document, coverage *Coverage, secondaryCalls int64) {
 	if coverage.classifyReviewGaps() {
-		r.limit("基础审核有未完成的核验，详见技术未完成项。")
+		r.limit(baseReviewIncomplete)
 	}
 	if coverage.VisionSkipReason != "" {
 		r.limit(coverage.VisionSkipReason)

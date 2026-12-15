@@ -13,9 +13,10 @@ RUN echo "$REVISION" | grep -Eq '^[a-f0-9]{40}$' && \
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates fonts-noto-cjk libreoffice-writer poppler-utils poppler-data \
+    ca-certificates curl fonts-noto-cjk libreoffice-writer poppler-utils poppler-data \
     tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    install -d -o 65532 -g 65532 -m 0700 /var/lib/reviewer/cache
 COPY --from=build /reviewer /usr/local/bin/reviewer
 COPY config/filing-audit.deepseek.example.json /etc/reviewer/deepseek.json
 ARG REVISION

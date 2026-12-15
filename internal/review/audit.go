@@ -2,6 +2,8 @@ package review
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -12,6 +14,11 @@ import (
 type Input = v1.Manifest[filingaudit.AuditConclusion]
 
 type Output struct {
+	TimedOut        bool                             `json:"timedOut,omitempty"`
+	SavedProgress   bool                             `json:"savedProgress,omitempty"`
+	Retryable       bool                             `json:"retryable,omitempty"`
+	VisualResolved  bool                             `json:"visualResolved,omitempty"`
+	VisualCompared  bool                             `json:"visualCompared,omitempty"`
 	CatalogFailures []filingaudit.CatalogFailure     `json:"catalogFailures,omitempty"`
 	IndustryType    string                           `json:"industryType,omitempty"`
 	Usage           []filingaudit.Usage              `json:"usage,omitempty"`
@@ -40,24 +47,65 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 // 参数 ctx 为请求上下文，input 为备案清单，docs 为本轮材料，client 为模型，receipts 为可选续审记录。
 // 返回值 仅含本次调用量、当前发布结论的终审快照。
 func audit(ctx context.Context, input Input, docs []filingaudit.Document, client auditModel, receipts *auditReceipts) Output {
-	docs = filingaudit.FilingReviewMaterials(docs)
+	var out Output
+	out.runAudit(ctx, input, docs, client, receipts, nil, nil)
+	return out
+}
+
+// reviewUnit 用途 为本地规划与模型使用同一份单位绑定信息。
+// 参数 input 为已验证的清单。
+// 返回值 已绑定的单位或明确未绑定的空记录。
+func reviewUnit(input Input) filingaudit.Unit {
 	unit := filingaudit.Unit{DirectoryUnbound: true}
 	if input.Unit != nil {
 		unit = filingaudit.Unit(*input.Unit)
 	}
+	return unit
+}
+
+// runAudit 用途 执行同一组本地及已授权模型核验，并在最终发布前核对历史。
+// 参数 ctx 控制超时，input 为清单，docs 为原件，client 为模型，receipts 为续审回执。
+// 参数 prior 为宿主保存的历史，events 为可选的实时进度流。
+// 返回值 无，仅向当前输出写入已通过证据门禁的数据，断连时取消本次审核。
+func (result *Output) runAudit(ctx context.Context, input Input, docs []filingaudit.Document, client auditModel,
+	receipts *auditReceipts, prior *priorReview, events *auditStream,
+) {
+	docs = filingaudit.FilingReviewMaterials(docs)
+	unit := reviewUnit(input)
 	directory := make(map[string]filingaudit.DirectoryAuditRecord, len(input.Directory))
 	for code, record := range input.Directory {
 		directory[code] = filingaudit.DirectoryAuditRecord(record)
 	}
 	plan := Plan(docs, unit)
 	plan = append(plan, filingaudit.PlanDirectoryAuditChecks(docs, directory)...)
+	const missing = "未取得可审核的备案表或定级报告，本批无法核对材料内容"
+	var progress filingaudit.BatchProgress
+	if events != nil {
+		coverage, issues := filingaudit.InitialPreparedAuditReview(docs, plan)
+		if len(docs) == 0 {
+			coverage.AddKind(filingaudit.GapKindUnreadable, filingaudit.Document{}, "主材料", missing)
+		}
+		if events.send(auditEvent{Type: "initial", Coverage: coverage, ConfirmedIssues: issues}) != nil {
+			return
+		}
+		progress = events.progress
+	}
 	var batch filingaudit.BatchResult
 	var metrics Output
 	var blocked map[string]string
 	comprehensive := input.ReviewProfile == v1.Comprehensive
 	mode := "local"
 	finished := false
-	if input.AuthorizeText && client != nil {
+	retryable := false
+	timedOut := false
+	previousProgress := receipts.completedCount()
+	if len(docs) == 0 && events != nil {
+		if input.AuthorizeText {
+			mode = "partial"
+		}
+		batch.Coverage = &filingaudit.Coverage{}
+		batch.Coverage.AddKind(filingaudit.GapKindUnreadable, filingaudit.Document{}, "主材料", missing)
+	} else if input.AuthorizeText && client != nil {
 		if input.AuthorizeImages {
 			ctx = filingaudit.WithTargetImageAuthorization(ctx)
 		}
@@ -67,20 +115,27 @@ func audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 			plan = append(plan, math.Subchecks...)
 			ctx = filingaudit.WithMathPrefilterResults(ctx, math)
 		}
-		ctx = observe(ctx, client.ModelBatchLimits(), &metrics)
+		ctx = observe(ctx, client.ModelBatchLimits(), &metrics, events, receipts)
 		var err error
-		var store filingaudit.ReviewCheckpoints
-		if receipts != nil {
-			store = receipts
+		// 本机识别标签只用于发布阶段的原件证据，避免其进入模型或检查点。
+		modelDocs := slices.Clone(docs)
+		for i := range modelDocs {
+			modelDocs[i].LocalTopologyText = nil
+			if !input.AuthorizeImages {
+				modelDocs[i].Images = nil
+				modelDocs[i].TargetImages = nil
+			}
 		}
-		batch, err = client.AssessWithCheckpoints(ctx, docs, unit, nil, store)
+		summaryCtx, tracked, finish := receipts.prepareSummary(ctx, input.ResumeKey, progress)
+		batch, err = receipts.assess(summaryCtx, client, modelDocs, unit, tracked)
+		finish()
 		finished = err == nil && batch.RecoverableReviewGap() == nil && len(batch.Checks) > 0
-		quality, qerr := receipts.reviewQuality(ctx, client, docs)
+		quality, qerr := receipts.reviewQuality(ctx, client, modelDocs)
 		quality.CompletedWindows = nil
 		batch.Quality = &quality
 		if comprehensive && err == nil && batch.Relations == nil && ctx.Err() == nil {
 			before := metrics.Calls
-			batch.Relations = receipts.reviewRelations(ctx, client, docs, batch.Coverage)
+			batch.Relations = receipts.reviewRelations(ctx, client, modelDocs, batch.Coverage)
 			if batch.Relations != nil {
 				batch.Relations.SecondaryCalls = metrics.Calls - before
 			}
@@ -89,15 +144,29 @@ func audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 			batch.Relations.RelationWindows = nil
 		}
 		mode = "partial"
-		if finished && qerr == nil && (quality.Status == "complete" || quality.Status == "disabled" || quality.Status == "skipped") {
+		modelErr := errors.Join(err, batch.RecoverableReviewGap())
+		retryable = recordReviewFailure(&batch, modelErr, qerr)
+		timedOut = retryable && filingaudit.IsReviewTimeout(errors.Join(modelErr, qerr))
+		if !retryable && finished && qerr == nil && (quality.Status == "complete" || quality.Status == "disabled" || quality.Status == "skipped") {
 			mode = "model"
 		}
 	}
+	if mode == "local" && events.progress("local_rules", nil, 0) != nil {
+		return
+	}
+	if prior != nil {
+		carryForwardQualityDefects(batch.Quality, prior.Coverage.Quality)
+		if input.Previous == nil {
+			input.Previous = prior.Coverage.Conclusions
+		}
+	}
 	checks := batch.Checks
-	if len(checks) == 0 {
+	// 流式平台按模型执行状态续审，外部调用无回执时不得用整批本地结果代替。
+	modelRan := len(checks) > 0 || events != nil && input.AuthorizeText && len(docs) > 0
+	if !modelRan {
 		checks = filingaudit.Evaluate(docs, unit, time.Now().In(time.FixedZone("CST", 8*3600)))
 	}
-	result := Publish(docs, plan, checks, batch, finished, input.Level, true, blocked, comprehensive)
+	result.publish(docs, plan, checks, batch, finished, input.Level, true, blocked, comprehensive, modelRan)
 	if mode == "model" && result.Comprehensive != nil && result.Comprehensive.Status == "partial" {
 		mode = "partial"
 	}
@@ -105,68 +174,160 @@ func audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 		result.Coverage.ComparePreviousConclusions(input.Previous)
 	}
 	result.Mode = mode
+	result.Retryable = retryable
+	if events != nil {
+		result.TimedOut = timedOut
+		result.SavedProgress = receipts.completedCount() > previousProgress
+	}
 	result.CatalogFailures = metrics.CatalogFailures
 	result.Usage = metrics.Usage
 	result.Calls = metrics.Calls
 	result.PromptTokens = metrics.PromptTokens
 	result.CompletionTokens = metrics.CompletionTokens
-	return result
 }
 
-// observe 用途 并行语义包和质量窗口共享单案预算，汇总计量和白名单审计摘要。
-// 参数 ctx 为审核任务，limits 为单案预算，metrics 为请求级统计。
-// 返回值 带预算和用量观察器的上下文。
-func observe(ctx context.Context, limits filingaudit.ModelBatchLimits, metrics *Output) context.Context {
+// recordReviewFailure 用途 分开记录模型中断、预算上限和材料待核，仅允许技术缺口自动续审。
+// 参数 batch 为各阶段已核结果，modelErr 为整批或可恢复窗口错误，qualityErr 为文字核验错误。
+// 返回值 整案预算仍允许补审且存在可恢复的语义、文字或跨章缺口时为真。
+func recordReviewFailure(batch *filingaudit.BatchResult, modelErr, qualityErr error) bool {
+	failed := errors.Join(modelErr, qualityErr)
+	blocked := errors.Is(failed, filingaudit.ErrModelBatchBudget) || errors.Is(failed, filingaudit.ErrSummaryBudgetExhausted)
+	if blocked {
+		if batch.Coverage == nil {
+			batch.Coverage = &filingaudit.Coverage{}
+		}
+		reason := "本批模型额度已用完，未执行的检查不计通过"
+		if errors.Is(failed, filingaudit.ErrSummaryBudgetExhausted) {
+			reason = "汇总终审达到累计时间上限，未完成的检查不计通过"
+		}
+		batch.Coverage.AddKind(filingaudit.GapKindBudgetSkipped, filingaudit.Document{}, "模型审核", reason)
+		return false
+	}
+	if errors.Is(failed, filingaudit.ErrReviewCheckpoint) || errors.Is(failed, context.Canceled) {
+		return false
+	}
+	if message := filingaudit.ModelFailureMessage(modelErr); message != "" {
+		if batch.Coverage == nil {
+			batch.Coverage = &filingaudit.Coverage{}
+		}
+		batch.Coverage.AddKind(filingaudit.GapKindModelIncomplete, filingaudit.Document{}, "模型审核", message)
+	}
+	return modelErr != nil && (filingaudit.IsRetryableReviewGap(modelErr) || filingaudit.IsReviewTimeout(modelErr)) ||
+		batch.Relations != nil && batch.Relations.RelationRetryable ||
+		batch.Quality != nil && slices.ContainsFunc(batch.Quality.UnfinishedRanges, func(r filingaudit.QualityRange) bool {
+			return r.Retryable
+		})
+}
+
+// observe 用途 将语义、视觉、文字和跨章审核的请求绑定到同一份可续审预算。
+// 参数 ctx 为审核上下文，limits 为整案上限，metrics 为本次计量，events 为进度流。
+// 参数 receipts 记录同版累计预留和实际用量，未启用续审时只在内存使用。
+// 返回值 含实际外送门禁和计量回调的审核上下文。
+func observe(ctx context.Context, limits filingaudit.ModelBatchLimits, metrics *Output,
+	events *auditStream, receipts *auditReceipts,
+) context.Context {
+	budget := newModelBudget(limits, receipts)
+	ctx = filingaudit.WithModelRequestGate(ctx, budget.reserve)
 	var mu sync.Mutex
-	var calls, tokens int64
-	ctx = filingaudit.WithModelRequestGate(ctx, func(_ context.Context, n int64) error {
-		mu.Lock()
-		defer mu.Unlock()
-		if limits.Calls > 0 && calls >= limits.Calls {
-			return filingaudit.ErrModelCallBudget
-		}
-		if limits.Tokens > 0 && n > limits.Tokens-tokens {
-			return filingaudit.ErrModelTokenBudget
-		}
-		calls++
-		tokens += n
-		return nil
-	})
 	return filingaudit.WithUsageObserver(ctx, func(callCtx context.Context, u filingaudit.Usage) {
+		if reserved, ok := filingaudit.ModelRequestReservation(callCtx); ok {
+			budget.settle(reserved, u)
+		}
 		if u.UnsentCatalogFailure() {
+			failure := u.Trace.CatalogFailure
+			events.sendUsage(u, failure)
 			mu.Lock()
-			defer mu.Unlock()
-			if reserved, ok := filingaudit.ModelRequestReservation(callCtx); ok {
-				calls--
-				tokens -= reserved
-			}
-			metrics.CatalogFailures = append(metrics.CatalogFailures, *u.Trace.CatalogFailure)
+			metrics.CatalogFailures = append(metrics.CatalogFailures, *failure)
+			mu.Unlock()
 			return
 		}
 		if u.HTTPStatus == 0 && (u.Trace == nil || u.Trace.RequestSentUnixMS == 0) {
 			return
 		}
+		events.sendUsage(u, nil)
 		mu.Lock()
 		defer mu.Unlock()
-		// 只向平台同步计量、调用跨度和经过字段白名单的审核摘要。
-		u.Content = nil
-		if trace := u.Trace; trace != nil {
-			kind := trace.CallKind
-			if kind == "" && trace.SemanticBundle != "" {
-				kind = "semantic"
-			}
-			if kind == "" && u.Stage == filingaudit.ObservingImages {
-				kind = "vision"
-			}
-			u.Trace = &filingaudit.ModelCallTrace{
-				CallID: trace.CallID, InputDigest: trace.InputDigest, ImageCount: trace.ImageCount,
-				Returned: trace.PublicReviewMetadata(), CallKind: kind, Attempt: trace.Attempt,
-				RequestSentUnixMS: trace.RequestSentUnixMS, ResponseEndedUnixMS: trace.ResponseEndedUnixMS,
-			}
-		}
-		metrics.Usage = append(metrics.Usage, u)
+		metrics.Usage = append(metrics.Usage, publicUsage(u))
 		metrics.Calls++
 		metrics.PromptTokens += u.PromptTokens
 		metrics.CompletionTokens += u.CompletionTokens
 	})
+}
+
+// publicUsage 用途 终审 JSON 仅保留用量、调用跨度与白名单审核摘要。
+// 参数 u 为模型服务已脱敏的当前调用信息。
+// 返回值 不含正文、内部来源及未筛选明细的独立计量。
+func publicUsage(u filingaudit.Usage) filingaudit.Usage {
+	u.Content = nil
+	if trace := u.Trace; trace != nil {
+		kind := trace.CallKind
+		if kind == "" && trace.SemanticBundle != "" {
+			kind = "semantic"
+		}
+		if kind == "" && u.Stage == filingaudit.ObservingImages {
+			kind = "vision"
+		}
+		u.Trace = &filingaudit.ModelCallTrace{
+			CallID: trace.CallID, InputDigest: trace.InputDigest, ImageCount: trace.ImageCount,
+			Returned: trace.PublicReviewMetadata(), CallKind: kind, Attempt: trace.Attempt,
+			RequestSentUnixMS: trace.RequestSentUnixMS, ResponseEndedUnixMS: trace.ResponseEndedUnixMS,
+		}
+	}
+	return u
+}
+
+type modelBudget struct {
+	mu            sync.Mutex
+	limits        filingaudit.ModelBatchLimits
+	receipts      *auditReceipts
+	calls, tokens int64
+}
+
+// newModelBudget 用途 从同版检查点恢复累计模型额度。
+// 参数 limits 是服务端整案上限，receipts 记录历史外送与预留。
+// 返回值 供同一案并行请求共享的本次预算。
+func newModelBudget(limits filingaudit.ModelBatchLimits, receipts *auditReceipts) *modelBudget {
+	calls, tokens := receipts.modelBudget()
+	return &modelBudget{limits: limits, receipts: receipts, calls: calls, tokens: tokens}
+}
+
+// reserve 用途 逐次外送前扣除保守估算，先保存再允许模型请求。
+// 参数 ctx 为模型调用上下文，n 是待预留令牌数量。
+// 返回值 超时、预算耗尽或存储异常时阻止该调用。
+func (b *modelBudget) reserve(ctx context.Context, n int64) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if b.limits.Calls > 0 && b.calls >= b.limits.Calls {
+		return filingaudit.ErrModelCallBudget
+	}
+	if b.limits.Tokens > 0 && n > b.limits.Tokens-b.tokens {
+		return filingaudit.ErrModelTokenBudget
+	}
+	if err := b.receipts.saveModelBudget(b.calls+1, b.tokens+n); err != nil {
+		return errors.Join(filingaudit.ErrReviewCheckpoint, err)
+	}
+	b.calls++
+	b.tokens += n
+	return nil
+}
+
+// settle 用途 以实际令牌结算预留，只有明确未发起推理的目录故障退回次数。
+// 参数 reserved 为本次预留数，usage 为模型层确认的实际用量。
+// 返回值 无，未知用量保留预留，持久化错误由存储门禁阻断后续调用和发布。
+func (b *modelBudget) settle(reserved int64, usage filingaudit.Usage) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	switch {
+	case usage.UnsentCatalogFailure():
+		b.calls--
+		b.tokens -= reserved
+	case usage.Reported:
+		b.tokens += usage.PromptTokens + usage.CompletionTokens - reserved
+	default:
+		return
+	}
+	b.receipts.saveModelBudget(b.calls, b.tokens)
 }

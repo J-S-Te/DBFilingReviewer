@@ -5,8 +5,10 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -27,11 +29,17 @@ const maxBytes = v1.MaxBytes
 // 参数 token 为服务间密钥，reader 为材料处理器，client 为空时仅允许本地规则。
 // 返回值 路由处理器，配置不安全时拒绝启动。
 func Handler(token string, reader *material.Service, client *filingaudit.ModelClient) (http.Handler, error) {
+	return handlerWithResumes(token, reader, client, newResumeCache())
+}
+
+// handlerWithResumes 用途 将审核流程与当前实例选用的回执存储绑定。
+// 参数 token 为认证密钥，reader 为原件处理器，client 为可选模型，resumes 为回执存储。
+// 返回值 处理器或初始化失败原因。
+func handlerWithResumes(token string, reader *material.Service, client *filingaudit.ModelClient, resumes *resumeCache) (http.Handler, error) {
 	if len(strings.TrimSpace(token)) < 32 || reader == nil {
 		return nil, errors.New("请提供至少 32 字符的服务密钥及材料处理器")
 	}
 	slots := make(chan struct{}, 2)
-	resumes := newResumeCache()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -44,36 +52,28 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"status":"ready"}`)
 	})
-	mux.HandleFunc("POST "+v1.AuditPath, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
-			http.Error(w, "服务凭据无效", 401)
+	includeContent := os.Getenv("REVIEW_AUDIT_CALL_CONTENT") == "true"
+	mux.HandleFunc("GET "+v1.ProfilePath, func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(w, r, token) {
 			return
 		}
-		w.Header().Set("X-Reviewer-Revision", revision)
-		if expected := r.Header.Get("X-Reviewer-Revision"); expected != "" && expected != revision {
-			http.Error(w, "审核版本已变化，请重新读取路由", http.StatusConflict)
-			return
+		profile := filingaudit.RuleProfile()
+		if client != nil {
+			profile = client.Profile()
 		}
-		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
-		default:
-			w.Header().Set("Retry-After", "3")
-			http.Error(w, "审核繁忙", 429)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
-		defer cancel()
-		r.Body = http.MaxBytesReader(w, r.Body, maxBytes+(1<<20))
-		if err := r.ParseMultipartForm(4 << 20); err != nil {
-			http.Error(w, "请使用 multipart/form-data，材料总量不超过 80 MiB", 400)
-			return
-		}
-		defer r.MultipartForm.RemoveAll()
-		input, err := manifest(r)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"revision": revision, "profile": profile,
+			"textEnabled": client != nil, "imagesEnabled": client.FilingVisionEnabled(),
+		})
+	})
+	mux.HandleFunc("POST "+v1.PreparePath, prepareHandler(token, reader, slots))
+	mux.HandleFunc("POST /v1/trace-restore", traceRestoreHandler(token, slots))
+	mux.HandleFunc("POST "+v1.HistoryPath, historyHandler(token, reader, slots))
+	mux.HandleFunc("POST "+v1.AuditPath, guardedHandler(token, slots, func(w http.ResponseWriter, r *http.Request, input Input) {
+		prior, err := readPrior(r, input)
 		if err != nil {
-			http.Error(w, err.Error(), 400)
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		if input.AuthorizeText && client == nil {
@@ -96,6 +96,10 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 				return
 			}
 			entry, status := resumes.acquire(input.ResumeKey, scope)
+			if status == http.StatusServiceUnavailable {
+				http.Error(w, storageUnavailable, status)
+				return
+			}
 			if status != 0 {
 				if status == http.StatusTooManyRequests {
 					w.Header().Set("Retry-After", "3")
@@ -106,20 +110,79 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 			defer resumes.release(entry)
 			receipts = &entry.receipts
 		}
-		docs, err := readFiles(ctx, r, input, reader, client)
+		serveAudit(w, r, input, client, reader, receipts, prior, includeContent)
+	}))
+	return mux, nil
+}
+
+// authorized 用途 在读取平台材料或模型能力前验证身份和版本。
+// 参数 w 传回版本及错误，r 包含服务凭据与期望版本，token 为本服务密钥。
+// 返回值 请求通过两个门禁时为真。
+func authorized(w http.ResponseWriter, r *http.Request, token string) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+		http.Error(w, "服务凭据无效", 401)
+		return false
+	}
+	w.Header().Set("X-Reviewer-Revision", revision)
+	if expected := r.Header.Get("X-Reviewer-Revision"); expected != "" && expected != revision {
+		http.Error(w, "审核版本已变化，请重新读取路由", http.StatusConflict)
+		return false
+	}
+	return true
+}
+
+// guardedHandler 用途 在读取任何原件前统一处理身份、版本、并发和上传边界。
+// 参数 token 为服务凭据，slots 限制并发，handle 处理已授权且通过校验的清单。
+// 返回值 可注册到审核或历史查询路由的处理器。
+func guardedHandler(token string, slots chan struct{}, handle func(http.ResponseWriter, *http.Request, Input)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(w, r, token) {
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			w.Header().Set("Retry-After", "3")
+			http.Error(w, "审核繁忙", 429)
+			return
+		}
+		limitDuration := 10 * time.Minute
+		if streamRequested(r) {
+			limitDuration = 30*time.Minute + 45*time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), limitDuration)
+		defer cancel()
+		limit := int64(maxBytes + (1 << 20))
+		if platformUpload(r) {
+			// 仅容纳已验证备案 ZIP 的原件传输。清单另限普通文档，读取预算仍为 80 MiB。
+			limit = v1.MaxPlatformPackageBytes + (1 << 20)
+		}
+		if r.URL.Path == v1.AuditPath {
+			limit += v1.MaxPriorBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		if err := r.ParseMultipartForm(4 << 20); err != nil {
+			http.Error(w, "材料表单无效或超过本次上传限额", 400)
+			return
+		}
+		defer r.MultipartForm.RemoveAll()
+		input, err := manifest(r)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		result := audit(ctx, input, docs, client, receipts)
-		if ctx.Err() != nil {
-			http.Error(w, "审核已中止或超时", 504)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(result)
-	})
-	return mux, nil
+		handle(w, r.WithContext(ctx), input)
+	}
+}
+
+// platformUpload 用途 仅在已通过服务凭据校验的三条平台材料入口协商兼容格式。
+// 参数 r 为宿主上传请求，审核入口还须明确请求事件流。
+// 返回值 是否按平台版本读取旧工作簿和备案包，不能替代鉴权或外送许可。
+func platformUpload(r *http.Request) bool {
+	return r.Header.Get("X-Reviewer-Platform") == "v1" &&
+		(streamRequested(r) || r.URL.Path == v1.HistoryPath || r.URL.Path == v1.PreparePath)
 }
 
 // manifest 用途 严格校验附件身份、续审标识、授权范围和宿主提交的元数据。
@@ -143,11 +206,17 @@ func manifest(r *http.Request) (Input, error) {
 	if in.ReviewProfile != "" && in.ReviewProfile != v1.Comprehensive {
 		return in, errors.New("审核策略仅支持 comprehensive 或省略")
 	}
-	if len(in.Attachments) == 0 || len(in.Attachments) > maxFiles || len(r.MultipartForm.File) != len(in.Attachments) {
+	fileCount := len(r.MultipartForm.File)
+	if r.URL.Path == v1.AuditPath && len(r.MultipartForm.File["prior"]) != 0 {
+		fileCount--
+	}
+	if in.Attachments == nil || len(in.Attachments) == 0 && !streamRequested(r) ||
+		len(in.Attachments) > maxFiles || fileCount != len(in.Attachments) {
 		return in, invalid
 	}
-	seen := map[string]bool{}
-	var size int64
+	seen := map[string]bool{"manifest": true, "prior": true}
+	platform := platformUpload(r)
+	var size, documents int64
 	for _, item := range in.Attachments {
 		files := r.MultipartForm.File[item.ID]
 		if len(files) != 1 || seen[item.ID] || item.ID == "" || len(item.ID) > 128 || strings.ContainsAny(item.ID, "/\\\x00\r\n") {
@@ -156,7 +225,7 @@ func manifest(r *http.Request) (Input, error) {
 		seen[item.ID] = true
 		file := files[0]
 		size += file.Size
-		if file.Size == 0 || size > maxBytes {
+		if file.Size <= 0 || size > v1.MaxPlatformPackageBytes || !platform && size > maxBytes {
 			return in, invalid
 		}
 		ext := strings.ToLower(filepath.Ext(file.Filename))
@@ -165,8 +234,11 @@ func manifest(r *http.Request) (Input, error) {
 			if ext != ".zip" {
 				return in, invalid
 			}
-		case "filing_form", "classification_report", filingpolicy.DirectDocumentKind, filingaudit.ExpertOpinion, filingaudit.AuthorizationLetter:
-			if file.Size > v1.MaxDocumentBytes || (ext != ".doc" && ext != ".docx" && ext != ".pdf") {
+		case "supporting", "filing_form", "classification_report", filingpolicy.DirectDocumentKind, filingaudit.ExpertOpinion, filingaudit.AuthorizationLetter:
+			documents += file.Size
+			workbook := platform && ext == ".xlsx" && item.Kind != filingpolicy.DirectDocumentKind
+			if documents > maxBytes || file.Size > v1.MaxDocumentBytes ||
+				(!workbook && ext != ".doc" && ext != ".docx" && ext != ".pdf") {
 				return in, invalid
 			}
 		default:
@@ -176,30 +248,73 @@ func manifest(r *http.Request) (Input, error) {
 	return in, nil
 }
 
-// readFiles 用途 按清单顺序读取原件，附件名相同时仍保留各自的宿主标识。
+// auditReader 区分正文预读和经原件授权的审核证据提取。
+type auditReader interface {
+	Read(context.Context, material.Attachment, io.ReaderAt, *filingaudit.ModelClient, int, *int64) []filingaudit.Document
+	ReadText(context.Context, material.Attachment, io.ReaderAt, int, *int64) []filingaudit.Document
+}
+
+// readFiles 用途 按主材料优先、同类清单顺序读取原件，附件名相同时仍保留各自的宿主标识。
 // 参数 ctx 控制时限，r 提供文件，in 为清单，reader 执行解析，model 控制图像准备。
 // 返回值 同一批材料和读取失败原因。
-func readFiles(ctx context.Context, r *http.Request, in Input, reader *material.Service, model *filingaudit.ModelClient) ([]filingaudit.Document, error) {
+func readFiles(ctx context.Context, r *http.Request, in Input, reader auditReader, model *filingaudit.ModelClient) ([]filingaudit.Document, error) {
 	var docs []filingaudit.Document
 	budget := int64(maxBytes)
-	if !in.AuthorizeImages {
+	if in.AuthorizeText && in.AuthorizeImages {
+		ctx = filingaudit.WithTargetImageAuthorization(ctx)
+	} else {
 		model = nil
 	}
+	items := make([]material.Attachment, 0, len(in.Attachments))
 	for _, item := range in.Attachments {
+		file := r.MultipartForm.File[item.ID][0]
+		items = append(items, material.Attachment{ID: item.ID, FileName: file.Filename, Kind: item.Kind, Size: file.Size})
+	}
+	material.SortForAudit(items)
+	partial := platformUpload(r) && streamRequested(r)
+	var omitted int
+	var firstMissing material.Attachment
+	for i, item := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, errors.New("材料读取中止")
+		}
 		if len(docs) >= maxFiles || budget <= 0 {
-			return nil, errors.New("展开后材料超过限制")
+			if !partial {
+				return nil, errors.New("展开后材料超过限制")
+			}
+			firstMissing, omitted = item, len(items)-i
+			break
 		}
 		file := r.MultipartForm.File[item.ID][0]
 		stream, err := file.Open()
 		if err != nil {
 			return nil, errors.New("附件读取失败")
 		}
-		meta := material.Attachment{ID: item.ID, FileName: file.Filename, Kind: item.Kind, Size: file.Size}
-		parts := reader.Read(ctx, meta, stream, model, maxFiles-len(docs), &budget)
-		stream.Close()
+		var parts []filingaudit.Document
+		func() {
+			defer stream.Close()
+			if r.URL.Path == v1.HistoryPath || r.URL.Path == v1.PreparePath {
+				parts = reader.ReadText(ctx, item, stream, maxFiles-len(docs), &budget)
+			} else {
+				parts = reader.Read(ctx, item, stream, model, maxFiles-len(docs), &budget)
+			}
+		}()
+		if spare := maxFiles - len(docs); partial && len(parts) > spare {
+			// 解包器为每个超额成员返回未读占位。合并这些占位，不再解析后续附件。
+			omitted = len(parts) - spare + len(items) - i - 1
+			firstMissing = item
+			docs = append(docs, parts[:spare]...)
+			break
+		}
 		docs = append(docs, parts...)
 	}
-	if len(docs) == 0 || len(docs) > maxFiles {
+	if omitted > 0 {
+		// 附加的记录只有范围说明，不含新正文或待外发图片。
+		return append(docs, filingaudit.Document{AttachmentID: firstMissing.ID, FileName: firstMissing.FileName,
+			UnreadableReason: fmt.Sprintf("已达到本批 32 件或 80 MiB 读取上限，另有 %d 份附件或归档成员未读取", omitted),
+		}), nil
+	}
+	if len(docs) == 0 && !streamRequested(r) || len(docs) > maxFiles {
 		return nil, errors.New("未识别出可审材料或展开后超过限制")
 	}
 	return docs, nil

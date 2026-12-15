@@ -61,13 +61,21 @@ func PublishEvidenceLocations(docs []Document, checks []Result, coverage *Covera
 	locator := newEvidenceLocator(docs)
 	locator.locateResults(checks)
 	for i := range issues {
-		issues[i].Evidence = DeduplicateAndSortEvidence(locator.locate(issues[i].Evidence))
+		// 单选栏中的多选冲突必须同时展示各个勾选值，即使它们位于同一物理单元格。
+		issue := &issues[i]
+		selection := issue.RuleID == UnitInformationRuleID &&
+			(unitSelectionFieldMatches(issue.Field, unitTypeSelection) ||
+				unitSelectionFieldMatches(issue.Field, unitIndustrySelection))
+		issue.Evidence = deduplicateEvidence(locator.locate(issue.Evidence), selection)
 	}
 	if coverage != nil {
 		for i := range coverage.Subchecks {
 			item := &coverage.Subchecks[i]
 			// 同段可同时说明多个区域或设备，保留每条事实，共用跳转位置。
-			item.Evidence = deduplicateEvidence(locator.locate(item.Evidence), item.RuleID == "assets")
+			selection := item.RuleID == UnitInformationRuleID &&
+				(unitSelectionFieldMatches(item.Key, unitTypeSelection) ||
+					unitSelectionFieldMatches(item.Key, unitIndustrySelection))
+			item.Evidence = deduplicateEvidence(locator.locate(item.Evidence), item.RuleID == "assets" || selection)
 		}
 	}
 	return appendUnlocatedEvidenceIssues(issues, checks), locator.counts()

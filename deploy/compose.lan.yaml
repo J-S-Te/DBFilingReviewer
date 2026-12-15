@@ -1,0 +1,54 @@
+name: dbfilingreviewer-lan
+services:
+  reviewer:
+    image: dbfilingreviewer:${REVIEW_REVISION:?请指定本次审核服务的完整构建提交}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        REVISION: ${REVIEW_REVISION:?请指定本次审核服务的完整构建提交}
+    pull_policy: never
+    user: "65532:65532"
+    read_only: true
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: unless-stopped
+    stop_grace_period: 33m
+    environment:
+      REVIEW_SERVICE_TOKEN: ${REVIEW_SERVICE_TOKEN:?请注入平台和审核服务的共享凭据}
+      REVIEW_AUDIT_CALL_CONTENT: ${REVIEW_AUDIT_CALL_CONTENT:-false}
+      REVIEW_CACHE_DIR: /var/lib/reviewer/cache
+      REVIEW_MODEL_CONFIG: /etc/reviewer/lan/filing-audit.json
+      REVIEW_TEXT_API_KEY: ${REVIEW_TEXT_API_KEY:-}
+      REVIEW_VISION_API_KEY: ${REVIEW_VISION_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-}
+      DEEPSEEK_VISION_MODEL: ${DEEPSEEK_VISION_MODEL:-}
+    ports:
+      - "127.0.0.1:18446:18446"
+    volumes:
+      - type: volume
+        source: reviewer-cache
+        target: /var/lib/reviewer
+      - type: bind
+        source: ${REVIEW_CONFIG_DIR:?请指定已准备好的模型配置目录}
+        target: /etc/reviewer/lan
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,mode=1777,size=1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:18446/readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 10s
+networks:
+  default:
+    name: filing-review-lan
+volumes:
+  reviewer-cache:
+    name: dbfilingreviewer-lan-cache
