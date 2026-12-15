@@ -109,6 +109,10 @@ go run ./scripts/benchmark -suite "$SYNTHETIC_SUITE" -as-of 2026-12-14
 
 本仓库的 [CI](.github/workflows/ci.yml) 在 PR 和 main 推送时运行。它执行 Go 静态检查、离线规则和接口测试、竞态测试，构建镜像并核对版本。私有黄金材料、模型计费和服务器凭据不进入公共 CI。
 
-测试环境由 DBReviewerWeb 拉取本仓库最新 main 的成功推送记录。两个 PR 可并行评审。只有主平台已经发布后，平台才按通过 CI 的提交构建审核镜像，使用平台实际调用端验证合成文档，再按镜像摘要更新审核实例。发布顺序、开关和回退说明见平台的 `grade-business/deploy/filing-reviewer.md`。
+本仓库 main 的推送 CI 成功后，[通知工作流](.github/workflows/notify-platform.yml) 只向 DBReviewerWeb 的 `filing-reviewer-cd.yml` 发送已验证的提交 SHA。PR、失败的 CI 和过期提交不会触发发布。通知成功只表示平台已接收请求，实际发布结果以 DBReviewerWeb 的 Filing reviewer test CD 为准。
+
+即时通知使用本仓库的 Actions 仓库密钥 `PLATFORM_CD_TOKEN`。使用仅选中 J-S-Te/DBReviewerWeb 的细粒度令牌，授予 Actions 读写和默认的 Metadata 只读权限。令牌缺失或失效时，通知作业会报错。平台仍在主平台发布成功后及每半小时检查两仓最新主线，补查不依赖此令牌。
+
+只有主平台已经发布后，DBReviewerWeb 才按审核仓通过 CI 的最新提交构建审核镜像，使用平台实际调用端验证合成文档，再按镜像摘要更新审核实例。阿里云 ACR 登录、镜像推送、服务器部署及相关凭据均由 DBReviewerWeb 管理。发布顺序、开关和回退说明见平台的 `grade-business/deploy/filing-reviewer.md`。
 
 `GET /version` 返回服务名、API 版本与构建提交。直接运行 Go 时版本为 development。镜像启动时默认在容器内监听 18446，宿主只应映射回环端口。生产调用者可发送 `X-Reviewer-Revision` 锁定请求版本。版本不一致时服务在读取材料前返回 409，宿主应重新读取路由及任务状态，避免自动重放产生重复计费。审核响应通过同名头标明实际版本，usage 只返回计量和有限的请求标识、图像数量与摘要，industryType 用于平台行业回填。

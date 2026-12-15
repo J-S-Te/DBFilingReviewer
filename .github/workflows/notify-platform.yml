@@ -1,0 +1,46 @@
+name: Notify platform after reviewer CI
+on:
+  workflow_run:
+    workflows: [DBFilingReviewer CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: >-
+      github.repository == 'J-S-Te/DBFilingReviewer' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 通知 DBReviewerWeb 检查 test 发布条件
+        shell: bash
+        env:
+          REVIEW_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM_CD_TOKEN: ${{ secrets.PLATFORM_CD_TOKEN }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api repos/J-S-Te/DBFilingReviewer/commits/main --jq .sha)
+          if [[ ! "$REVIEW_SHA" =~ ^[0-9a-f]{40}$ || ! "$latest" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::未取到有效的审核提交或主线 SHA。"
+            exit 1
+          fi
+          if [[ "$REVIEW_SHA" != "$latest" ]]; then
+            echo "主线已更新，忽略旧提交 $REVIEW_SHA。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ -z "$PLATFORM_CD_TOKEN" ]]; then
+            echo "::error::缺少 PLATFORM_CD_TOKEN，未发送即时通知。平台仍会定时检查。"
+            exit 1
+          fi
+          GH_TOKEN="$PLATFORM_CD_TOKEN" gh workflow run filing-reviewer-cd.yml \
+            -R J-S-Te/DBReviewerWeb --ref main -f reviewer_sha="$REVIEW_SHA"
+          echo "平台已接收 $REVIEW_SHA 的发布请求，实际结果请查看 DBReviewerWeb 的 test CD。" >> "$GITHUB_STEP_SUMMARY"
