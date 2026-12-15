@@ -61,11 +61,12 @@ func main() {
 // 参数 ctx 控制服务生命周期，client 为可选的模型客户端。
 // 返回值 无，配置或监听失败时非零退出。
 func serve(ctx context.Context, client *filingaudit.ModelClient) {
-	reader, err := material.New(os.Getenv("REVIEW_CACHE_DIR"))
+	dir := os.Getenv("REVIEW_CACHE_DIR")
+	reader, err := material.New(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
-	handler, err := review.Handler(os.Getenv("REVIEW_SERVICE_TOKEN"), reader, client)
+	handler, err := review.HandlerWithStorage(ctx, os.Getenv("REVIEW_SERVICE_TOKEN"), reader, client, dir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -73,13 +74,18 @@ func serve(ctx context.Context, client *filingaudit.ModelClient) {
 	if addr == "" {
 		addr = "127.0.0.1:18446"
 	}
-	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 2 * time.Minute, WriteTimeout: 12 * time.Minute, IdleTimeout: time.Minute}
+	// 独立服务允许长时间流式审核，关停时给已受理任务完整的排空窗口。
+	const drain = 32 * time.Minute
+	server := &http.Server{
+		Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 2 * time.Minute, WriteTimeout: drain, IdleTimeout: time.Minute,
+	}
 	go reader.RunFilingWordCacheCleanup(ctx)
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
 		<-ctx.Done()
-		grace, stop := context.WithTimeout(context.Background(), 10*time.Minute)
+		grace, stop := context.WithTimeout(context.Background(), drain)
 		defer stop()
 		if err := server.Shutdown(grace); err != nil {
 			log.Print(err)

@@ -2,12 +2,11 @@ name: DBFilingReviewer CI
 on:
   pull_request:
   push:
-    branches: [main]
 
 permissions:
   contents: read
 concurrency:
-  group: filing-ci-${{ github.ref }}
+  group: filing-ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -32,12 +31,23 @@ jobs:
           go build ./...
           go vet ./...
           go test -race -count=1 -timeout 15m ./...
-      - name: 验证可部署镜像和构建身份
+      - name: 离线回放与审核评测
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_filing_audit*.py'
+      - name: 验证独立服务镜像、构建身份和审核接口
         run: |
           docker build --build-arg REVISION="$GITHUB_SHA" -t reviewer:ci .
-          export REVIEW_SERVICE_TOKEN=$(openssl rand -hex 32)
-          docker run -d --name reviewer -p 127.0.0.1:18446:18446 -e REVIEW_SERVICE_TOKEN reviewer:ci
-          trap 'docker rm -f reviewer' EXIT
-          curl --retry-all-errors --retry-delay 1 --retry 5 --max-time 3 -fsS http://127.0.0.1:18446/readyz
-          curl -fsS http://127.0.0.1:18446/version |
+          REVIEWER_CI_TOKEN=$(openssl rand -hex 32)
+          echo "::add-mask::$REVIEWER_CI_TOKEN"
+          export REVIEWER_CI_TOKEN
+          export REVIEW_SERVICE_TOKEN="$REVIEWER_CI_TOKEN"
+          container=$(docker run -d -p 127.0.0.1::18446 -e REVIEW_SERVICE_TOKEN \
+            -e REVIEW_CACHE_DIR=/var/lib/reviewer/cache reviewer:ci)
+          trap 'docker rm -f "$container"' EXIT
+          REVIEWER_CI_PORT=$(docker port "$container" 18446/tcp | cut -d: -f2)
+          export REVIEWER_CI_PORT
+          test -n "$REVIEWER_CI_PORT"
+          base="http://127.0.0.1:$REVIEWER_CI_PORT"
+          curl --retry-all-errors --retry-delay 1 --retry 5 --max-time 3 -fsS "$base/readyz"
+          curl -fsS "$base/version" |
             jq -e --arg rev "$GITHUB_SHA" '.revision == $rev and .apiVersion == "v1"'
+          go test -count=1 -timeout 90s -run '^TestReviewerLoopback$' ./scripts

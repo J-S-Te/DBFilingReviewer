@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DBFilingReviewer 备案材料审核
-  version: 1.0.0
+  version: 1.1.0
   description: 宿主后端同步提交一个材料版本。服务不负责用户鉴权、案件库、任务队列和人工裁决。
 paths:
   /version:
@@ -33,22 +33,126 @@ paths:
                 required: [status]
                 properties:
                   status: {type: string, enum: [ready]}
+  /v1/profile:
+    get:
+      operationId: reviewerProfile
+      summary: 查询审核构建、策略指纹和模型通道能力
+      security: [{serviceBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '200':
+          description: 提供配置能力，实际每次调用仍须单独授权
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision, profile, textEnabled, imagesEnabled]
+                properties:
+                  revision: {type: string, description: 开发构建为 development}
+                  profile: {type: string, description: 随审核规则及已启用模型配置变化的指纹}
+                  textEnabled: {type: boolean}
+                  imagesEnabled: {type: boolean}
+        '401': {description: 宿主服务鉴权失败}
+        '409': {description: 审核构建版本不符}
+  /v1/prepare:
+    post:
+      operationId: prepareMaterials
+      summary: 在服务端预读材料，复用已有正文与转档缓存
+      description: |
+        manifest 仅包含 attachments，可带 level 为 0、authorizeText 与 authorizeImages 为 false。
+        文件类型和限额同审核接口。预读不执行审核、不接受历史或续审信息、不调用模型。
+      security: [{serviceBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Platform'}
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody: {$ref: '#/components/requestBodies/LocalMaterials'}
+      responses:
+        '200':
+          description: 预读成功，不返回原件内容
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prepared]
+                properties:
+                  prepared: {type: boolean, enum: [true]}
+        '400': {description: 请求不合规或部分原件不可读}
+        '401': {description: 宿主服务鉴权失败}
+        '409': {description: 审核构建版本不符}
+        '429': {description: 并发任务已满}
+        '504': {description: 读取已中止或超时}
+  /v1/directory-history:
+    post:
+      operationId: directoryHistory
+      summary: 从同单位的已批准原件中核实历史备案对象编号
+      description: |
+        manifest 仅含 unit 和 attachments 两项。unit.Code 须为 18 位信用代码。
+        仅允许 filing_form、filing_document、filing_package，原件和大小上限同审核接口。
+        不调用模型，不接受 prior、模型授权、历史结论、复核或续审信息。
+      security: [{serviceBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Platform'}
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody: {$ref: '#/components/requestBodies/LocalMaterials'}
+      responses:
+        '200':
+          description: verified 为 false 时不得把编号列表当作完整历史
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approvedObjects, verified]
+                properties:
+                  approvedObjects: {type: array, nullable: true, items: {type: string}}
+                  verified: {type: boolean}
+        '400': {description: 请求不合规或原件不可读}
+        '401': {description: 宿主服务鉴权失败}
+        '409': {description: 审核构建版本不符}
+        '429': {description: 并发任务已满}
+        '504': {description: 读取已中止或超时}
+  /v1/trace-restore:
+    post:
+      operationId: restoreReviewTrace
+      summary: 从同次已脱敏的历史请求与回复复原结构化摘要，不向模型发送内容
+      security: [{serviceBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [Trace, Content]
+              properties:
+                Trace: {type: object}
+                Content: {type: object}
+      responses:
+        '200':
+          description: 已恢复的历史调用摘要
+          content:
+            application/json:
+              schema: {type: object}
+        '204': {description: 无可复原内容}
+        '400': {description: 请求格式错误或超出 4 MiB}
+        '401': {description: 凭据无效}
+        '429': {description: 暂无可用处理名额}
   /v1/audits:
     post:
       operationId: audit
       parameters:
-        - in: header
-          name: X-Reviewer-Revision
-          schema: {type: string}
-          description: 与服务构建不符时在处理材料前拒绝请求
+        - {$ref: '#/components/parameters/Platform'}
+        - {$ref: '#/components/parameters/Revision'}
       summary: 审核同一案件同一版本的全部已授权附件
       security:
         - serviceBearer: []
       description: |
         manifest 是 UTF-8 JSON 字符串，最多 256 KiB，结构见 Manifest。
         每份文件用清单中 id 作为 multipart 字段名，保留扩展名。不得提交本地路径或下载链接。
-        总文件上限 80 MiB，单件非 ZIP 上限 20 MiB。服务同步执行，最长 10 分钟。
+        默认总文件上限 80 MiB，单件非 ZIP 上限 20 MiB。平台备案包传输限额见 Platform 请求头。普通 JSON 请求最多 10 分钟。流式模型审核按附件数与单次模型时限计算，模型阶段最多 30 分钟。
         宿主自行去重及保存快照。请求重发可能再次计费。
+        默认返回 JSON。显式发送 Accept 为 application/x-ndjson 可接收版本化事件。
+        流式模式允许显式空数组 attachments，返回具体材料缺口和 partial 覆盖，不调用模型。
+        仅信任平台后端提交的同案回执，宿主须先核实案件权限、原件版本和图像授权。
       requestBody:
         required: true
         content:
@@ -62,6 +166,16 @@ paths:
                   example: '{"level":2,"reviewProfile":"comprehensive","attachments":[{"id":"form","kind":"filing_form"},{"id":"report","kind":"classification_report"}]}'
                   x-json-schema:
                     $ref: '#/components/schemas/Manifest'
+                prior:
+                  type: string
+                  format: binary
+                  description: |
+                    同案历史 JSON，建议通过文件段发送，上限 32 MiB。
+                    coverage.conclusions 用于前后对照，提供 previous 时优先使用 previous。
+                    只有原件未变时才能传入 coverage.quality 结转历史缺陷。
+                    单图补审须提供同版 checks、issues、coverage 和已登记的图像缺口。
+                  x-json-schema:
+                    $ref: '#/components/schemas/PriorReview'
               additionalProperties: {type: string, format: binary}
       responses:
         '409':
@@ -74,21 +188,86 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Snapshot'}
+            application/x-ndjson:
+              schema:
+                type: string
+                description: |
+                  每行一个 UTF-8 JSON 事件。仅以唯一的末行 result 作为成功终态。
+                  收到 error、连接断开、版本未知、缺少终态或终态后又有事件均不得发布。
+                  请求校验失败在事件流开始前使用 HTTP 状态，开始后的失败使用 error 事件。
+                x-line-schema:
+                  $ref: '#/components/schemas/AuditEvent'
         '400': {description: 清单、授权、附件或大小不符合要求}
         '401': {description: 宿主服务鉴权失败}
         '429':
           description: 在审任务或短期续审容量已满
           headers:
             Retry-After: {schema: {type: integer, minimum: 0}, description: 建议等待秒数}
-        '503': {description: 授权的模型通道未配置或不可用}
+        '503': {description: 模型未配置或续审存储不可用}
         '504': {description: 任务中止或超时，不能据此推断未产生模型用量}
 components:
+  parameters:
+    Platform:
+      in: header
+      name: X-Reviewer-Platform
+      schema: {type: string, enum: [v1]}
+      description: |
+        已认证宿主的材料兼容模式，审核接口须同时协商 NDJSON。
+        允许已有材料中的 XLSX 工作簿，单文件仍限 20 MiB，直接合订文档不接受工作簿。
+        非 ZIP 文档累计上限 80 MiB。含备案 ZIP 时原件总传输量最多 200 MiB。
+        正文读取预算仍限 32 件、80 MiB。流式审核保留已读原件及超额缺口。
+    Revision:
+      in: header
+      name: X-Reviewer-Revision
+      schema: {type: string}
+      description: 与服务构建不符时在处理材料前拒绝请求
+  requestBodies:
+    LocalMaterials:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [manifest]
+            properties:
+              manifest: {type: string, description: 仅使用该路由允许的清单字段，最多 256 KiB}
+            additionalProperties: {type: string, format: binary}
   securitySchemes:
     serviceBearer:
       type: http
       scheme: bearer
       description: 仅供宿主后端使用的服务令牌，至少 32 字节。不得填写模型密钥。
   schemas:
+    AuditEvent:
+      type: object
+      required: [version, type]
+      properties:
+        version: {type: integer, enum: [1]}
+        type: {type: string, enum: [progress, initial, usage, catalogFailure, result, error]}
+        stage: {type: string, description: 当前审核阶段}
+        materials: {type: array, items: {type: object}}
+        total: {type: integer, description: 当前阶段总数}
+        coverage: {type: object, description: 初审阶段已完成的本地核验}
+        confirmedIssues: {type: array, items: {type: object}}
+        usage: {type: object, description: 包含脱敏调用轨迹的单次计量或目录诊断}
+        catalogFailure: {type: object, description: 推理发送前的模型目录故障，不计入调用量}
+        content:
+          type: object
+          description: 仅 REVIEW_AUDIT_CALL_CONTENT=true 时附带的脱敏调用明细，不含图片或模型凭据
+        retained:
+          type: object
+          description: 异常中断时仅保留已验证的检查与缺口，不能据此发布成功或回填行业
+        result: {$ref: '#/components/schemas/Snapshot'}
+        error: {type: string, description: 失败终态，不同时发送 result}
+    PriorReview:
+      type: object
+      additionalProperties: false
+      required: [coverage]
+      properties:
+        coverage: {type: object}
+        checks: {type: array, items: {type: object}}
+        issues: {type: array, nullable: true, items: {type: object}}
+        industryType: {type: string}
     Manifest:
       type: object
       additionalProperties: false
@@ -102,8 +281,22 @@ components:
           description: |
             可选。宿主为同案同版生成独立随机标识，建议至少 128 位随机性，禁止使用凭据或业务信息。
             首次请求和手动重试均须上传全部原件并使用相同标识。previous 只用于上版对比。
-            同一服务实例仅在内存中保留已验收回执，空闲 10 分钟失效，最多 8 案，每案 256 条、4 MiB。
-            未指定、超出单案限额、已过期或实例变化时，未缓存的检查可能再次计费。客户端不会自动重试。
+            未配置私有目录时在本实例内存保存，空闲 10 分钟失效，最多 8 案。
+            配置 REVIEW_CACHE_DIR 后按服务凭据加密保存，保留 24 小时，最多 256 案。
+            每案最多 256 条、4 MiB 回执，同键累计模型预算。标识必需与授权、原件、版本和策略一致。
+            未指定、超出单案限额、已过期或服务卷变化时，未缓存的检查可能再次计费。
+        visualRecheck:
+          type: object
+          additionalProperties: false
+          description: |
+            单图补审必须提供独立 resumeKey、prior、原件，并授权文本和图片。
+            按原批次的缺口和重读原件唯一批准的区域复核。图像无法定位时保留原缺口。
+          required: [attachmentId, location]
+          properties:
+            attachmentId: {type: string, maxLength: 128}
+            fileName: {type: string, maxLength: 2048}
+            scopeId: {type: string, maxLength: 128}
+            location: {type: string, maxLength: 2048}
         authorizeText: {type: boolean, default: false}
         authorizeImages: {type: boolean, default: false, description: 开启必须同时授权文本}
         unit:
@@ -130,27 +323,33 @@ components:
               HistoryComplete: {type: boolean}
         previous:
           type: array
-          description: 同案上版 coverage.conclusions 原样传回，包括扩展字段。省略表示不做版本对比。
+          description: 同案上版 coverage.conclusions 原样传回，包括扩展字段。省略时读取可选 prior 中的结论。
           items: {$ref: '#/components/schemas/Conclusion'}
         attachments:
           type: array
-          minItems: 1
+          description: 默认至少一个附件，流式审核可显式提交空数组
+          minItems: 0
           maxItems: 32
           items:
             type: object
             required: [id, kind]
             additionalProperties: false
             properties:
-              id: {type: string, minLength: 1, maxLength: 128, description: 宿主唯一标识，最多 128 字节}
+              id: {type: string, minLength: 1, maxLength: 128, description: 宿主唯一标识，最多 128 字节，不能为 manifest 或 prior}
               kind:
                 type: string
-                enum: [filing_form, classification_report, filing_document, filing_package, expert_opinion, authorization_letter]
+                enum: [filing_form, classification_report, filing_document, filing_package, expert_opinion, authorization_letter, supporting]
                 description: 仅 filing_package 接受 ZIP，其他类别使用 DOC、DOCX 或 PDF
     Snapshot:
       type: object
       required: [checks, issues, coverage, mode, calls, promptTokens, completionTokens]
       properties:
         mode: {type: string, enum: [local, model, partial]}
+        timedOut: {type: boolean, description: 可重试的审核超时}
+        savedProgress: {type: boolean, description: 本次新增可复用核验}
+        retryable: {type: boolean, default: false, description: 尚有可恢复模型调用或可补审的文字与跨章窗口时为真}
+        visualResolved: {type: boolean, default: false, description: 仅表示目标图像缺口已关闭}
+        visualCompared: {type: boolean, default: false, description: 仅表示本次单图的资产图文比对已取得依据}
         industryType: {type: string}
         catalogFailures:
           type: array

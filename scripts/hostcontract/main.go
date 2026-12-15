@@ -1,0 +1,200 @@
+// Command hostcontract 从审核服务生成平台可独立编译的回执及只读展示契约。
+// 平台可离线查看历史、脱敏、校验回执、绑定批注和定位原文，不包含审核执行入口。
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/format"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io"
+	"os"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// 仅显式开放页面和业务库所需的回执、历史适配、导航与审批意见匹配。
+const roots = `
+ AuditConclusion AuditSubcheck BatchProgress CatalogFailure ComprehensiveItem ComprehensiveReview ComprehensiveReview.NeedsPublication Usage.UnsentCatalogFailure
+ Coverage CoverageGap Coverage.Add Coverage.CheckpointVerified DirectoryAuditRecord Document Evidence Issue IssueReviewLocation
+ GapKindBudgetSkipped GapKindUnreadable GapKindVisualUnverified MaterialReview ModelCallContent
+ ModelCallMessage ModelCallTrace ModelPendingCheck ModelReviewReceipt QualityFinding QualityRange
+ QualityReview Result Rule RuleExecution Unit Usage VisualRecheckTarget VisualRecheckTarget.MatchesGap
+ WordEvidenceAnchor WindowReviewCoverage WindowReviewObligation
+ ComparingMaterials ObservingImages ReviewingMaterials SummarizingReview SystemInformationRuleID
+ LegacyIdentityRuleID LegacyIdentityRuleTitle UnitInformationRuleID AuthorizationLetter ExpertOpinion
+ TargetImagesAuthorized WithTargetImageAuthorization FilingLevel HasDirectQuote HasRule HasSealFormatProof
+ IdentifyIssue IsIncompleteRuleMessage IssueScopeViolation IssueStableKey MatchIssueDecisions
+ AttachIssueReviewLocations ConsolidateAuditIssues NavigationLine ProvenInitialCrossChecks RedactIssue Rules
+`
+
+// main 用途 在审核仓库根目录以标准输出生成可再现的 Go 客户端视图。
+// 参数 无。
+// 返回值 无，源码不再满足契约或引入执行引擎时失败。
+func main() {
+	fset := token.NewFileSet()
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}}
+	var files []*ast.File
+	entries, err := os.ReadDir("internal/filingaudit")
+	if err != nil {
+		panic(err)
+	}
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, "internal/filingaudit/"+e.Name(), nil, parser.ParseComments)
+		if err != nil {
+			panic(err)
+		}
+		files = append(files, file)
+	}
+	config := types.Config{Importer: dependencies(fset)}
+	pkg, err := config.Check("dbfilingreviewer/internal/filingaudit", fset, files, info)
+	if err != nil {
+		panic(err)
+	}
+	view := projection{info: info, decls: map[types.Object]ast.Decl{}, included: map[ast.Decl]bool{}}
+	for _, f := range files {
+		for _, decl := range f.Decls {
+			view.register(decl)
+		}
+	}
+	for _, name := range strings.Fields(roots) {
+		a, b, method := strings.Cut(name, ".")
+		obj := pkg.Scope().Lookup(a)
+		if method {
+			obj, _, _ = types.LookupFieldOrMethod(obj.Type(), true, pkg, b)
+		}
+		if obj == nil {
+			panic(name)
+		}
+		view.include(obj)
+	}
+	view.print(fset)
+}
+
+// dependencies 用途 在模块模式下使用标准 Go 工具解析源包真实依赖。
+// 参数 fset 为源码位置表。
+// 返回值 使用本机 Go 构建产物的类型导入器。
+func dependencies(fset *token.FileSet) types.Importer {
+	list, err := exec.Command("go", "list", "-deps", "-export", "-f", "{{.ImportPath}} {{.Export}}", "./internal/filingaudit").Output()
+	if err != nil {
+		panic(err)
+	}
+	paths := map[string]string{}
+	for _, l := range strings.Split(string(list), "\n") {
+		p, e, _ := strings.Cut(l, " ")
+		paths[p] = e
+	}
+	return importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) { return os.Open(paths[path]) })
+}
+
+type projection struct {
+	info     *types.Info
+	decls    map[types.Object]ast.Decl
+	order    []ast.Decl
+	included map[ast.Decl]bool
+	imports  []string
+}
+
+// register 用途 按对象身份索引声明，避免同名字段误引入其他模块。
+// 参数 d 为原包的顶层声明。
+// 返回值 无，保留源文件次序。
+func (v *projection) register(d ast.Decl) {
+	switch q := d.(type) {
+	case *ast.GenDecl:
+		if q.Tok == token.IMPORT {
+			return
+		}
+		for _, item := range q.Specs {
+			switch spec := item.(type) {
+			case *ast.TypeSpec:
+				v.decls[v.info.Defs[spec.Name]] = d
+			case *ast.ValueSpec:
+				for _, name := range spec.Names {
+					v.decls[v.info.Defs[name]] = d
+					if name.Name == "classificationReportReviewPrompt" {
+						// 导航只需章节标题，模型指令不属于客户端。
+						value := constant.StringVal(v.info.Defs[name].(*types.Const).Val())
+						lines := regexp.MustCompile("(?m)^R(?:0[1-9]|1[0-4]) .+? →").FindAllString(value, -1)
+						if len(lines) != 14 {
+							panic("报告导航目录已变化")
+						}
+						spec.Values = []ast.Expr{&ast.BasicLit{Kind: token.STRING, Value: fmt.Sprintf("%q", strings.Join(lines, "\n"))}}
+					}
+				}
+			}
+		}
+	case *ast.FuncDecl:
+		v.decls[v.info.Defs[q.Name]] = d
+	}
+	v.order = append(v.order, d)
+}
+
+// include 用途 仅沿显式视图使用的类型、常量、方法和展示逻辑递归取依赖。
+// 参数 obj 为已解析的包对象。
+// 返回值 无，遇到模型、文档解析或审核入口直接拒绝生成。
+func (v *projection) include(obj types.Object) {
+	if p, ok := obj.(*types.PkgName); ok {
+		path := p.Imported().Path()
+		if !slices.Contains(v.imports, path) {
+			v.imports = append(v.imports, path)
+		}
+		return
+	}
+	d := v.decls[obj]
+	if d == nil || v.included[d] {
+		return
+	}
+	switch obj.Name() {
+	case "Evaluate", "AuditCoverage", "ModelClient", "DeepSeek", "Parse", "PlanAuditSubchecks", "PublishTerminalAuditIssues", "ReviewCheckpoints":
+		panic("不允许平台引入审核执行逻辑 " + obj.Name())
+	}
+	v.included[d] = true
+	ast.Inspect(d, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			v.include(v.info.Uses[id])
+		}
+		return true
+	})
+}
+
+// print 用途 生成固定顺序、格式化的独立回执视图。
+// 参数 fset 为原包的源码位置信息。
+// 返回值 无，生成失败时不输出半份文件。
+func (v *projection) print(fset *token.FileSet) {
+	var out bytes.Buffer
+	fmt.Fprintln(&out, "// Code generated by DBFilingReviewer/scripts/hostcontract. DO NOT EDIT.\npackage filingcontract\nimport (")
+	slices.Sort(v.imports)
+	for _, k := range v.imports {
+		if k == "net/http" || k == "os/exec" {
+			panic(k)
+		}
+		fmt.Fprintf(&out, "%q\n", strings.ReplaceAll(k, "dbfilingreviewer/", "grade-business/"))
+	}
+	fmt.Fprintln(&out, ")")
+	for _, d := range v.order {
+		if !v.included[d] {
+			continue
+		}
+		if err := format.Node(&out, fset, d); err != nil {
+			panic(err)
+		}
+		fmt.Fprint(&out, "\n\n")
+	}
+	source, err := format.Source(out.Bytes())
+	if err != nil {
+		panic(err)
+	}
+	if _, err = os.Stdout.Write(source); err != nil {
+		panic(err)
+	}
+}

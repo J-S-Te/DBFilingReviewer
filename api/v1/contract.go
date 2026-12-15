@@ -8,17 +8,24 @@ import (
 )
 
 const (
-	ReadyPath        = "/readyz"
-	AuditPath        = "/v1/audits"
-	Comprehensive    = "comprehensive"
-	MaxAttachments   = 32
-	MaxBytes         = 80 << 20
-	MaxDocumentBytes = 20 << 20
-	MaxManifestBytes = 256 << 10
+	MaxPriorBytes           = 32 << 20
+	ProfilePath             = "/v1/profile"
+	PreparePath             = "/v1/prepare"
+	HistoryPath             = "/v1/directory-history"
+	StreamType              = "application/x-ndjson"
+	ReadyPath               = "/readyz"
+	AuditPath               = "/v1/audits"
+	Comprehensive           = "comprehensive"
+	MaxAttachments          = 32
+	MaxBytes                = 80 << 20
+	MaxDocumentBytes        = 20 << 20
+	MaxPlatformPackageBytes = 200 << 20
+	MaxManifestBytes        = 256 << 10
 )
 
 // Manifest 中的历史结论由宿主原样透传，服务端按完整发布类型严格解码。
 type Manifest[C any] struct {
+	VisualRecheck   *VisualRecheckTarget       `json:"visualRecheck,omitempty"`
 	ResumeKey       string                     `json:"resumeKey,omitempty"`
 	Level           int                        `json:"level"`
 	ReviewProfile   string                     `json:"reviewProfile,omitempty"`
@@ -28,6 +35,14 @@ type Manifest[C any] struct {
 	Directory       map[string]DirectoryRecord `json:"directory,omitempty"`
 	Previous        []C                        `json:"previous,omitzero"`
 	Attachments     []Attachment               `json:"attachments"`
+}
+
+// VisualRecheckTarget 按原附件、文档范围和图像位置选取唯一的待核证据。
+type VisualRecheckTarget struct {
+	AttachmentID string `json:"attachmentId"`
+	FileName     string `json:"fileName,omitempty"`
+	ScopeID      string `json:"scopeId,omitempty"`
+	Location     string `json:"location"`
 }
 
 type Request = Manifest[json.RawMessage]
@@ -63,6 +78,11 @@ type DirectoryRecord struct {
 
 // Snapshot 是宿主查询常用字段的视图。持久化和转交组件请用 RawJSON 保留扩展字段。
 type Snapshot struct {
+	TimedOut         bool                 `json:"timedOut,omitempty"`
+	SavedProgress    bool                 `json:"savedProgress,omitempty"`
+	Retryable        bool                 `json:"retryable,omitempty"`
+	VisualResolved   bool                 `json:"visualResolved,omitempty"`
+	VisualCompared   bool                 `json:"visualCompared,omitempty"`
 	CatalogFailures  []CatalogFailure     `json:"catalogFailures,omitempty"`
 	IndustryType     string               `json:"industryType,omitempty"`
 	Usage            []json.RawMessage    `json:"usage,omitempty"`

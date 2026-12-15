@@ -146,14 +146,34 @@ func comparableBoundary(left, right string) bool {
 // 仅识别在当前系统内直接操作的用户，排除设备互联和维护入口。
 var relationAccessClause = regexp.MustCompile(`[^；;。！？\n]+`)
 var relationUserAccess = regexp.MustCompile(
-	`(?:^|[，,])([^，,]{0,10}(?:用户|员工|工作人员|公众|群众|居民|客户|师生|患者)[，,]?` +
-		`(?:通过|经由|从|使用|凭)[^，,]{1,24}[，,]?(?:访问|登录|接入|使用)(?:本|该)?(?:系统|平台|应用|门户))(?:$|[，,])`)
+	`(?:^|[，,])([^，,]{0,10}(?:用户|员工|工作人员|公众|群众|居民|客户|师生|患者|教师|学生)[，,]?` +
+		`(?:通过|经由|从|使用|凭)[^，,]{1,24}[，,]?(?:(?:经由|经过|通过|经)[^，,]{1,24}[，,]?)?` +
+		`(?:(?:访问|登录|接入|使用)(?:本|该)?(?:系统|平台|应用|门户)|` +
+		`进行(?:本|该)?(?:系统|平台|应用)(?:访问|登录)))(?:$|[，,])`)
+
+// directUserRoute 用途 从当前对象的陈述中区分人员进入系统和设备、数据库间通信。
+// 参数 clause 为同一语句的连续原文，包含限定词和实际访问对象。
+// 返回值 可回查的人员接入短句及其字节起点，非当前人员访问时返回空。
+func directUserRoute(clause string) (string, int) {
+	if containsOne(clause, []string{
+		"未授权", "不支持", "不经由", "其他系统用户", "运维", "维护", "管理人员", "拟", "计划", "规划", "禁止", "不允许", "未开放", "此前", "原先",
+		"曾经", "不能", "无法", "不得", "尚未", "未通过", "不通过", "并非", "不再", "其他系统", "其他平台", "示例", "例如", "假设", "是否",
+	}) {
+		return "", 0
+	}
+	hit := relationUserAccess.FindStringSubmatchIndex(clause)
+	if hit == nil {
+		return "", 0
+	}
+	return clause[hit[2]:hit[3]], hit[2]
+}
 
 // boundaryAccess 用途 在回执误引网络范围时，从本窗同报告补取当前服务用户的访问依据。
-// 参数 pair 为边界关系，audience 为已验收的业务服务对象原句。
+// 参数 pair 为边界关系，audience 为已验收的 R03 或同报告 R10 用户原句。
 // 返回值 同一段的接入原文与不同接入描述数量，未找到时数量为零，不继承原判。
 func (w relationWindow) boundaryAccess(pair reviewRelation, audience relationSource) (relationSource, int) {
-	if w.incomplete[pair.Key] || !relationDeclaredAudience(audience.ref.Quote) {
+	if w.incomplete[pair.Key] || !(relationDeclaredAudience(audience.ref.Quote) ||
+		audience.Section == "R10" && actualServiceUser(audience.ref.Quote)) {
 		return relationSource{}, 0
 	}
 	for _, src := range w.Sources {
@@ -165,17 +185,15 @@ func (w relationWindow) boundaryAccess(pair reviewRelation, audience relationSou
 		accesses := make(map[string]struct{})
 		for _, pos := range relationAccessClause.FindAllStringIndex(src.Text, -1) {
 			clause := src.Text[pos[0]:pos[1]]
-			hit := relationUserAccess.FindStringSubmatchIndex(clause)
-			if hit == nil || containsOne(clause, []string{
-				"运维", "维护", "管理人员", "拟", "计划", "规划", "禁止", "不允许", "未开放", "此前", "原先",
-			}) {
+			route, offset := directUserRoute(clause)
+			if route == "" {
 				continue
 			}
-			accesses[clause[hit[2]:hit[3]]] = struct{}{}
+			accesses[route] = struct{}{}
 			if first < 0 {
-				first = pos[0] + hit[2]
+				first = pos[0] + offset
 			}
-			last = pos[0] + hit[3]
+			last = pos[0] + offset + len(route)
 		}
 		if first >= 0 {
 			ref, reason := w.quote(pair, pair.Left, aiCitation{src.SourceID, src.Text[first:last]})
@@ -192,6 +210,43 @@ var declaredNetworkScope = regexp.MustCompile(
 var audienceFunction = regexp.MustCompile(
 	`(?:为|向)[^，,；;。！？]{1,24}(?:用户|人员|员工|公众|群众|居民|客户|师生|学生|教师|单位)提供[^，,；;。！？]{1,60}(?:服务|功能|操作)`)
 
+// actualServiceUser 用途 统一补证和发布时对直接服务人群的判定，排除规划或否定陈述。
+// 参数 text 为报告使用者原句。
+// 返回值 已声明实际用户或用户功能时为真。
+func actualServiceUser(text string) bool {
+	return (audienceFunction.MatchString(text) || relationDeclaredAudience(text) ||
+		relationStaffService.MatchString(text) && containsOne(text, []string{"服务于", "面向", "服务对象", "仅供"})) &&
+		!containsOne(text, []string{"拟", "计划", "规划", "原先", "此前", "未", "不", "示例", "待定", "其他系统",
+			"其他平台", "例如", "曾经", "是否", "？"})
+}
+
+var unnamedUserRoute = regexp.MustCompile(`^用户(?:通过|经由|从|使用|凭)[^，,；;。]{1,24}(?:[，,]|$)`)
+
+// boundaryUserVerdict 用途 在同报告中回查用户入口，说明访问人群与服务对象的对应缺口。
+// 参数 pair 为核对项，chain 为原边界和数据库互联引文，user 为已验证的服务对象。
+// 返回值 有独立接入原句时优先列出，保留边界依据，缺证只说明互联引文的证明范围。
+func (w relationWindow) boundaryUserVerdict(pair reviewRelation, chain []relationSource, user relationSource) (string, []relationSource) {
+	who := "服务人群"
+	if relationStaffService.MatchString(user.ref.Quote) && strings.Contains(user.ref.Quote, "工作人员") && !dualAudience(user.ref.Quote) {
+		who = "工作人员"
+	}
+	access, count := w.boundaryAccess(pair, user)
+	if count == 0 {
+		return "R03 描述的是数据库互联，不能据此确定 R10 所列" + who + "的访问入口。", append(chain, user)
+	}
+	refs := []relationSource{access, chain[1], user}
+	if !sameCausalLocation(access.ref, chain[0].ref) {
+		refs = append(refs, chain[0])
+	}
+	if count > 1 {
+		return "R02 列出多种用户接入方式，现有引文无法将各入口的使用者与 R10 所列" + who + "一一对应。", refs
+	}
+	if lead := unnamedUserRoute.FindString(access.ref.Quote); lead != "" {
+		return "R02 引文“" + strings.TrimRight(lead, "，,") + "”未注明用户身份，无法确认其范围与 R10 所列" + who + "一致。", refs
+	}
+	return "R02 写明“" + access.ref.Quote + "”，但该入口的用户范围与 R10 所列" + who + "未能明确对应。", refs
+}
+
 // boundaryScopeReview 用途 区分已定位的范围口径差异与缺失回执，必要时附上同报告的直接使用者。
 // 参数 pair 为边界核验项，r 为模型回执，chain 为已回查的 R02 和 R03 连续原文。
 // 返回值 可交人工核实的入口问题及原文，依据不足时返回空。
@@ -202,14 +257,23 @@ func (w relationWindow) boundaryScopeReview(pair reviewRelation, r relationRecei
 	left, right := chain[0].ref, chain[1].ref
 	if !hasPhysicalReviewLocation(left) || !hasPhysicalReviewLocation(right) || left.AttachmentID == "" ||
 		!(relationPerimeter.MatchString(left.Quote) || declaredNetworkScope.MatchString(left.Quote)) ||
-		!relationDeclaredAudience(right.Quote) || containsOne(left.Quote+right.Quote, []string{"拟建", "计划", "示例", "待定", "原先", "拟向", "不向", "不再提供"}) {
+		left.materialKey() != right.materialKey() || containsOne(left.Quote+right.Quote, []string{"拟建", "计划", "示例", "待定", "原先", "拟向", "不向", "不再提供"}) {
 		return "", nil
 	}
-	if user, ok := w.serviceUserSource(left, right); ok {
-		return "R02 划定网络边界，R03 和 R10 分别描述服务对象和使用者，请核实各类用户通过哪个入口访问系统。", append(chain, user)
+	user, ok := w.serviceUserSource(left, right)
+	if !relationDeclaredAudience(right.Quote) {
+		if ok && (r.Result == "scope_difference" || r.Result == "uncertain") && slices.ContainsFunc(interconnectionClauses(right.Quote, ""), func(c interconnectionClause) bool {
+			return directsToSystemDatabase(c, "")
+		}) {
+			return w.boundaryUserVerdict(pair, chain, user)
+		}
+		return "", nil
+	}
+	if ok {
+		return "R02 划定网络边界，R03 和 R10 列出服务人群，现有引文无法确定这些用户对应的接入入口。", append(chain, user)
 	}
 	if r.Result == "scope_difference" {
-		return "R02 划定网络边界，R03 说明服务对象，请核实这些用户通过哪个入口访问系统。", chain
+		return "R02 划定网络边界，R03 说明服务对象，两处引文未明确这些用户的接入入口。", chain
 	}
 	return "", nil
 }
@@ -228,7 +292,7 @@ func (w relationWindow) serviceUserSource(left, right Evidence) (relationSource,
 			continue
 		}
 		for _, clause := range relationAccessClause.FindAllString(src.Text, -1) {
-			if !audienceFunction.MatchString(clause) || containsOne(clause, []string{"拟", "计划", "规划", "原先", "此前", "未", "不", "示例", "待定", "其他系统"}) {
+			if !actualServiceUser(clause) || interconnectionQualification.MatchString(src.Text) {
 				continue
 			}
 			ref, reason := w.quote(serviceConsequence, serviceConsequence.Left, aiCitation{src.SourceID, clause})
@@ -297,42 +361,33 @@ func (w relationWindow) evidenceChain(pair reviewRelation, r relationReceipt,
 	return chain, ""
 }
 
-// guidance 用途 根据已核实的原文角色指出核对步骤，避免发布模型自行补写的事实。
+// guidance 用途 根据已核实的原文角色说明推导缺口，避免发布模型自行补写的事实。
 // 参数 r 为通过引文验收的关系回执。
 // 返回值 与该项实引配套的核对说明。
 func (pair reviewRelation) guidance(r relationReceipt) string {
 	if r.Result == "consistent" {
 		return pair.Subject + "的原文相互支持。"
 	}
-	reason := "两处原文能否相互印证仍不明确。"
-	switch r.Result {
-	case "unsupported":
-		reason = "现有引文之间的推导依据不足。"
-	case "scope_difference":
-		reason = "两处原文描述的适用范围可能不同。"
-	case "conflict":
-		reason = "两处原文可能存在相互矛盾的表述。"
-	}
 	switch pair.Key {
 	case "business_consequence":
-		return reason + "请核对受损的是哪项业务信息，以及信息受损如何导致所述业务后果。"
+		return "报告已说明受损后果，现有引文无法确认具体涉及哪些业务信息。"
 	case "service_consequence":
-		return reason + "请核对中断影响的具体服务，区分直接使用者与因业务停办间接受影响的人，并核实两者之间的办理环节。"
+		return "报告已描述服务中断后果，现有引文无法区分直接停用的服务和间接受影响的业务。"
 	case "business_interest", "service_interest":
 		if r.Basis == "severity" {
-			return reason + "请核对实际后果的影响范围和受损情况能否支持所列损害程度。"
+			return "从所述受损范围和影响推导报告认定的损害程度，依据不足。"
 		}
-		return reason + "请核实具体后果影响了谁、损害了哪些权益，以及这些影响如何对应所列侵害客体。"
+		return "报告所列侵害客体与具体后果中受影响的对象缺少明确对应关系。"
 	case "service_boundary":
-		return reason + "请对照同一服务的用户范围和接入限制，核实两处规定是否互相排斥。"
+		return "报告所列服务人群与接入限制无法一一对应。"
 	case "business_data":
-		return reason + "请核对所列数据用于哪项业务，确认两处描述是否覆盖同一功能和用户。"
+		return "报告所列数据与业务功能的对应关系不明确。"
 	case "deployment_storage":
-		return reason + "请区分系统部署、主数据存储和备份位置，核实所列地点各自承担的用途。"
+		return "部署地点与数据存储地点的用途无法从两处引文中区分。"
 	case "responsibility":
-		return reason + "请对照运营单位和运维单位的职责，核实两处是否将同一职责归给不同主体。"
+		return "运营与运维的职责描述不足以确认同一职责的承担单位。"
 	default:
-		return reason + "请核对本分项原定等级与 R14 中对应的分项等级，再核对最终定级依据。"
+		return "报告分项等级与 R14 定级依据的对应关系不明确。"
 	}
 }
 
