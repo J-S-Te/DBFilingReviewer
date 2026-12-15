@@ -46,7 +46,7 @@ func (r *ComprehensiveReview) publishComprehensive(cards []AuditConclusion, inde
 				}
 			}
 		}
-		if row.Domain == "topology" {
+		if row.Domain == "topology" && !strings.Contains(card.Reason, maskPersonalData(row.Subject)) {
 			card.Reason = maskPersonalData(row.Subject) + " · " + card.Reason
 		}
 		if !row.mergeExisting(cards, card) {
@@ -226,6 +226,15 @@ func (row ComprehensiveItem) mergeExisting(cards []AuditConclusion, next AuditCo
 		if prior.CheckKey != next.CheckKey || !(strings.HasSuffix(prior.Title, " · "+row.Subject) ||
 			strings.Contains(prior.Reason, "“"+row.Subject+"”") || strings.HasPrefix(prior.Reason, row.Subject+"：")) {
 			continue
+		}
+		// 同一表六值格和报告原句已由本地分级规则发布，保留其依据并补充详细出处。
+		if len(next.Evidence) >= 2 && len(prior.Evidence) == 2 &&
+			sameEvidenceLocationSet(prior.Evidence, next.Evidence[:2]) &&
+			strings.Contains(prior.Reason, "数据级别不一致") && strings.Contains(next.Reason, "级别不一致") {
+			prior.Evidence = appendUniqueEvidence(prior.Evidence, next.Evidence...)
+			prior.Title = next.Title
+			prior.Sources = append(prior.Sources, next.Sources...)
+			return true
 		}
 		if !sameEvidenceLocationSet(prior.Evidence, next.Evidence) &&
 			!(row.Status == "defect" && len(next.Evidence) >= 2 && sameEvidenceLocationSet(prior.Evidence, next.Evidence[:2])) {

@@ -91,10 +91,13 @@ func (c *Client) Audit(ctx context.Context, in v1.Request) (*v1.Snapshot, error)
 	return &out, nil
 }
 
-// upload 用途 按清单顺序将各原件流和 multipart 头拼接，避免整案读入内存。
+// upload 用途 校验可选续审标识，按清单顺序拼接各原件流和 multipart 头。
 // 参数 in 为单版审核请求。
 // 返回值 串行读取器、媒体类型，或清单及文件错误。
 func upload(in v1.Request) (io.Reader, string, error) {
+	if !v1.ValidResumeKey(in.ResumeKey) {
+		return nil, "", errors.New("请核对续审标识格式")
+	}
 	if len(in.Attachments) == 0 || len(in.Attachments) > v1.MaxAttachments ||
 		in.AuthorizeImages && !in.AuthorizeText || in.Level < 0 || in.Level > 5 ||
 		in.ReviewProfile != "" && in.ReviewProfile != v1.Comprehensive {

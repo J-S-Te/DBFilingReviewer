@@ -29,6 +29,7 @@ type semanticReply struct {
 	Checks        map[string]semanticModelItem `json:"checks"`
 	PassedCodes   []string                     `json:"passed_codes"`
 	SubsystemRows [][]string                   `json:"subsystem_rows"`
+	rootRecovered bool                         // 仅标记本地补齐根对象，模型不能自行声明恢复成功。
 }
 
 // readSemanticReply 用途 独立解码各协议中的每个检查点，区分 JSON 语法错误和回执缺失。
@@ -94,6 +95,7 @@ func readSemanticBundleReply(raw []byte, job semanticJob) (semanticReply, bool) 
 	if !valid {
 		return semanticReply{}, false
 	}
+	reply.rootRecovered = true
 	if job.bundle == bundleC && reply.SubsystemRows != nil {
 		return reply, true
 	}
@@ -466,7 +468,7 @@ func semanticFactReceipt(spec checkpointRegistration, raw []json.RawMessage, job
 				result.Evidence = []Evidence{proof.source}
 				if refs := filingDutyEvidence(job, proof); len(refs) != 0 {
 					result.Status = "pass"
-					result.Message = "报告已明确责任单位，表六各分类单元均已填写数据安全责任部门和负责人。"
+					result.Message = supplementalDataDutyMessage
 					result.Evidence = append(result.Evidence, refs...)
 					return semanticReceipt{spec, result, false}, nil
 				}
@@ -480,7 +482,27 @@ func semanticFactReceipt(spec checkpointRegistration, raw []json.RawMessage, job
 		}
 		if ref := fallbackFieldEvidence(spec.CheckpointID, job.docs); ref.AttachmentID != "" {
 			result.Evidence = []Evidence{ref}
-			result.Message = "已定位原件候选位置，但模型未返回可核验的字段对应关系，请核对：" + ref.Location
+			result.Message = "返回值与原件字段未能核对，请检查" + ref.Location + "的实填内容。"
+			if spec.CheckpointID == "report_system_name" {
+				result.Message = "请核对报告 R02 是否写明 R14 结论表中的定级对象名称。"
+				for _, entry := range raw {
+					var fact semanticFact
+					if json.Unmarshal(entry, &fact) != nil {
+						continue
+					}
+					source, quote, ok := semanticJobCitation(job, spec.RuleID,
+						aiCitation{SourceID: fact.SourceID, Quote: fact.Quote}, index)
+					if ok && source.Prompt.Metadata != nil && source.Prompt.Metadata.SectionCode == "COVER" &&
+						source.Ref.materialKey() == ref.materialKey() && dateObjectName(quote) != "" &&
+						dateObjectName(quote) == dateObjectName(ref.Quote) {
+						result.Message = "报告封面与 R14 名称一致，请核实 R02 是否写明定级对象全称。"
+						cover := source.Ref
+						cover.Quote = quote
+						result.Evidence = append(result.Evidence, cover)
+						break
+					}
+				}
+			}
 		}
 		return semanticReceipt{spec, result, false}, nil
 	}
@@ -704,6 +726,9 @@ func semanticJudgment(spec checkpointRegistration, item aiItem, job semanticJob,
 		}
 		if !slices.ContainsFunc(citations, func(citation aiCitation) bool {
 			source := index[citation.SourceID]
+			if job.compact && item.Status == "pass" && reportAssetTextCheck(spec) {
+				return reportAssetBody(spec, source, job.sources, citation.Quote)
+			}
 			if job.compact && item.Status == "pass" && semanticLinkedProofRequired(spec.CheckpointID) {
 				return semanticCrossSectionSource(spec, source)
 			}
@@ -777,6 +802,26 @@ func semanticJudgmentNeedsReview(item aiItem, compact bool) bool {
 	})
 }
 
+var semanticManualLabel = regexp.MustCompile(`^\p{Han}+$`)
+
+// semanticManualFindingMatches 用途 核对待核说明的检查点归属，隔离模型附带的展示标签。
+// 参数 spec 为计划检查点，finding 为待核说明，compactManual 表示紧凑回包显式声明待核。
+// 返回值 编号与章节相符时为真，中文标签仅可随明确指向本项的待核说明出现。
+func semanticManualFindingMatches(spec checkpointRegistration, finding aiFinding, compactManual bool) bool {
+	if finding.CheckKey != "" && finding.CheckKey != spec.CheckpointID {
+		return false
+	}
+	section, _, _ := strings.Cut(spec.ReportCheck, "-")
+	if finding.Code != "" && finding.Code != section && finding.Code != spec.ReportCheck {
+		return false
+	}
+	if finding.Field == "" || finding.Field == spec.CheckpointID {
+		return true
+	}
+	return compactManual && finding.Kind == "pending" && finding.CheckKey == spec.CheckpointID &&
+		semanticManualLabel.MatchString(strings.TrimSpace(finding.Field))
+}
+
 // semanticManualJudgment 用途 将有真实原件支持的模型提示登记为当前检查点待核。
 // 参数 result、spec、item、job、index 分别为待核结果、检查点、回执、语义包与已发送出处。
 // 返回值 带来源的待核提示；缺少可核引文时使用本地提示。
@@ -790,9 +835,9 @@ func semanticManualJudgment(result Result, spec checkpointRegistration, item aiI
 	if spec.CheckpointID == "report_commission_date" {
 		return result
 	}
+	compactManual := job.compact && item.Status == "manual"
 	for _, finding := range item.Findings[:min(64, len(item.Findings))] {
-		if finding.Field != "" && finding.Field != spec.CheckpointID ||
-			finding.CheckKey != "" && finding.CheckKey != spec.CheckpointID {
+		if !semanticManualFindingMatches(spec, finding, compactManual) {
 			continue
 		}
 		citations := finding.Evidence

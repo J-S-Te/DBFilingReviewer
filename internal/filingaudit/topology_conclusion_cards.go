@@ -106,8 +106,11 @@ func topologyPendingAlias(item AuditConclusion) bool {
 	if item.Conclusion != "pending" || auditConclusionRule(item) != "assets" {
 		return false
 	}
+	if strings.HasPrefix(item.CheckKey, "topology_visual_") {
+		return true
+	}
 	switch item.CheckKey {
-	case topologyVisualWordingField, topologyAssetCountField, "report_topology_scope", topologyDimensionKey("links"):
+	case topologyAssetCountField, "report_topology_scope":
 		return true
 	case topologyAssetIdentityField:
 		return item.placeholder || item.Title == "同图设备名称待核" ||
@@ -158,6 +161,15 @@ func mergeTopologyCardNotice(master *AuditConclusion, notice AuditConclusion) {
 		if label != "" && strings.Contains(master.Reason, "「"+label+"」") &&
 			strings.TrimPrefix(notice.Reason, label+" · ") == unverifiedLinkMessage(label) {
 			notice.Reason = ""
+		}
+	}
+	// 全面审核会给同一原文提示加上主体前缀。只在已核实同图、完整行相同时合并文案。
+	if strings.HasPrefix(notice.CheckKey, "topology_visual_") {
+		for line := range strings.SplitSeq(master.Reason, "\n") {
+			if line != "" && strings.HasSuffix(notice.Reason, " · "+line) {
+				notice.Reason = ""
+				break
+			}
 		}
 	}
 	if notice.Reason != "" && !strings.Contains(master.Reason, notice.Reason) {

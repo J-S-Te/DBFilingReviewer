@@ -65,7 +65,7 @@ paths:
               additionalProperties: {type: string, format: binary}
       responses:
         '409':
-          description: 预期审核版本与实际服务不一致
+          description: 审核版本不符，或同一续审标识正在执行、已绑定不同材料或审核范围
         '200':
           headers:
             X-Reviewer-Revision:
@@ -77,7 +77,7 @@ paths:
         '400': {description: 清单、授权、附件或大小不符合要求}
         '401': {description: 宿主服务鉴权失败}
         '429':
-          description: 在审任务已满
+          description: 在审任务或短期续审容量已满
           headers:
             Retry-After: {schema: {type: integer, minimum: 0}, description: 建议等待秒数}
         '503': {description: 授权的模型通道未配置或不可用}
@@ -96,6 +96,14 @@ components:
       properties:
         level: {type: integer, minimum: 0, maximum: 5, default: 0, description: 备案保护等级，未知为 0}
         reviewProfile: {type: string, enum: [comprehensive], description: 省略时使用原审核策略}
+        resumeKey:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{32,128}$'
+          description: |
+            可选。宿主为同案同版生成独立随机标识，建议至少 128 位随机性，禁止使用凭据或业务信息。
+            首次请求和手动重试均须上传全部原件并使用相同标识。previous 只用于上版对比。
+            同一服务实例仅在内存中保留已验收回执，空闲 10 分钟失效，最多 8 案，每案 256 条、4 MiB。
+            未指定、超出单案限额、已过期或实例变化时，未缓存的检查可能再次计费。客户端不会自动重试。
         authorizeText: {type: boolean, default: false}
         authorizeImages: {type: boolean, default: false, description: 开启必须同时授权文本}
         unit:
@@ -144,6 +152,18 @@ components:
       properties:
         mode: {type: string, enum: [local, model, partial]}
         industryType: {type: string}
+        catalogFailures:
+          type: array
+          description: 推理发出前的模型目录查询故障，不计入 usage、calls 或 token 数。
+          items:
+            type: object
+            required: [reason, message, attempts, durationMs]
+            properties:
+              httpStatus: {type: integer, description: 仅在收到 HTTP 状态时提供}
+              reason: {type: string}
+              message: {type: string}
+              attempts: {type: integer, minimum: 0, description: 为零表示此窗口未单独查询}
+              durationMs: {type: integer, format: int64, minimum: 0}
         usage:
           type: array
           description: 按模型请求记录的计量，不含调用原文
@@ -162,7 +182,23 @@ components:
             visionSkipReason: {type: string}
             ruleExecutions: {type: array, items: {type: object}}
             subchecks: {type: array, items: {type: object}}
-            quality: {type: object}
+            quality:
+              type: object
+              properties:
+                status: {type: string}
+                unfinishedRanges:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      objectId: {type: string}
+                      attachmentId: {type: string}
+                      fileName: {type: string}
+                      scopeId: {type: string}
+                      start: {type: string}
+                      end: {type: string}
+                      reason: {type: string}
+                      retryable: {type: boolean, default: false}
             conclusions: {type: array, nullable: true, items: {$ref: '#/components/schemas/Conclusion'}}
             fixedConclusions: {type: array, items: {$ref: '#/components/schemas/Conclusion'}}
             conclusionDiff: {type: object}
@@ -177,6 +213,7 @@ components:
         relationTotal: {type: integer}
         relationChecked: {type: integer}
         relationPending: {type: integer}
+        relationRetryable: {type: boolean, default: false, description: 跨章审核仍有可补审的技术缺口，客观缺章不触发重试}
         reviewed: {type: integer}
         unresolved: {type: integer}
         secondaryCalls: {type: integer, format: int64}

@@ -4,6 +4,7 @@ package v1
 import (
 	"encoding/json"
 	"io"
+	"regexp"
 )
 
 const (
@@ -18,6 +19,7 @@ const (
 
 // Manifest 中的历史结论由宿主原样透传，服务端按完整发布类型严格解码。
 type Manifest[C any] struct {
+	ResumeKey       string                     `json:"resumeKey,omitempty"`
 	Level           int                        `json:"level"`
 	ReviewProfile   string                     `json:"reviewProfile,omitempty"`
 	AuthorizeText   bool                       `json:"authorizeText"`
@@ -29,6 +31,15 @@ type Manifest[C any] struct {
 }
 
 type Request = Manifest[json.RawMessage]
+
+var resumeKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{32,128}$`)
+
+// ValidResumeKey 用途 统一校验宿主生成的同案同版续审标识，省略时不申请复用。
+// 参数 key 为宿主为该版材料生成的独立随机标识。
+// 返回值 为空或符合长度与字符约束时为真。
+func ValidResumeKey(key string) bool {
+	return key == "" || resumeKeyPattern.MatchString(key)
+}
 
 // Attachment 用宿主唯一 ID 关联文件。文件名和原件流只进入对应 multipart 文件段。
 type Attachment struct {
@@ -52,6 +63,7 @@ type DirectoryRecord struct {
 
 // Snapshot 是宿主查询常用字段的视图。持久化和转交组件请用 RawJSON 保留扩展字段。
 type Snapshot struct {
+	CatalogFailures  []CatalogFailure     `json:"catalogFailures,omitempty"`
 	IndustryType     string               `json:"industryType,omitempty"`
 	Usage            []json.RawMessage    `json:"usage,omitempty"`
 	Mode             string               `json:"mode"`
@@ -65,7 +77,35 @@ type Snapshot struct {
 	RawJSON          json.RawMessage      `json:"-"`
 }
 
+// CatalogFailure 保存推理发出前的模型目录查询故障，不属于推理调用计量。
+type CatalogFailure struct {
+	HTTPStatus int    `json:"httpStatus,omitempty"`
+	Reason     string `json:"reason"`
+	Message    string `json:"message"`
+	Attempts   int    `json:"attempts"`
+	DurationMS int64  `json:"durationMs"`
+}
+
+// QualityRange 保存本次未审完的原件定位及是否可重试。
+type QualityRange struct {
+	ObjectID     string `json:"objectId,omitempty"`
+	AttachmentID string `json:"attachmentId,omitempty"`
+	FileName     string `json:"fileName"`
+	ScopeID      string `json:"scopeId,omitempty"`
+	Start        string `json:"start"`
+	End          string `json:"end,omitempty"`
+	Reason       string `json:"reason"`
+	Retryable    bool   `json:"retryable,omitempty"`
+}
+
+// QualityReview 公开文字审核状态和未完成范围，窗口检查点仅留在服务端。
+type QualityReview struct {
+	Status           string         `json:"status"`
+	UnfinishedRanges []QualityRange `json:"unfinishedRanges,omitempty"`
+}
+
 type Coverage struct {
+	Quality          *QualityReview       `json:"quality,omitempty"`
 	Comprehensive    *ComprehensiveReview `json:"comprehensive,omitempty"`
 	Status           string               `json:"status"`
 	Gaps             []json.RawMessage    `json:"gaps"`
@@ -117,16 +157,17 @@ type Evidence struct {
 }
 
 type ComprehensiveReview struct {
-	RelationTotal   int      `json:"relationTotal,omitempty"`
-	RelationChecked int      `json:"relationChecked,omitempty"`
-	RelationPending int      `json:"relationPending,omitempty"`
-	Published       bool     `json:"published,omitempty"`
-	Status          string   `json:"status"`
-	Reviewed        int      `json:"reviewed"`
-	Unresolved      int      `json:"unresolved"`
-	SecondaryCalls  int64    `json:"secondaryCalls"`
-	Limitations     []string `json:"limitations"`
-	Items           []struct {
+	RelationRetryable bool     `json:"relationRetryable,omitempty"`
+	RelationTotal     int      `json:"relationTotal,omitempty"`
+	RelationChecked   int      `json:"relationChecked,omitempty"`
+	RelationPending   int      `json:"relationPending,omitempty"`
+	Published         bool     `json:"published,omitempty"`
+	Status            string   `json:"status"`
+	Reviewed          int      `json:"reviewed"`
+	Unresolved        int      `json:"unresolved"`
+	SecondaryCalls    int64    `json:"secondaryCalls"`
+	Limitations       []string `json:"limitations"`
+	Items             []struct {
 		ObjectID, Domain, Key, Subject, Status, Message string
 		Evidence                                        []Evidence
 	} `json:"items"`

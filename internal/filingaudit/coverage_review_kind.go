@@ -33,7 +33,9 @@ func (gap CoverageGap) reviewKind(checks []AuditSubcheck) string {
 		return "technical"
 	}
 	for _, check := range checks {
-		if check.ScopeKey != gap.SubcheckScopeKey || check.RuleID != gap.SubcheckRuleID ||
+		sameFigure := gap.Kind == GapKindVisualUnverified && gap.SubcheckKey == "report_topology_scope" &&
+			strings.HasPrefix(check.Key, "topology_visual_")
+		if (!sameFigure && check.ScopeKey != gap.SubcheckScopeKey) || check.RuleID != gap.SubcheckRuleID ||
 			check.Status != "insufficient_evidence" || len(check.Evidence) == 0 {
 			continue
 		}
@@ -42,6 +44,12 @@ func (gap CoverageGap) reviewKind(checks []AuditSubcheck) string {
 			if check.Key != gap.SubcheckKey || !slices.ContainsFunc(check.Evidence, func(ref Evidence) bool {
 				return ref.AttachmentID != "" && (gap.AttachmentID == "" || ref.AttachmentID == gap.AttachmentID) &&
 					ref.HasDirectQuote() && hasPhysicalReviewLocation(ref)
+			}) {
+				continue
+			}
+			if check.Key == topologyAssetIdentityField && !slices.ContainsFunc(check.Evidence, func(ref Evidence) bool {
+				return topologyImageObservation(ref) && gap.AttachmentID == ref.AttachmentID && gap.ScopeID == ref.ScopeID &&
+					gap.FileName == maskPersonalData(ref.FileName) && gap.Location == ref.Location
 			}) {
 				continue
 			}
@@ -59,10 +67,12 @@ func (gap CoverageGap) reviewKind(checks []AuditSubcheck) string {
 			if check.partial {
 				continue
 			}
-			image := check.Evidence[0]
-			if (check.Key == gap.SubcheckKey || gap.SubcheckKey == "report_topology_scope" && check.Key == topologyDimensionKey("links")) &&
-				image.Kind == "image" && image.HasDirectQuote() && image.AttachmentID != "" && image.Location != "" &&
-				gap.AttachmentID == image.AttachmentID && gap.Location == image.Location {
+			// 发布定位后正文可能排在原图之前，必须回查同件同图的实际观察。
+			if (check.Key == gap.SubcheckKey || sameFigure) && slices.ContainsFunc(check.Evidence, func(image Evidence) bool {
+				return image.Kind == "image" && image.HasDirectQuote() && image.AttachmentID != "" && image.Location != "" &&
+					gap.AttachmentID == image.AttachmentID && gap.Location == image.Location &&
+					(!sameFigure || image.ScopeID == gap.ScopeID && image.FileName == gap.FileName)
+			}) {
 				return "material"
 			}
 		}

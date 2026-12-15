@@ -23,7 +23,7 @@ var revision = "development"
 const maxFiles = v1.MaxAttachments
 const maxBytes = v1.MaxBytes
 
-// Handler 用途 为宿主后端提供无状态的受限审核入口，不读取案件库或浏览器会话。
+// Handler 用途 提供受限审核入口，可按宿主指定的同版标识暂存本实例的核验回执。
 // 参数 token 为服务间密钥，reader 为材料处理器，client 为空时仅允许本地规则。
 // 返回值 路由处理器，配置不安全时拒绝启动。
 func Handler(token string, reader *material.Service, client *filingaudit.ModelClient) (http.Handler, error) {
@@ -31,6 +31,7 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 		return nil, errors.New("请提供至少 32 字符的服务密钥及材料处理器")
 	}
 	slots := make(chan struct{}, 2)
+	resumes := newResumeCache()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -83,12 +84,34 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 			http.Error(w, client.VisionDiagnostic(), 503)
 			return
 		}
+		var receipts *auditReceipts
+		if input.ResumeKey != "" {
+			profile := "local"
+			if input.AuthorizeText {
+				profile = client.Profile()
+			}
+			scope, err := resumeScope(r, input, profile)
+			if err != nil {
+				http.Error(w, "附件摘要读取失败", http.StatusBadRequest)
+				return
+			}
+			entry, status := resumes.acquire(input.ResumeKey, scope)
+			if status != 0 {
+				if status == http.StatusTooManyRequests {
+					w.Header().Set("Retry-After", "3")
+				}
+				http.Error(w, "续审标识正在使用、审核范围变化或续审容量已满", status)
+				return
+			}
+			defer resumes.release(entry)
+			receipts = &entry.receipts
+		}
 		docs, err := readFiles(ctx, r, input, reader, client)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		result := Audit(ctx, input, docs, client)
+		result := audit(ctx, input, docs, client, receipts)
 		if ctx.Err() != nil {
 			http.Error(w, "审核已中止或超时", 504)
 			return
@@ -99,7 +122,7 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 	return mux, nil
 }
 
-// manifest 用途 严格校验附件身份、授权范围和宿主提交的元数据。
+// manifest 用途 严格校验附件身份、续审标识、授权范围和宿主提交的元数据。
 // 参数 r 为已通过服务认证的请求。
 // 返回值 本次审核输入或可公开的参数错误。
 func manifest(r *http.Request) (Input, error) {
@@ -112,6 +135,9 @@ func manifest(r *http.Request) (Input, error) {
 	dec := json.NewDecoder(strings.NewReader(fields[0]))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || in.Level < 0 || in.Level > 5 || in.AuthorizeImages && !in.AuthorizeText {
+		return in, invalid
+	}
+	if !v1.ValidResumeKey(in.ResumeKey) {
 		return in, invalid
 	}
 	if in.ReviewProfile != "" && in.ReviewProfile != v1.Comprehensive {

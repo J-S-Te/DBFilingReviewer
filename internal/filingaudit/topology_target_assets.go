@@ -10,6 +10,11 @@ import (
 const topologyAssetLocationField = "topology_asset_location"
 
 type topologyVisionAsset struct {
+	Position      string     `json:"position"`
+	Box           []int      `json:"box"`
+	Kind          string     `json:"kind"`
+	Instance      string     `json:"instance"`
+	Parent        string     `json:"parent"`
 	DeviceID      string     `json:"device_id"`
 	Name          string     `json:"name"`
 	DiagramName   string     `json:"diagram_name"`
@@ -137,6 +142,7 @@ func compareTargetTopologyAsset(job targetVisionJob, asset topologyVisionAsset,
 	image.Kind, image.VisualRegionID = "image", visualRegionID(job.image)
 	image.PDFAnchor = job.image.PDFAnchor
 	source, ok := index[asset.Report.SourceID]
+	ok = ok && topologyReportSource(job, source)
 	quote, exact := semanticQuoteSpan(source.Prompt.Text, asset.Report.Quote)
 	subject, sameID := targetAssetIdentity(asset, source.Prompt.Text, quote)
 	if _, complete := topologyExactLabelQuote(asset.DiagramQuote, diagramName); !complete && !sameID {
@@ -199,6 +205,7 @@ var negativeDeployment = []string{"未部署", "不部署", "未配置", "不配
 // 返回值 有同一处真实部署依据且不存在含混的否定指代时为真。
 func positiveDeviceQuote(text, quote, label string) bool {
 	positive := false
+	current := topologyCurrentSentences(text)
 	for _, clause := range topologyQuantityClauses(text) {
 		if !strings.Contains(quote, clause) && !strings.Contains(clause, quote) {
 			continue
@@ -206,7 +213,9 @@ func positiveDeviceQuote(text, quote, label string) bool {
 		if !containsTopologyAssetSubject(clause, label) {
 			continue
 		}
-		if containsOne(clause, negativeDeployment) {
+		if containsOne(clause, negativeDeployment) || !slices.ContainsFunc(current, func(sentence string) bool {
+			return strings.Contains(sentence, clause)
+		}) {
 			return false
 		}
 		positive = true
@@ -226,11 +235,10 @@ func targetAliasReport(job targetVisionJob, label string) (Evidence, bool) {
 		return ref, false
 	}
 	for _, source := range job.sources {
-		if source.Ref.materialKey() != job.doc.materialKey() || source.Ref.Kind != "" ||
-			source.Ref.Location == "" {
+		if !topologyReportSource(job, source) {
 			continue
 		}
-		for _, clause := range topologyQuantityClauses(source.Prompt.Text) {
+		for _, clause := range topologyQuantityClauses(strings.Join(topologyCurrentSentences(source.Prompt.Text), "。")) {
 			if containsOne(clause, negativeDeployment) {
 				continue
 			}
