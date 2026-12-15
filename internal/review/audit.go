@@ -93,7 +93,7 @@ func Audit(ctx context.Context, input Input, docs []filingaudit.Document, client
 	return result
 }
 
-// observe 用途 并行语义包和质量窗口共享单案预算，只汇总计量，不回传模型原始内容。
+// observe 用途 并行语义包和质量窗口共享单案预算，汇总计量和白名单审计摘要。
 // 参数 ctx 为审核任务，limits 为单案预算，metrics 为请求级统计。
 // 返回值 带预算和用量观察器的上下文。
 func observe(ctx context.Context, limits filingaudit.ModelBatchLimits, metrics *Output) context.Context {
@@ -118,11 +118,20 @@ func observe(ctx context.Context, limits filingaudit.ModelBatchLimits, metrics *
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		// 仅向平台同步计量，不把模型原文和内部跟踪载荷带入结果快照。
+		// 只向平台同步计量、调用跨度和经过字段白名单的审核摘要。
 		u.Content = nil
 		if trace := u.Trace; trace != nil {
+			kind := trace.CallKind
+			if kind == "" && trace.SemanticBundle != "" {
+				kind = "semantic"
+			}
+			if kind == "" && u.Stage == filingaudit.ObservingImages {
+				kind = "vision"
+			}
 			u.Trace = &filingaudit.ModelCallTrace{
 				CallID: trace.CallID, InputDigest: trace.InputDigest, ImageCount: trace.ImageCount,
+				Returned: trace.PublicReviewMetadata(), CallKind: kind, Attempt: trace.Attempt,
+				RequestSentUnixMS: trace.RequestSentUnixMS, ResponseEndedUnixMS: trace.ResponseEndedUnixMS,
 			}
 		}
 		metrics.Usage = append(metrics.Usage, u)
