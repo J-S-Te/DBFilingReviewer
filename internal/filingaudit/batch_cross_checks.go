@@ -83,7 +83,11 @@ func batchReportClauses(doc Document) []batchReportClause {
 		}
 		for _, item := range strings.FieldsFunc(raw, func(ch rune) bool { return strings.ContainsRune("。；;！？!?\n", ch) }) {
 			item = strings.TrimSpace(item)
-			if item == "" || nonActualProtectionText.MatchString(item) || batchSpeculation.MatchString(item) {
+			if item == "" || nonActualProtectionText.MatchString(item) {
+				continue
+			}
+			// 数据类别名录可含“推广计划”等名词，不能把整句当作推测语气丢弃。
+			if batchSpeculation.MatchString(item) && !(code == "R04" && batchCategoryList.MatchString(item)) {
 				continue
 			}
 			ref := filingLineEvidence(doc, line, item)
