@@ -373,6 +373,7 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	result = ledger.items
 	for i := range result {
 		item := &result[i]
+		item.Reason = presentReviewReason(item.Reason)
 		item.Evidence = roles.markBilateral(item.Evidence)
 		if label := anchors.dataSheetLabel(item.Evidence); label != "" && !strings.HasPrefix(item.Reason, "[表六") {
 			item.Reason = label + item.Reason
