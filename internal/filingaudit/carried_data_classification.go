@@ -155,8 +155,7 @@ func reportCarriedGradeReadings(doc Document) []carriedGradeReading {
 // 参数 doc、line 为原件与段落，clause 为其可连续引用的实填分句。
 // 返回值 数据分级及坐标，缺少实际分级时为假。
 func reportCarriedGradeClause(doc Document, line Line, clause string) (carriedGradeReading, bool) {
-	if nonActualProtectionText.MatchString(clause) || nonCurrentCarriedGrade.MatchString(clause) ||
-		batchSpeculation.MatchString(clause) {
+	if nonActualProtectionText.MatchString(clause) || nonCurrentCarriedGrade.MatchString(clause) {
 		return carriedGradeReading{}, false
 	}
 	var name, label string
@@ -170,8 +169,40 @@ func reportCarriedGradeClause(doc Document, line Line, clause string) (carriedGr
 	if class == 0 {
 		return carriedGradeReading{}, false
 	}
+	// 数据名称本身可含“计划”等词；只有同一名单已在本报告 R04 明确列明时，
+	// 才把这种命中视作名称而非推测语气，仍拒绝“计划将……划分”等未落地的声明。
+	if batchSpeculation.MatchString(clause) && !reportDeclaredCategoryGrade(doc, name) {
+		return carriedGradeReading{}, false
+	}
 	ref, ok := semanticOriginalAnchor(doc, doc.evidenceAt(line.Location, evidenceQuote(maskPersonalData(clause))))
 	return carriedGradeReading{name, class, ref}, ok
+}
+
+// reportDeclaredCategoryGrade 用途 核对具名分级的主语是否就是本报告 R04 已明确列出的数据类别。
+// 参数 doc 为定级报告，name 为规范化后的完整类别名单。
+// 返回值 名单非空且每一项都出现在报告明确类别声明中时为真。
+func reportDeclaredCategoryGrade(doc Document, name string) bool {
+	if name == "" {
+		return false
+	}
+	declared := make(map[string]bool)
+	for _, item := range batchReportCategories(doc) {
+		for _, part := range splitDataList(carriedGradeScope(item.text), "、") {
+			if part != "" {
+				declared[part] = true
+			}
+		}
+	}
+	names := splitDataList(name, "、")
+	if len(names) == 0 || len(declared) == 0 {
+		return false
+	}
+	for _, part := range names {
+		if !declared[part] {
+			return false
+		}
+	}
+	return true
 }
 
 // formCarriedGradeReadings 用途 读取各张物理表六已实际选定或明确实填的拟定数据级别。
