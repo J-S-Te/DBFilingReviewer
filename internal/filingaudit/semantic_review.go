@@ -231,6 +231,9 @@ func (d *DeepSeek) assessSemanticObject(ctx context.Context, object semanticObje
 	restoreCloudVisionFallbacks(jobs, batch.Coverage, visuals, cloudFallbacks)
 	reconcileTopologyCaptionReceipts(outcomes, vision, visuals)
 	results, err := reconcileSemanticJobs(jobs, outcomes, batch.Coverage, d.productionSemantic && ctx.Err() == nil)
+	if err == nil && d.productionSemantic && ctx.Err() == nil {
+		batch.recoverableGap = errors.Join(batch.recoverableGap, semanticRecoverableOutcomeError(outcomes))
+	}
 	results = mergeTargetVisionReceipts(results, batch.Coverage, visuals)
 	results = applySemanticCoreMatrix(results, semanticCoreMatrixWithDatePolicy(object, d.productionSemantic), batch.Coverage)
 	if !object.unresolved {
@@ -957,6 +960,22 @@ func semanticJobReceipts(job semanticJob, reply semanticReply) []semanticReceipt
 		receipts = append(receipts, semanticReceipt{spec, result, !exists})
 	}
 	return receipts
+}
+
+// semanticRecoverableOutcomeError 用途 汇总生产语义包保留为待核的可恢复模型错误，供同版续审。
+// 参数 outcomes 为本对象各语义包执行结果。
+// 返回值 可按原范围再次请求的模型错误，没有时为空。
+func semanticRecoverableOutcomeError(outcomes []semanticOutcome) error {
+	var gap error
+	for _, outcome := range outcomes {
+		if outcome.err == nil {
+			continue
+		}
+		if IsRetryableReviewGap(outcome.err) || IsReviewTimeout(outcome.err) {
+			gap = errors.Join(gap, outcome.err)
+		}
+	}
+	return gap
 }
 
 // reconcileSemanticJobs 用途 按应审、送审与回执差异登记未覆盖项，再合并同规则独立结论。
