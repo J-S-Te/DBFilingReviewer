@@ -6,6 +6,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"image/color/palette"
 	"image/draw"
 	"image/png"
 	"regexp"
@@ -53,14 +54,46 @@ func redactFilingImage(ctx context.Context, source []byte) (filingImageOCRResult
 	for _, rect := range regions {
 		draw.Draw(redacted, rect, image.NewUniform(color.Black), image.Point{}, draw.Src)
 	}
-	var output bytes.Buffer
-	if err := png.Encode(&output, redacted); err != nil {
+	encoded, err := encodeRedactedImage(redacted)
+	if err != nil {
 		return filingImageOCRResult{}, err
 	}
-	if output.Len() > 2<<20 {
-		return filingImageOCRResult{}, errDocument
+	return filingImageOCRResult{data: encoded, regions: len(regions)}, nil
+}
+
+// maxRedactedImageBytes 与视觉模型网关的单图上限一致；超限只能在保留遮盖的前提下降采样。
+const maxRedactedImageBytes = 2 << 20
+
+// encodeRedactedImage 用途 将已遮盖的原像素编码为不超过视觉网关上限的 PNG，绝不回退到未脱敏原图。
+// 参数 img 为已绘制敏感区域黑块的图像。
+// 返回值 默认 RGBA PNG；超限时依次用 256 色调色板及灰度 PNG，仍超限则拒绝外发。
+func encodeRedactedImage(img image.Image) ([]byte, error) {
+	var output bytes.Buffer
+	if err := png.Encode(&output, img); err != nil {
+		return nil, err
 	}
-	return filingImageOCRResult{data: output.Bytes(), regions: len(regions)}, nil
+	if output.Len() <= maxRedactedImageBytes {
+		return append([]byte(nil), output.Bytes()...), nil
+	}
+	indexed := image.NewPaletted(img.Bounds(), palette.Plan9)
+	draw.FloydSteinberg.Draw(indexed, indexed.Bounds(), img, img.Bounds().Min)
+	output.Reset()
+	if err := png.Encode(&output, indexed); err != nil {
+		return nil, err
+	}
+	if output.Len() <= maxRedactedImageBytes {
+		return append([]byte(nil), output.Bytes()...), nil
+	}
+	gray := image.NewGray(img.Bounds())
+	draw.Draw(gray, gray.Bounds(), img, img.Bounds().Min, draw.Src)
+	output.Reset()
+	if err := png.Encode(&output, gray); err != nil {
+		return nil, err
+	}
+	if output.Len() <= maxRedactedImageBytes {
+		return append([]byte(nil), output.Bytes()...), nil
+	}
+	return nil, errDocument
 }
 
 // filingImageMasks 用途 按 OCR 阅读顺序查找跨行拆开的敏感内容，不将行间空白整块涂黑。
