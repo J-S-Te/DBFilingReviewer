@@ -10,7 +10,8 @@
   - 回放 golden fixture，调用 ValidateReviewIssueLedger 检查无残留可归纳重复、质量卡与质量意见一致、technical 不能无 gap；
   - 校验缺陷/关注/待核及 pending 去向计数；
   - 验证 P2 的 form_report_classification_date 在前一批为“技术未完成”后，当前口径已归为 material。
-- go test -run TestGoldenBatch04874Replay -v ./internal/filingaudit 可通过；完整 test/race 仍通过。
+- 新增 internal/filingaudit/testdata/golden_batch_a8772fdd.json（2026-12-16 17:41 批次的结构化脱敏摘要，记录是源级质量归并前有 4 条质量意见），新增 TestGoldenBatchA8772fddReplay：验证 mergeQualityFindings 将 4 条归并为 3 条且保留两处证据，同时回放 16 张结论和相同状态计数。
+- go test -run TestGoldenBatch -v ./internal/filingaudit 两个批次回放均通过；完整 test/race 仍通过。
 
 ## 当前边界与下一步
 
