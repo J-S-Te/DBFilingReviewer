@@ -202,6 +202,9 @@ def provision(revision):
     require(env.get("REVIEW_CONFIG_DIR") == str(model_path.parent), "仅允许受管模型目录")
     config = json.loads(read(model_path, private=False))
     validate(config, env)
+    # 仅补齐候选快照，旧策略和已有回滚快照均保持原样。
+    config.setdefault("semantic_quality", True)
+    require(isinstance(config["semantic_quality"], bool), "文字质量审核开关须为布尔值")
     client = {"REVIEW_SERVICE_TOKEN": env["REVIEW_SERVICE_TOKEN"], "REVIEW_SERVICE_URL": SERVER}
     if not os.path.lexists(gateway):
         install(gateway, encode(client))
@@ -309,9 +312,13 @@ def release(action, revision, expected):
     disabled = old.get("disabled", False)
     if action != "deploy":
         require(current and current["sha"] == expected, "当前版本与人工确认的版本不同")
-    if action == "verify":
+    if action in ("verify", "model-check"):
         require(not disabled, "独立审核服务已经停用")
         verify(current)
+        if action == "model-check":
+            require(revision == expected, "仅允许对当前主线运行合成验收")
+            compose(current, "exec", "-T", "reviewer", "/usr/local/bin/reviewer", "filing-model-smoke")
+            print("合成验收通过，文本计算与视觉读图均返回有效完整答案")
         return
     if action == "disable":
         platform = platform_environment()
