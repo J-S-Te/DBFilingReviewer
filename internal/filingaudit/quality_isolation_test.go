@@ -50,8 +50,8 @@ func TestQualityLocationAndIdentity(t *testing.T) {
 		findings = append(findings, QualityFinding{Category: "text", Type: "spelling_error", Severity: "advisory", Message: "错词", Wrong: "挡案", Correct: "档案", Evidence: []Evidence{ref}})
 	}
 	got := mergeQualityFindings(findings)
-	if len(got) != 4 {
-		t.Errorf("四处实填应保留，仅同一原件同位置的重复结果合并，得到 %d 条", len(got))
+	if len(got) != 1 || len(got[0].Evidence) != 4 {
+		t.Errorf("同文案同类质量意见应合并成一条并保留四处原文，得到 %d 条", len(got))
 	}
 	items := BuildAuditConclusions(&Coverage{Quality: &QualityReview{Findings: findings[:4]}}, nil)
 	if len(items) != 1 || len(items[0].Evidence) != 4 || !items[0].Quality {
