@@ -33,6 +33,16 @@ jobs:
           go test -race -count=1 -timeout 15m ./...
       - name: 离线回放与审核评测
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_filing_audit*.py'
+      - name: 核对与主系统共享实现的一致性
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/J-S-Te/db-assessment-filing-and-supervision-system.git /tmp/main-system
+          git -C /tmp/main-system sparse-checkout set \
+            grade-business/internal/wordtext grade-business/internal/privacy \
+            grade-business/internal/filingpolicy grade-business/internal/reportextract \
+            grade-business/internal/creditcode grade-business/internal/geoarea \
+            grade-business/internal/localwork
+          go run ./scripts/platformsync -platform /tmp/main-system/grade-business
       - name: 验证独立服务镜像、构建身份和审核接口
         run: |
           docker build --build-arg REVISION="$GITHUB_SHA" -t reviewer:ci .

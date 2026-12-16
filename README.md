@@ -136,7 +136,10 @@ go test -race ./...
 go vet ./...
 go build ./...
 go run ./scripts/benchmark -suite "$SYNTHETIC_SUITE" -as-of 2026-12-14
+go run ./scripts/platformsync -platform "$PLATFORM_DIR"
 ```
+
+正式提示词和规则文本位于 `internal/filingaudit/prompts/`，经 `go:embed` 内嵌进二进制；修改后直接跑审核回归并重新生成平台只读契约。`scripts/platformsync` 核对两仓共享辅助实现：`wordtext`、`creditcode`、`geoarea`、`localwork` 必须归一模块路径后逐字节一致，`privacy`、`filingpolicy`、`reportextract` 只允许 `scripts/platformsync/main.go` 中已登记的已知分叉，新增分叉会失败。`PLATFORM_DIR` 指向主系统 `grade-business` 目录；CI 在公开主系统 main 上执行同一检查。
 
 评测目录的每个 case_* 需要备案表.docx、定级报告.docx、expected.json。默认离线评测，不会把未执行的模型项算作已通过。材料、密钥和评测输出留在私有工作目录。批量评测入口只允许显式授权的合成文本出站。
 

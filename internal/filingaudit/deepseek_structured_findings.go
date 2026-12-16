@@ -1,6 +1,7 @@
 package filingaudit
 
 import (
+	_ "embed"
 	"errors"
 	"maps"
 	"regexp"
@@ -10,28 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-const structuredFindingsPrompt = `
-逐条输出发现时，在所属审核项内附加 findings。每条包含 kind（defect、cross_defect、pending、compare 或 checked）、
-type（mismatch、level_mismatch、typo、missing 或 inconsistent）、checkKey（稳定检查点）、field（稳定英文标识）、
-code（适用的 R01 到 R14）、subject（实际定级对象）、expected/actual（不一致时的双方值）、wrong/correct（错别词）、
-location（表栏或段落）、place（原件位置）、text（一句话问题）和本条自己的 evidence。关联同一问题时沿用原 field 和出处，多个对象或位置分开记录。明确缺陷需有本条引文，
-跨材料结论引用同对象和同口径的双方原文。最终安全保护等级比对使用 form_report_final_level，与分项分别列出。
-引用跨材料差异时保留实际字段和值，表格中有空白间隔时引用原有间隔，不添加原件里没有的冒号。
-系统名称使用 system_name，归 system_information。单位名称用 filing_unit_name，统一社会信用代码用 filing_unit_credit_code，表一 05 行政区划代码用 district_code，表一 11 隶属关系用 filing_affiliation，均归 unit_information。表三两个日期是否同日使用 filing_form_dates，归 classification_date。
-表二 02 定级对象编号使用 object_number，place 指向实际数字格。表一 14 本次备案数量使用 current_count，表一 15 累计数量使用 total_count，两栏合计关系使用 object_count_relation，均归 object_number。表六标题编号使用 filing_data_caption，归 carried_data。
-表一 06、08、10 与 R05 直接负责主管人员姓名比对使用 responsibility_contact_name，归 responsible_person。
-表二 05 地理服务范围及服务对象的填写状态分别使用 filing_service_scope、filing_service_audience；表二 07 网络互联实填使用 filing_interconnection，三项归 business_description。跨省、跨地市数量另用 filing_form_branch_cross_province_quantity、filing_form_branch_cross_city_quantity。保留可定位候选，原格或勾选无法确认时列待核。表二 05 与报告 R03、R10 的同对象服务对象或覆盖范围对照使用 business_service_scope_comparison。只有双方原文同一口径且明确互相排斥才提交 cross_defect，各方互补或分别描述子范围时保持通过或待核。
-表六 04、05 的实填分别使用 filing_data_department、filing_data_officer。第 10 项本单位内部的数据来源及流出使用 filing_internal_data_flow，第 11 项与其他数据处理者的交互使用 filing_external_data_interaction，均归 carried_data。
-表二 03、表四及 R02-08 的云计算和大数据采用情况分别用 ` + cloudAdoptionField + `、` + bigDataAdoptionField + `，只归 assets。filing_certificate 复用实际采用情况确定证明适用性。证明已提供用 cloud_certificate_presence 或 bigdata_certificate_presence；内容与平台核验用 cloud_certificate_content 或 bigdata_certificate_content。附图位置只支持已提供。
-表六 12 与报告 R04 的数据存储对照用 ` + dataStorageField + `；报告 R03-06 数据调用和 R04 流转的一致性用 ` + dataCallFlowField + `，均只归 carried_data。business_description 仍核对 R03-06 的调用关系有无说明及该字段实际填报。共用原文可供各自取证，已核对的同一事实只发布一次。
-R09 引用报告实填数据分类及业务等级。报告表一同一格底纹与正文论证矛盾时，用 report_business_matrix_selection，
-列出该格实际等级和正文等级，引用确切交叉格及正文依据。其他坐标、固定文字及独立矛盾单列。
-R04 排除存储的声明与同一数据实际存储相矛盾时，用 report_data_storage_scope，一条问题引用两处独立原文。
-从同一声明导出的其他独立矛盾按不同实证分别记录。R13 引用表二实际选择，表题只用于定位。
-R14 引用明确填写的最终等级及分项。
-R14 结论表对象名称使用 report_conclusion_object_name，归 system_information，place 和引文定位到名称表头正下方的实填值。与表二 01 比对时引用双方的实填名称。
-R02 图文资产名称使用 topology_asset_identity，数量使用 topology_asset_count，位置使用 topology_asset_location。图文的网络结构、互联和边界分别使用 topology_network_structure、topology_network_interconnection、topology_network_boundary。图文发现 subject 写双方对应的实际设备或网络区域，各自引用同一报告的图与正文。R02 正文的物理环境、网络结构、边界、安全措施、设备部署分别使用 report_physical_environment、report_network_structure、report_network_boundary、report_security_measures、report_equipment_deployment，只依据可读且可定位的报告原文。名称不一致时，在 subject 写图文都明确标注的同一资产标识，diagramAssetName 和 descriptionAssetName 分别填写两个出处的实际名称，两侧引文同时包含各自的实际名称与共同标识。缺少共同标识时记录待核。名称一致时 subject 使用实际名称。
-`
+//go:embed prompts/structured_findings_prompt.txt
+var structuredFindingsPrompt string
 
 type aiFinding struct {
 	FindingID            string `json:"findingId,omitempty"`

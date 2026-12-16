@@ -343,6 +343,7 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	result = suppressDefectShadowedPending(result, len(forms) > 1 || len(reports) > 1 ||
 		hasAmbiguousObjectNumbers(docs))
 	result = deduplicateConclusionsByCheckKey(result)
+	result = consolidatePlaceholderPending(result)
 	result = deduplicateConclusionsByFact(result)
 	result = deduplicateConclusionsByCanonicalFingerprint(result)
 	result = consolidateDataFlowCards(result)

@@ -35,6 +35,20 @@ const roots = `
  AttachIssueReviewLocations ConsolidateAuditIssues NavigationLine ProvenInitialCrossChecks RedactIssue Rules
 `
 
+// promptTextValue 用途 读取已抽取为内嵌文本的提示词正式值，保持导航契约不变。
+// 参数 obj 为审核包里的提示词声明对象。
+// 返回值 提示词全文；仍为常量的旧形态也能读取。
+func promptTextValue(obj types.Object) string {
+	if value, ok := obj.(*types.Const); ok {
+		return constant.StringVal(value.Val())
+	}
+	data, err := os.ReadFile("internal/filingaudit/prompts/classification_report_review_prompt.txt")
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
+
 // main 用途 在审核仓库根目录以标准输出生成可再现的 Go 客户端视图。
 // 参数 无。
 // 返回值 无，源码不再满足契约或引入执行引擎时失败。
@@ -123,12 +137,38 @@ func (v *projection) register(d ast.Decl) {
 					v.decls[v.info.Defs[name]] = d
 					if name.Name == "classificationReportReviewPrompt" {
 						// 导航只需章节标题，模型指令不属于客户端。
-						value := constant.StringVal(v.info.Defs[name].(*types.Const).Val())
+						value := promptTextValue(v.info.Defs[name])
 						lines := regexp.MustCompile("(?m)^R(?:0[1-9]|1[0-4]) .+? →").FindAllString(value, -1)
 						if len(lines) != 14 {
 							panic("报告导航目录已变化")
 						}
 						spec.Values = []ast.Expr{&ast.BasicLit{Kind: token.STRING, Value: fmt.Sprintf("%q", strings.Join(lines, "\n"))}}
+						// 提示词已抽为内嵌文本，投影仍只保留章节标题常量。
+						spec.Type = nil
+						q.Tok = token.CONST
+						q.Doc = nil
+						continue
+					}
+					if q.Doc == nil {
+						continue
+					}
+					for _, c := range q.Doc.List {
+						embed := strings.TrimSpace(strings.TrimPrefix(c.Text, "//go:embed "))
+						if !strings.HasPrefix(embed, "prompts/") {
+							continue
+						}
+						raw, err := os.ReadFile("internal/filingaudit/" + embed)
+						if err != nil {
+							panic(err)
+						}
+						if strings.ContainsAny(string(raw), "`") {
+							panic("提示词包含反引号，需改为常引用字面量")
+						}
+						spec.Values = []ast.Expr{&ast.BasicLit{Kind: token.STRING, Value: "`" + string(raw) + "`"}}
+						spec.Type = nil
+						q.Tok = token.CONST
+						q.Doc = nil
+						break
 					}
 				}
 			}
