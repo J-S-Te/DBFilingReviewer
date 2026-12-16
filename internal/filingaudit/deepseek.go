@@ -578,6 +578,10 @@ func (d *DeepSeek) complete(ctx context.Context, body []byte, validate func([]by
 			if errors.As(validationErr, &visualFailure) {
 				usage.recordVisualValidationReason(string(visualFailure))
 			}
+			var relationFailure relationValidationFailure
+			if errors.As(validationErr, &relationFailure) && usage.Trace != nil {
+				usage.Trace.ValidationReason = string(relationFailure)
+			}
 			if errors.Is(validationErr, modelIncomplete) || errors.Is(validationErr, errSummaryPartiallyVerified) {
 				usage.Validation = "incomplete"
 			}

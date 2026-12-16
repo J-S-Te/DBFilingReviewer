@@ -18,7 +18,7 @@ func TestComprehensiveRelations(t *testing.T) {
 		"R03 承载业务情况", "只提供内部考勤服务，电话13812345678。", "R04 承载数据情况", "承载外部用户交易记录。",
 	})}
 	object := semanticObject{id: "scope", documents: []Document{reportDoc}}
-	for _, scenario := range []string{"valid", "fabricated", "same", "budget", "ambiguous", "duplicate", "missing", "checked"} {
+	for _, scenario := range []string{"valid", "fenced", "fabricated", "same", "budget", "ambiguous", "duplicate", "missing", "checked"} {
 		t.Run(scenario, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, _ := io.ReadAll(r.Body)
@@ -65,7 +65,11 @@ func TestComprehensiveRelations(t *testing.T) {
 					list = nil
 				}
 				output, _ := json.Marshal(map[string]any{"reviews": list})
-				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": string(output)}}}})
+				content := string(output)
+				if scenario == "fenced" {
+					content = "```json\n" + content + "\n```"
+				}
+				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]string{"content": content}}}})
 			}))
 			defer server.Close()
 			client := newDeepSeek(defaultDeepSeekConfig(), "fixture")
@@ -80,7 +84,7 @@ func TestComprehensiveRelations(t *testing.T) {
 			obj.unresolved = scenario == "ambiguous"
 			out := ComprehensiveReview{}
 			client.reviewRelations(ctx, []semanticObject{obj}, &out, nil)
-			if scenario == "valid" || scenario == "checked" {
+			if scenario == "valid" || scenario == "fenced" || scenario == "checked" {
 				if len(out.Items) != 1 || len(out.Items[0].Evidence) != 2 || out.Items[0].ObjectID != "scope" || (out.Items[0].Status == "checked") != (scenario == "checked") || out.Items[0].Status == "defect" {
 					t.Fatalf("复核结果错误 %+v", out)
 				}
