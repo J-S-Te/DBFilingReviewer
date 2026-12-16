@@ -1,6 +1,7 @@
 package filingaudit
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	_ "embed"
@@ -306,7 +307,7 @@ func (d *ModelClient) requestRelationWindow(ctx context.Context, owner string, w
 ) (failures []relationQuoteFailure) {
 	prompt := relationPrompt
 	if retry {
-		prompt += "\n本次仅补审所列关系。上次引文无法唯一定位，请从对应来源逐字复制连续原句，保留数字、否定词、标点和勾选状态。重复出现时补足上下文。"
+		prompt += "\n本次仅补审所列关系。上次引文无法唯一定位，请从对应来源逐字复制连续原句，保留数字、否定词、标点和勾选状态。重复出现时补足上下文。只返回一个可解析的 JSON 对象，顶层仅含 reviews 数组，不要 Markdown 代码围栏或解释文字。"
 	}
 	scope := window.subjects() + " · "
 	payload, err := json.Marshal(window)
@@ -327,7 +328,15 @@ func (d *ModelClient) requestRelationWindow(ctx context.Context, owner string, w
 		return
 	}
 	call, stop := context.WithTimeout(ctx, 12*time.Second)
-	raw, err := d.complete(withUsageCallKind(withUsageStage(call, ReviewingMaterials), "comprehensive"), wire, nil)
+	parseReason := ""
+	raw, err := d.complete(withUsageCallKind(withUsageStage(call, ReviewingMaterials), "comprehensive"), wire,
+		func(raw []byte) (bool, error) {
+			if _, parseErr := decodeRelationReply(raw); parseErr != nil {
+				parseReason = relationReplyFailureReason(parseErr)
+				return false, relationValidationFailure(parseReason)
+			}
+			return false, nil
+		})
 	stop()
 	if err != nil {
 		reason := ModelFailureMessage(err)
@@ -339,7 +348,14 @@ func (d *ModelClient) requestRelationWindow(ctx context.Context, owner string, w
 		case reason == "":
 			reason = "未取得有效回执"
 		}
-		out.limit(scope + "跨章复核未完成，" + reason + "。")
+		if parseReason != "" {
+			reason += "（" + parseReason + "）"
+		}
+		limit := scope + "跨章复核未完成，" + reason + "。"
+		out.limit(limit)
+		if errors.Is(err, modelInvalid) {
+			return window.relationFormatFailures(limit)
+		}
 		return
 	}
 	return window.verify(owner, raw, out)
@@ -375,16 +391,83 @@ func (w relationWindow) quote(pair reviewRelation, primary string,
 	return relationSource{}, primary + " 引用来源不在本轮送审范围"
 }
 
+// relationReply 保存跨章关系回执。JSON 顶层只接受 reviews 数组。
+type relationReply struct {
+	Reviews []relationReceipt
+}
+
+// decodeRelationReply 用途 解码跨章关系回包，容忍 BOM、Markdown 代码围栏和裸引号，仍要求完整关系结构。
+// 参数 raw 为模型返回的正文。
+// 返回值 可验证的回执结构；无法解析时返回 JSON 解码错误。
+func decodeRelationReply(raw []byte) (relationReply, error) {
+	var reply relationReply
+	cleaned := compactReplyJSON(raw)
+	err := json.Unmarshal(cleaned, &reply)
+	if err == nil {
+		return reply, nil
+	}
+	if _, malformed := err.(*json.SyntaxError); malformed {
+		if json.Unmarshal(repairCompactStrings(cleaned), &reply) == nil {
+			return reply, nil
+		}
+	}
+	if start := bytes.IndexByte(cleaned, '{'); start > 0 {
+		var scanned relationReply
+		if json.NewDecoder(bytes.NewReader(cleaned[start:])).Decode(&scanned) == nil {
+			return scanned, nil
+		}
+	}
+	return relationReply{}, err
+}
+
+// relationReplyFailureReason 用途 把关系回包解码错误归为固定可公开的分类，不输出模型原文。
+// 参数 err 为 json 解码器返回的错误。
+// 返回值 简短中文原因。
+func relationReplyFailureReason(err error) string {
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		return "JSON 语法错误"
+	}
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		return "字段 " + typeErr.Field + " 类型不符"
+	}
+	return "不是可用的 JSON 回执"
+}
+
+// relationValidationFailure 保存跨章关系回包的脱敏校验子类，供调用计量读取。
+type relationValidationFailure string
+
+// Error 用途 把关系格式失败归入模型回包无效，不向用户暴露原文。
+// 参数 无。
+// 返回值 固定模型格式错误文字。
+func (failure relationValidationFailure) Error() string { return modelInvalid.Error() }
+
+// Unwrap 用途 保留模型格式纠错和上层错误识别语义。
+// 参数 无。
+// 返回值 通用模型格式校验错误。
+func (failure relationValidationFailure) Unwrap() error { return modelInvalid }
+
+// relationFormatFailures 用途 为无法解析的同一窗口全部关系登记格式失败，供本轮一次格式补审。
+// 参数 reason 为本轮已登记的公开限制原文。
+// 返回值 覆盖窗口全部关系的失败项。
+func (w relationWindow) relationFormatFailures(reason string) []relationQuoteFailure {
+	failures := make([]relationQuoteFailure, 0, len(w.Pairs))
+	for _, pair := range w.Pairs {
+		failures = append(failures, relationQuoteFailure{pair: pair, reason: reason})
+	}
+	return failures
+}
+
 // verify 用途 分项核对回执的归属、唯一性和双边原文，复用同一窗口已经验收的证据。
 // 参数 owner 为对象标识，raw 为模型正文，out 接收已绑定的关系和未完成原因。
 // 返回值 仅含完整窗口内可重新请求的引文定位失败项。
 func (w relationWindow) verify(owner string, raw []byte, out *ComprehensiveReview) (failures []relationQuoteFailure) {
-	var reply struct {
-		Reviews []relationReceipt
-	}
-	if json.Unmarshal(raw, &reply) != nil {
-		out.limit(w.subjects() + " · 跨章复核响应无法解析。")
-		return
+	reply, parseErr := decodeRelationReply(raw)
+	if parseErr != nil {
+		reason := w.subjects() + " · 跨章复核响应无法解析（" + relationReplyFailureReason(parseErr) + "）。"
+		out.limit(reason)
+		return w.relationFormatFailures(reason)
 	}
 	quoteErrors := w.restoreQuotes(reply.Reviews)
 	accepted := w.accepted
