@@ -364,23 +364,44 @@ func qualityPlaceholderComplaint(finding qualityWireFinding, evidence []Evidence
 	})
 }
 
-// mergeQualityFindings 用途 按原件及事实合并所有窗口，不在发布审核前截断。
+// mergeQualityFindings 用途 按事实合并所有窗口；同一错字跨原件位置保留为一条质量意见并汇集证据。
 // 参数 groups 为各次调用的合法意见。
-// 返回值 保留首次顺序的合并意见。
+// 返回值 保留首次顺序的合并意见，不同错词的泛化“错词”意见不会误并。
 func mergeQualityFindings(groups ...[]QualityFinding) []QualityFinding {
-	seen := make(map[string]bool)
+	index := make(map[string]int)
 	var out []QualityFinding
 	for _, group := range groups {
 		for _, finding := range group {
-			key := finding.ConclusionID()
-			if seen[key] {
+			key := qualityFindingMergeKey(finding)
+			if prior, ok := index[key]; ok {
+				out[prior].Evidence = appendUniqueEvidence(out[prior].Evidence, finding.Evidence...)
+				out[prior].CarriedOver = out[prior].CarriedOver || finding.CarriedOver
 				continue
 			}
-			seen[key] = true
+			index[key] = len(out)
 			out = append(out, finding)
 		}
 	}
 	return out
+}
+
+// qualityFindingMergeKey 用途 用质量类别、错词与正确建议、原文意见及实际引文集合判定同一问题。
+// 参数 finding 为一条已绑定原件坐标的质量意见。
+// 返回值 跨窗口同事实意见使用相同键；不同原件位置的同一错字归为一类。
+func qualityFindingMergeKey(finding QualityFinding) string {
+	quotes := make([]string, 0, len(finding.Evidence))
+	for _, ref := range finding.Evidence {
+		if quote := auditConclusionTextKey(ref.Quote); quote != "" {
+			quotes = append(quotes, quote)
+		}
+	}
+	if len(quotes) == 0 {
+		return finding.ConclusionID()
+	}
+	slices.Sort(quotes)
+	quotes = slices.Compact(quotes)
+	return strings.Join([]string{finding.Category, finding.Type, finding.Message, finding.Wrong,
+		finding.Correct, finding.Alternative, strings.Join(quotes, "\x01")}, "\x00")
 }
 
 type qualityWireFinding struct {

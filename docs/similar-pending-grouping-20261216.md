@@ -35,3 +35,10 @@
 - 新增 `groupRepeatedQualityConclusions`：同 Domain、Title、Conclusion、规范化 Reason 及同一引文集合的 Quality 结论合并为一张；保留首个 ID，合并证据、复核位置、来源、规则编号。不同错词（即使通用意见同为“错词”）因引文不同保持独立。
 - 在每个质量意见各自保留原件坐标的同时，最终审核卡只出现一次；证据仍含两处（或更多）文件位置。
 - `TestQualityLocationAndIdentity` 已按新规则更新：四处同文案同类质量意见的终审卡统一为 1 张、带 4 条证据；同段不同错词仍为 2 张。
+## 补充二：重复质量意见在质量汇总层也统一（批次 a8772fdd）
+
+批次 `a8772fdd-04fa-4152-9855-68357fb5344f`（17:41）中结论卡已把“自上而下发为”统一为一张（建议关注 3），但 `coverage.quality.findings` 仍是 4 条，其中两条同文同引文。说明上一轮只在终审结论卡合并，底层质量意见仍是重复来源；后续若有人按质量意见计数或再发布，仍会重复。
+
+修复：在 `mergeQualityFindings`（质量窗口汇总入口）按 Category/Type/Message/Wrong/Correct/Alternative 与实际引文集合归并同事实意见，合并其 Evidence 并保留 CarriedOver；跨窗口/跨原件的同一错字只保留一条质量 finding，证据包含全部位置。不同错词、不同意见仍分开。`groupRepeatedQualityConclusions` 保留作最终发布的兜底。
+
+随之更新：`TestQualityLocationAndIdentity`（4 处相同错字由 `mergeQualityFindings` 归为 1 条并保留 4 处证据；不同错词仍 2 张）与 `TestQualityAcrossWindowLimit`（124 处同错字归 1 条、124 条证据完整保留）。
