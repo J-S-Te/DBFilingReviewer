@@ -20,6 +20,9 @@ import (
 // 参数 无，配置来自进程环境。
 // 返回值 无，配置或监听失败时非零退出。
 func main() {
+	if err := filingaudit.ApplyAuditPolicyFromEnv(); err != nil {
+		log.Fatal(err)
+	}
 	var client *filingaudit.ModelClient
 	var err error
 	if name := os.Getenv("REVIEW_MODEL_CONFIG"); name != "" {
