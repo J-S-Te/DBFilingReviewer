@@ -187,6 +187,18 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 	result.CompletionTokens = metrics.CompletionTokens
 }
 
+// hasModelIncompleteGap 用途 判断覆盖账本是否已有可定位的模型未完成缺口。
+// 参数 coverage 为当前批次覆盖记录。
+// 返回值 已有模型未完成缺口时为真，供续审记录避免追加泛化卡片。
+func hasModelIncompleteGap(coverage *filingaudit.Coverage) bool {
+	if coverage == nil {
+		return false
+	}
+	return slices.ContainsFunc(coverage.Gaps, func(gap filingaudit.CoverageGap) bool {
+		return gap.Kind == filingaudit.GapKindModelIncomplete
+	})
+}
+
 // recordReviewFailure 用途 分开记录模型中断、预算上限和材料待核，仅允许技术缺口自动续审。
 // 参数 batch 为各阶段已核结果，modelErr 为整批或可恢复窗口错误，qualityErr 为文字核验错误。
 // 返回值 整案预算仍允许补审且存在可恢复的语义、文字或跨章缺口时为真。
@@ -211,7 +223,11 @@ func recordReviewFailure(batch *filingaudit.BatchResult, modelErr, qualityErr er
 		if batch.Coverage == nil {
 			batch.Coverage = &filingaudit.Coverage{}
 		}
-		batch.Coverage.AddKind(filingaudit.GapKindModelIncomplete, filingaudit.Document{}, "模型审核", message)
+		// 语义包已按检查点登记具体模型缺口时不再追加无位置的通用卡片；
+		// 续审许可仍由本函数的返回值给出。
+		if !hasModelIncompleteGap(batch.Coverage) {
+			batch.Coverage.AddKind(filingaudit.GapKindModelIncomplete, filingaudit.Document{}, "模型审核", message)
+		}
 	}
 	return modelErr != nil && (filingaudit.IsRetryableReviewGap(modelErr) || filingaudit.IsReviewTimeout(modelErr)) ||
 		batch.Relations != nil && batch.Relations.RelationRetryable ||
