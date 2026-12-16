@@ -1,0 +1,142 @@
+{
+  "batchId": "04874ec7-fc94-4ed9-ae91-ee2952f488f9",
+  "source": "2026-12-16 18:00 Asia/Shanghai 预审批次的结构化脱敏摘要；不含当事人、引文原文和附件内容。",
+  "expected": {
+    "defect": 2,
+    "attention": 3,
+    "pending": 11,
+    "pendingMaterial": 9,
+    "pendingExternal": 2,
+    "pendingTechnical": 0
+  },
+  "conclusions": [
+    {
+      "title": "表六内部流转与接收方归属",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_internal_data_flow",
+      "reason": "已定位表六 10 的流转填报，请核对来源或流出单位的内部归属"
+    },
+    {
+      "title": "表六与报告 R04 · 14 类数据的主存储位置",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_report_data_pair",
+      "reason": "14 类数据的主存储位置待核。数据级别相符，报告 R04 未能唯一确认这些数据的主存储位置。表六已填写存储位置，报告中的处理活动无法说明地点，请核实数据实际存放的机房或平台是否与表六一致。R02 的部署环境仅供参照，不能单独证明主存储地点。"
+    },
+    {
+      "title": "系统边界与服务对象",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "service_boundary",
+      "reason": "R02 划定网络边界，R03 和 R10 列出服务人群，现有引文无法确定这些用户对应的接入入口。"
+    },
+    {
+      "title": "历史备案与累计对象数",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "checkKey": "filing_directory_approved_objects",
+      "reason": "本地历史备案范围尚未核齐，无法核定表一 15 含本次的累计总数"
+    },
+    {
+      "title": "表六适用性和张数",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_table_6_count",
+      "reason": "表六已定位1张，已确认至少应有1张，完整张数待核。二级及以上单位按每个最小数据分类单元一张。数据分类最小单元完整清单待核，表六总数尚不能确认"
+    },
+    {
+      "title": "文字质量",
+      "conclusion": "attention",
+      "quality": true,
+      "reason": "地址中“滨江区”重复出现"
+    },
+    {
+      "title": "文字质量",
+      "conclusion": "attention",
+      "quality": true,
+      "reason": "“自上而下发为”疑为“分为”之误",
+      "evidence": [
+        {
+          "location": "第 405 段",
+          "quote": "自上而下发为展现层、业务层、服务层、持久层"
+        },
+        {
+          "location": "第 10 段",
+          "quote": "自上而下发为展现层、业务层、服务层、持久层"
+        }
+      ]
+    },
+    {
+      "title": "文字质量",
+      "conclusion": "attention",
+      "quality": true,
+      "reason": "“推广人员绩效管”漏“理”字"
+    },
+    {
+      "title": "R05-02",
+      "conclusion": "defect",
+      "checkKey": "responsibility_contact_name",
+      "reason": "定级报告安全责任中直接负责的主管人员与备案表表一相关栏目姓名不一致"
+    },
+    {
+      "title": "定级时间",
+      "conclusion": "defect",
+      "checkKey": "core_classification_date",
+      "reason": "定级报告未载明定级日期与落款日期"
+    },
+    {
+      "title": "物理部署环境与网络管理责任",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "report_physical_environment",
+      "reason": "R02-02 正文仅写明系统部署于浙江烟草云计算平台私有云平台（云服务客户），未明示实际物理部署地点；网络管理归属仅有综合管理部安全主管及日常网络安全落实、上海网垣科技有限公司运维的表述，缺明确负责网络管理的单位或部门依据。"
+    },
+    {
+      "title": "投入运行日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "core_commission_date",
+      "reason": "待核实定级报告的实填投入运行日期及原件坐标"
+    },
+    {
+      "title": "备案表定级时间与填表日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_form_dates",
+      "reason": "备案表缺少可定位且可配对的两项实填日期"
+    },
+    {
+      "title": "表与报告的定级时间",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "form_report_classification_date",
+      "reason": "缺少可确认属于同一对象、同一口径的双边实填日期"
+    },
+    {
+      "title": "拓扑资产数量的核验范围",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "topology_asset_count",
+      "reason": "暂无可复核的同设备、同范围图文数量证据"
+    },
+    {
+      "title": "单位名称与名录匹配",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "checkKey": "filing_directory_credit",
+      "reason": "备案表单位名称已填写，本备案未绑定单位名录，提示：本地名录暂未收录该单位（待核实）"
+    }
+  ],
+  "qualityFindings": [
+    {
+      "message": "地址中“滨江区”重复出现"
+    },
+    {
+      "message": "“自上而下发为”疑为“分为”之误"
+    },
+    {
+      "message": "“推广人员绩效管”漏“理”字"
+    }
+  ]
+}
