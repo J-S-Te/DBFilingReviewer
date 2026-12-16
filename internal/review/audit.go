@@ -175,6 +175,7 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 	}
 	result.Mode = mode
 	result.Retryable = retryable
+	result.Coverage.ResumeEligible = &retryable
 	if events != nil {
 		result.TimedOut = timedOut
 		result.SavedProgress = receipts.completedCount() > previousProgress

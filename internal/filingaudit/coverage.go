@@ -7,6 +7,8 @@ import (
 
 // Coverage 记录实际审核的覆盖状态及未完成的核验范围。
 type Coverage struct {
+	// 旧回执缺少此字段，不能与本版明确禁止重试混淆。
+	ResumeEligible   *bool                  `json:"resumeEligible,omitempty"`
 	Comprehensive    *ComprehensiveReview   `json:"comprehensive,omitempty"`
 	Status           string                 `json:"status"`
 	Gaps             []CoverageGap          `json:"gaps,omitempty"`

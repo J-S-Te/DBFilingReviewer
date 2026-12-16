@@ -103,6 +103,12 @@ func (d *DeepSeek) assessSemanticBundles(ctx context.Context, docs []Document, u
 	}
 	for _, rule := range catalog {
 		if _, found := all[rule.ID]; !found {
+			if rule.ID == "responsible_person" && !slices.ContainsFunc(docs, func(doc Document) bool { return doc.Kind == report }) {
+				// 主管人员取自报告 R05。保留表一联系人核对，不再生成无回执的重复技术卡片。
+				all[rule.ID] = Result{RuleID: rule.ID, Status: "manual", structuredOnly: true,
+					Message: "缺少定级报告，无法将 R05 主管人员与表一联系人核对。"}
+				continue
+			}
 			all[rule.ID] = Result{RuleID: rule.ID, Status: "manual", Message: "未取得该规则的原件核验回执"}
 		}
 	}
