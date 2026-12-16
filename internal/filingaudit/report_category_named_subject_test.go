@@ -7,12 +7,15 @@ import (
 
 const namedR04DataList = "商品信息、推广任务、推广计划、推广人员信息（渠道商名称及电话、推广人员姓名及电话）"
 
+// namedR04GradeList 对应实报中省略括号明细但沿用同一主类名的“均为一般数据”声明。
+const namedR04GradeList = "商品信息、推广任务、推广计划、推广人员信息"
+
 // namedR04ReportFixture 用途 构造带系统名前缀与“推广计划”数据名的 R04 实际承载数据段落。
 // 参数 无。
 // 返回值 可定位的合成定级报告。
 func namedR04ReportFixture() Document {
 	line := "零售终端推广运营管理系统承载的数据主要包括：" + namedR04DataList + "。"
-	grade := namedR04DataList + "均为一般数据，无重要数据和核心数据。"
+	grade := namedR04GradeList + "均为一般数据，无重要数据和核心数据。"
 	return Document{Kind: report, AttachmentID: "named-r04-report", FileName: "示例定级报告.docx",
 		Lines: wordLines([]string{"定级对象名称：档案系统", "（四）承载数据", line, grade,
 			"（十四）定级结论", "最终安全保护等级：第二级"})}
@@ -37,8 +40,9 @@ func TestReportR04NamedSubjectCategoriesAndGrade(t *testing.T) {
 		t.Fatalf("数据名“推广计划”不应被推测语气过滤：%+v", categories)
 	}
 	grades := reportCarriedGradeReadings(doc)
-	if len(grades) != 1 || grades[0].class != dataClass("一般数据") || !grades[0].ref.HasDirectQuote() {
-		t.Fatalf("含“推广计划”的具名统一分级应被识别，得到 %+v", grades)
+	if len(grades) != 1 || grades[0].class != dataClass("一般数据") || !grades[0].ref.HasDirectQuote() ||
+		!strings.Contains(grades[0].name, "推广人员信息（渠道商名称及电话、推广人员姓名及电话）") {
+		t.Fatalf("含“推广计划”的具名统一分级应被识别，并对齐到 R04 的完整类别名，得到 %+v", grades)
 	}
 	filing := comprehensiveDataForm(t, [3]string{namedR04DataList, "√1 一般数据", "中心机房"})
 	rows := comprehensiveData(filing, doc)
