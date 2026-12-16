@@ -368,8 +368,9 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	result = reconcileAssetScopeCards(result, coverage)
 	result = consolidateDataSheetCards(result, anchors)
 	result = coverage.Comprehensive.publishComprehensive(result, anchors)
-	result = groupRepeatedPendingConclusions(result)
-	result = groupRepeatedQualityConclusions(result)
+	ledger := newReviewIssueLedger(result)
+	ledger.consolidateRepeated()
+	result = ledger.items
 	for i := range result {
 		item := &result[i]
 		item.Evidence = roles.markBilateral(item.Evidence)
