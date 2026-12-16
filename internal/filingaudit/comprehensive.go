@@ -22,6 +22,7 @@ type ComprehensiveItem struct {
 
 // ComprehensiveReview 保存全面审核明细。查验范围与最终问题数量分别统计。
 type ComprehensiveReview struct {
+	MaterialNotice string `json:"materialNotice,omitempty"`
 	// RelationWindows 仅供同版断点续审，保存窗口摘要及已验收明细的索引，不进入终审发布结果。
 	RelationWindows   map[string]RelationWindowReceipt `json:"relationWindows,omitempty"`
 	RelationRetryable bool                             `json:"relationRetryable,omitempty"`
@@ -54,6 +55,7 @@ func (r *ComprehensiveReview) limit(reason string) {
 func PlanComprehensive(docs []Document, batch BatchResult) (*ComprehensiveReview, []AuditSubcheck) {
 	out := &ComprehensiveReview{Status: "complete", Items: []ComprehensiveItem{}}
 	objects := semanticObjects(docs)
+	forms, reports := splitFormReports(docs)
 	var extra []AuditSubcheck
 	var known []reviewFinding
 	loaded := false
@@ -67,7 +69,14 @@ func PlanComprehensive(docs []Document, batch BatchResult) (*ComprehensiveReview
 			}
 		}
 		if object.unresolved || len(object.documents) != 2 {
-			out.limit("有材料未唯一配对，未据此执行跨材料一致性核验。")
+			switch {
+			case len(reports) == 0:
+				out.MaterialNotice = "缺少定级报告，无法核对备案表与报告的一致性。"
+			case len(forms) == 0:
+				out.MaterialNotice = "缺少备案表，无法核对报告与备案表的一致性。"
+			default:
+				out.MaterialNotice = "部分备案表与定级报告未能唯一配对，仅对已配对的对象执行跨材料核验。"
+			}
 			continue
 		}
 		filing, doc := object.documents[0], object.documents[1]
@@ -100,7 +109,13 @@ func PlanComprehensive(docs []Document, batch BatchResult) (*ComprehensiveReview
 	if batch.Coverage != nil {
 		out.Items = append(out.Items, comprehensiveTopology(batch.Coverage.Subchecks)...)
 	}
-	if batch.Quality == nil || batch.Quality.Status != "complete" {
+	switch {
+	case batch.Quality != nil && batch.Quality.Status == "disabled":
+		out.limit("文字质量复核未启用。")
+	case batch.Quality != nil && (batch.Quality.Status == "complete" ||
+		batch.Quality.Status == "skipped" && len(reports) == 0):
+		// 无报告时没有可送审的质量窗口，不能重试，也不能计为报告已通过。
+	default:
 		out.limit("文字质量复核未完整执行。")
 	}
 	if batch.Relations != nil {
@@ -153,7 +168,8 @@ func (d *ModelClient) ReviewRelationsResuming(ctx context.Context, docs []Docume
 // 参数 docs 为本次主材，coverage 为终审结果，secondaryCalls 为实际追加的模型调用数。
 // 返回值 无。
 func (r *ComprehensiveReview) Finalize(docs []Document, coverage *Coverage, secondaryCalls int64) {
-	if coverage.classifyReviewGaps() {
+	objects := semanticObjects(docs)
+	if coverage.classifyReviewGaps(objects...) {
 		r.limit(baseReviewIncomplete)
 	}
 	if coverage.VisionSkipReason != "" {
@@ -161,7 +177,7 @@ func (r *ComprehensiveReview) Finalize(docs []Document, coverage *Coverage, seco
 	}
 	owners := make(map[materialKey]string)
 	fields := slices.Clone(coverage.Subchecks)
-	for _, object := range semanticObjects(docs) {
+	for _, object := range objects {
 		if !object.unresolved && len(object.documents) == 2 && !slices.ContainsFunc(coverage.Subchecks, func(check AuditSubcheck) bool {
 			return strings.HasPrefix(check.Key, "core_") && check.target.materialKey() == object.documents[0].materialKey()
 		}) {

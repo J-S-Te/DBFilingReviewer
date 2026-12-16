@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 仅在 main 执行，verify 核验，disable 停用，enable 恢复，rollback 回退上版
+        description: 仅在 main 执行，verify 离线核验，model-check 计费合成推理，disable 停用，enable 恢复，rollback 回退上版
         type: choice
-        options: [verify, disable, enable, rollback]
+        options: [verify, model-check, disable, enable, rollback]
         default: verify
         required: true
       expected:
@@ -48,7 +48,7 @@ jobs:
             pull_request) action=test ;;
             push) action=deploy ;;
             workflow_dispatch)
-              [[ "$OPERATION" =~ ^(verify|disable|enable|rollback)$ ]]
+              [[ "$OPERATION" =~ ^(verify|model-check|disable|enable|rollback)$ ]]
               [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
               action=$OPERATION ;;
             *) exit 1 ;;

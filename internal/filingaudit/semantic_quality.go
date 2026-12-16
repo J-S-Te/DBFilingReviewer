@@ -124,11 +124,11 @@ func (d *DeepSeek) planObjectQualityWindows(docs []Document) ([]qualityWindow, [
 // 参数 ctx 控制整轮期限，docs 为本次原件，previous 为同版部分完成回执，可为空。
 // 返回值 完整或部分质量结论及窗口执行错误。全部完成后不再返回临时窗口回执。
 func (d *DeepSeek) ReviewQualityResuming(ctx context.Context, docs []Document, previous *QualityReview) (QualityReview, error) {
-	if !d.config.SemanticQuality {
-		return QualityReview{Status: "disabled"}, nil
-	}
 	if !slices.ContainsFunc(docs, func(doc Document) bool { return doc.Kind == report }) {
 		return QualityReview{Status: "skipped"}, nil
+	}
+	if !d.config.SemanticQuality {
+		return QualityReview{Status: "disabled"}, nil
 	}
 	windows, skipped := d.planObjectQualityWindows(docs)
 	if len(windows) == 0 {

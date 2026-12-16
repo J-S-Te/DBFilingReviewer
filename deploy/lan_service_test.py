@@ -93,6 +93,24 @@ class LocalRelease(unittest.TestCase):
         service.release("deploy", self.a, "")
         self.assertEqual(self.history, [self.a])
 
+    # 用途 检查存量配置默认开启质量审核，显式关闭仍保持。
+    # 参数 self 提供独立的模拟发布目录。
+    # 返回值 无，发布修改旧档或错误执行计费探针时失败。
+    def test_quality_and_explicit_model_probe(self):
+        service.release("deploy", self.a, "")
+        self.assertTrue(service.provision(self.a)[0]["semantic_quality"])
+        config = self.home / "lan/filing-audit.json"
+        config.write_text(json.dumps({**self.legacy, "semantic_quality": False}))
+        self.assertFalse(service.provision(self.a)[0]["semantic_quality"])
+        with mock.patch.object(service, "compose") as execute:
+            service.release("verify", self.a, self.a)
+            with self.assertRaises(service.Failure):
+                service.release("model-check", self.a, self.b)
+            execute.assert_not_called()
+            service.release("model-check", self.a, self.a)
+            self.assertEqual(execute.call_args.args[1:], (
+                "exec", "-T", "reviewer", "/usr/local/bin/reviewer", "filing-model-smoke"))
+
     # 用途 检查旧单通道文件内凭据迁出以及双通道缺少密钥时中止。
     # 参数 self 提供合成通道配置。
     # 返回值 无，混用通道、丢失原开关或缺少授权仍发布时失败。

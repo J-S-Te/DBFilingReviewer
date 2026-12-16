@@ -6,9 +6,16 @@ import (
 )
 
 // classifyReviewGaps 用途 独立标记可人工处理的业务待核与缺少有效执行回执的技术缺口。
-// 参数 无。
+// 参数 objects 为本批按原件范围配对的定级对象，未提供时保留保守判断。
 // 返回值 仍有未执行或无法验收的核验时为真，保留每条原始缺口及覆盖状态。
-func (coverage *Coverage) classifyReviewGaps() bool {
+func (coverage *Coverage) classifyReviewGaps(objects ...semanticObject) bool {
+	unpaired := make(map[string]string)
+	for _, object := range objects {
+		if len(object.documents) == 1 {
+			doc := object.documents[0]
+			unpaired[fieldSubcheckScope(doc, "")] = doc.Kind
+		}
+	}
 	incomplete := coverage.Status == "unknown" || coverage.Status != "complete" && len(coverage.Gaps) == 0
 	for _, rule := range coverage.RuleExecutions {
 		if rule.Status == "execution_failed" {
@@ -18,10 +25,35 @@ func (coverage *Coverage) classifyReviewGaps() bool {
 	for i := range coverage.Gaps {
 		gap := &coverage.Gaps[i]
 		gap.ReviewKind = gap.reviewKind(coverage.Subchecks)
+		if kind, found := unpaired[gap.SubcheckScopeKey]; found && gap.needsCounterpart(kind) {
+			gap.ReviewKind = "material"
+		}
 		incomplete = incomplete || gap.ReviewKind == "technical"
 	}
 	coverage.routePendingCards()
 	return incomplete
+}
+
+// needsCounterpart 用途 仅把已知依赖另一份材料的字段归为缺件，不能覆盖同案技术失败。
+// 参数 kind 为本检查点所在单件的材料类别。
+// 返回值 对照件缺失即可解释当前字段缺口时为真。
+func (gap CoverageGap) needsCounterpart(kind string) bool {
+	if gap.Kind != GapKindFieldUnverified || gap.Reason == unlocatedDefectGapReason {
+		return false
+	}
+	switch gap.SubcheckKey {
+	case "core_grade_formula":
+		return kind == form
+	case "core_signature_order":
+		return true
+	case "core_object_number":
+		return false
+	}
+	return slices.ContainsFunc(semanticCoreFields, func(field semanticCoreField) bool {
+		return gap.SubcheckKey == field.key && gap.SubcheckRuleID == field.rule
+	}) || slices.ContainsFunc(checkpointRegistry, func(spec checkpointRegistration) bool {
+		return spec.Trigger == onPairedObject && spec.CheckpointID == gap.SubcheckKey && spec.RuleID == gap.SubcheckRuleID
+	})
 }
 
 // reviewKind 用途 按登记的执行方式与同范围实证分流，区分本地人工待核和未执行的模型任务。
