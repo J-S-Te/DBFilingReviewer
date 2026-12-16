@@ -398,6 +398,7 @@ components:
                       end: {type: string}
                       reason: {type: string}
                       retryable: {type: boolean, default: false}
+            resumeEligible: {type: boolean, description: 当前批次是否有可恢复的技术中断，旧回执可缺省}
             conclusions: {type: array, nullable: true, items: {$ref: '#/components/schemas/Conclusion'}}
             fixedConclusions: {type: array, items: {$ref: '#/components/schemas/Conclusion'}}
             conclusionDiff: {type: object}
@@ -409,6 +410,7 @@ components:
       properties:
         status: {type: string, enum: [complete, partial]}
         published: {type: boolean}
+        materialNotice: {type: string, description: 未能配对的材料范围，不代表模型执行错误}
         relationTotal: {type: integer}
         relationChecked: {type: integer}
         relationPending: {type: integer}

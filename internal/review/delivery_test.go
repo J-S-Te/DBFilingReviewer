@@ -95,9 +95,15 @@ func TestStreamModelRecovery(t *testing.T) {
 				t.Fatal("模型授权错误")
 			}
 			raw, err := json.Marshal(out)
-			var reply struct{ Retryable bool }
+			var reply struct {
+				Retryable bool
+				Coverage  struct{ ResumeEligible *bool }
+			}
 			if err != nil || json.Unmarshal(raw, &reply) != nil || reply.Retryable != tc.retry || out.Mode != tc.mode {
 				t.Fatalf("mode=%q retryable=%t", out.Mode, reply.Retryable)
+			}
+			if reply.Coverage.ResumeEligible == nil || *reply.Coverage.ResumeEligible != tc.retry {
+				t.Fatalf("持久化的续审许可与批次决策不一致，期望 %v", tc.retry)
 			}
 			dec := json.NewDecoder(rec.Body)
 			var progress bool
