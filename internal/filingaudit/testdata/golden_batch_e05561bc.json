@@ -1,0 +1,1874 @@
+{
+  "batchId": "e05561bc-3546-440a-a454-0f3b669a8d77",
+  "source": "2026-12-16 22:51-22:52 Asia/Shanghai 批次 e05561bc 的完整终审结论与 3 条人工确认记录；结论证据只读快照，无访问凭据。",
+  "expected": {
+    "defect": 2,
+    "attention": 2,
+    "pending": 14,
+    "pendingMaterial": 12,
+    "pendingExternal": 2,
+    "pendingTechnical": 0,
+    "qualityFindings": 2
+  },
+  "effectiveExpected": {
+    "defect": 4,
+    "attention": 1,
+    "pending": 13,
+    "pendingMaterial": 11,
+    "pendingExternal": 2,
+    "pendingTechnical": 0
+  },
+  "manualReviews": [
+    {
+      "id": "subcheck:carried_data:filing_form_branch_personal_count:619ca8a6e28f02612b2d48f7bbf9359a608ace47e637656739f78e4e365521a8",
+      "title": "表六个人信息万条",
+      "rawConclusion": "defect",
+      "decision": "confirmed",
+      "effectiveConclusion": "defect"
+    },
+    {
+      "id": "quality:7c72df4f25e247a0",
+      "title": "文字质量",
+      "rawConclusion": "attention",
+      "decision": "confirmed",
+      "effectiveConclusion": "defect"
+    },
+    {
+      "id": "comprehensive:aeb9422e808415294014a0df198ecff6b401116ab79b2586b7b989d5d9b14088",
+      "title": "服务范围与中断后果",
+      "rawConclusion": "pending",
+      "decision": "confirmed",
+      "effectiveConclusion": "defect"
+    }
+  ],
+  "conclusions": [
+    {
+      "id": "subcheck:carried_data:filing_form_branch_personal_count:619ca8a6e28f02612b2d48f7bbf9359a608ace47e637656739f78e4e365521a8",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六个人信息万条",
+      "conclusion": "defect",
+      "change": "existing",
+      "previousConclusion": "defect",
+      "reason": "备案表表六勾选了涉及个人信息，数据总量的个人信息万条栏空白",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 439 段",
+          "quote": "☑1涉及敏感个人信息",
+          "wordAnchor": {
+            "paragraph": 439,
+            "table": 7,
+            "row": 4,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 4,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "☑1涉及敏感个人信息"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 443 段",
+          "quote": "□___万条（若为个人信息，填写该数据涉及的个人信息条数）",
+          "wordAnchor": {
+            "paragraph": 443,
+            "table": 7,
+            "row": 5,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 5,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "□___万条（若为个人信息，填写该数据涉及的个人信"
+        }
+      ],
+      "sources": [
+        "子项回执"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_form_branch_personal_count",
+      "scopeKey": "619ca8a6e28f02612b2d48f7bbf9359a608ace47e637656739f78e4e365521a8"
+    },
+    {
+      "id": "issue:f32873cd30dcd06a16e617fc1b549df46ec0022a8ea6ab3f89bef8025cc9919f",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "业务描述",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "表二 07 填写“KingT医院信息管理系统V4.0”，报告记载“基层智慧医疗系统数据库”、“区级基层智慧医疗系统数据库”，现有材料无法确认是否为同一对端。",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 221 段",
+          "quote": "☑3与本单位其他系统连接（KingT医院信息管理系统V4.0）",
+          "wordAnchor": {
+            "paragraph": 221,
+            "table": 3,
+            "row": 9,
+            "column": 3,
+            "tableIndex": 3,
+            "rawRow": 9,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "☑3与本单位其他系统连接（KingT医院信息管理系",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 14 段",
+          "quote": "通过行业云内网络与基层智慧医疗系统数据库互联",
+          "wordAnchor": {
+            "paragraph": 14
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "通过行业云内网络与基层智慧医疗系统数据库互联",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 85 段",
+          "quote": "通过卫生专网访问区级基层智慧医疗系统数据库",
+          "wordAnchor": {
+            "paragraph": 85
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "通过卫生专网访问区级基层智慧医疗系统数据库",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "business_description"
+      ],
+      "checkKey": "filing_interconnection_consistency",
+      "scopeKey": "f9459f207974b113d2d108da2db5ab1ef04a10faba234bc92394f6bbd939b5bf"
+    },
+    {
+      "id": "issue:2bdf39a0cc97dad0c0e1bccdc64ec4c05b65d063e1ba194a9930296de82b86f3",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "承载数据准确性",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "new",
+      "reason": "报告 R04 仅说明云环境，未能唯一确认具体存储平台",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 48 段",
+          "quote": "以上所有数据存储在云平台的数据库中",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "以上所有数据存储在云平台的数据库中"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 46 段",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 46
+          },
+          "previewText": "（四）承载数据",
+          "label": "核查报告 R04"
+        }
+      ],
+      "sources": [
+        "summary",
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "scopeKey": "15b6f18263b7b9862f386ab712718deff1e0dd13f3d921f5b544f9fa3d85f8e9"
+    },
+    {
+      "id": "issue:9d58b5521c65664643626cf1ba19c555fa9f3b8186742acea7068f6a5bdbd870",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六内部流转与接收方归属",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "已定位表六 10 的流转填报，请核对来源或流出单位的内部归属",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 450 段",
+          "quote": "数据来源单位1____基层医疗机构_____",
+          "wordAnchor": {
+            "paragraph": 450,
+            "table": 7,
+            "row": 8,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 8,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "数据来源单位1____基层医疗机构_____"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 454 段",
+          "quote": "数据流出单位1__ 基层医疗机构_____",
+          "wordAnchor": {
+            "paragraph": 454,
+            "table": 7,
+            "row": 9,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 9,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "数据流出单位1__ 基层医疗机构_____"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "覆盖缺口",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_internal_data_flow",
+      "scopeKey": "619ca8a6e28f02612b2d48f7bbf9359a608ace47e637656739f78e4e365521a8"
+    },
+    {
+      "id": "subcheck:carried_data:filing_data_caption:8c9744813d8194f5a4117b0434f58267a8e33270ea2ab98da56d9f432d0b29f5",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六标题编号",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "表六第 1 张标注（1/2），本份材料仅定位到 1 张，请核实是否漏交、漏识别或标题总数填写有误。",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 426 段",
+          "quote": "表六（ 1/2 ）数据摸底调查表",
+          "wordAnchor": {
+            "paragraph": 426
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "表六（ 1/2 ）数据摸底调查表"
+        }
+      ],
+      "sources": [
+        "子项回执"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_data_caption",
+      "scopeKey": "8c9744813d8194f5a4117b0434f58267a8e33270ea2ab98da56d9f432d0b29f5"
+    },
+    {
+      "id": "comprehensive:38ba77f59fcaa9029a4c23c0fe4a44d32b5cbad3e8297dcdfdbb5fee88ed2ea7",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六与报告 R04 · 2 类数据的主存储位置",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "居民健康档案修改数据、居民家庭档案修改数据。数据级别相符，报告 R04未能唯一确认这些数据的主存储位置，请核实具体平台是否与表六实填一致。",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 428 段",
+          "quote": "居民健康档案修改数据、居民家庭档案修改数据",
+          "wordAnchor": {
+            "paragraph": 428,
+            "table": 7,
+            "row": 1,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 1,
+            "rawCol": 2
+          },
+          "highlightSnippet": "居民健康档案修改数据、居民家庭档案修改数据",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 430 段",
+          "quote": "☑1 一般数据",
+          "wordAnchor": {
+            "paragraph": 430,
+            "table": 7,
+            "row": 1,
+            "column": 4,
+            "tableIndex": 7,
+            "rawRow": 1,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "☑1 一般数据",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 461 段",
+          "quote": "☑4无交互",
+          "wordAnchor": {
+            "paragraph": 461,
+            "table": 7,
+            "row": 10,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 10,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "☑4无交互",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 464 段",
+          "quote": "☑2公有云__  台州电信行业云",
+          "wordAnchor": {
+            "paragraph": 464,
+            "table": 7,
+            "row": 11,
+            "column": 2,
+            "tableIndex": 7,
+            "rawRow": 11,
+            "rawCol": 2
+          },
+          "highlightSnippet": "☑2公有云__  台州电信行业云",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 48 段",
+          "quote": "以上所有数据存储在云平台的数据库中",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "以上所有数据存储在云平台的数据库中",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 48 段",
+          "quote": "根据《数据安全技术 数据分类分级规则》其中修改的业务数据（居民健康档案修改数据、居民家庭档案修改数据）均为一般数据",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "根据《数据安全技术 数据分类分级规则》其中修改的业",
+          "anchorRole": "target"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 46 段",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 46
+          },
+          "previewText": "（四）承载数据",
+          "label": "核查报告 R04"
+        }
+      ],
+      "sources": [
+        "全面审核",
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_report_data_pair",
+      "scopeKey": "O2b5f6ef8336664b4",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+            "fileName": "备案表.docx",
+            "location": "第 428 段",
+            "quote": "居民健康档案修改数据、居民家庭档案修改数据",
+            "wordAnchor": {
+              "paragraph": 428,
+              "table": 7,
+              "row": 1,
+              "column": 2,
+              "tableIndex": 7,
+              "rawRow": 1,
+              "rawCol": 2
+            },
+            "highlightSnippet": "居民健康档案修改数据、居民家庭档案修改数据",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+            "fileName": "备案表.docx",
+            "location": "第 430 段",
+            "quote": "☑1 一般数据",
+            "wordAnchor": {
+              "paragraph": 430,
+              "table": 7,
+              "row": 1,
+              "column": 4,
+              "tableIndex": 7,
+              "rawRow": 1,
+              "rawCol": 4
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "☑1 一般数据",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+            "fileName": "备案表.docx",
+            "location": "第 464 段",
+            "quote": "☑2公有云__  台州电信行业云",
+            "wordAnchor": {
+              "paragraph": 464,
+              "table": 7,
+              "row": 11,
+              "column": 2,
+              "tableIndex": 7,
+              "rawRow": 11,
+              "rawCol": 2
+            },
+            "highlightSnippet": "☑2公有云__  台州电信行业云",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+            "fileName": "定级报告.docx",
+            "location": "第 48 段",
+            "quote": "以上所有数据存储在云平台的数据库中",
+            "wordAnchor": {
+              "paragraph": 48
+            },
+            "highlightSnippet": "以上所有数据存储在云平台的数据库中",
+            "anchorRole": "target"
+          }
+        ]
+      }
+    },
+    {
+      "id": "comprehensive:2a748e9360bd83c805cf50360d1c286b7eb4fa457aca56a90a839b3261f8a611",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "系统边界与服务对象",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "R02 引文“用户通过系统终端”未注明用户身份，无法确认其范围与 R10 所列工作人员一致。R02「用户通过系统终端，经由内部网络交换机进行系统访问」 → R03「该定级为独立业务系统，通过行业云内网络与基层智慧医疗系统数据库互联，实时调取公卫数据开展业务办理，自身仅存储一个月内修改业务数据记录在单独的数据库中。」 → R10「该系统主要服务于各级卫生健康行政部门、医疗机构、公共卫生服务机构工作人员，通过卫生专网访问区级基层智慧医疗系统数据库，调取居民健康档案、居民家庭档案等公卫数据，支撑卫健行业日常公共卫生业务开展、健康服务落地应用，保障区域公共卫生服务体系高效、规范运转」 → R02「网络中部署了迪普防火墙和与外部网络互联，整个定级对象的网络边界设备为迪普防火墙。迪普防火墙外联的其它网络都划分为外部网络部分，而迪普防火墙以内的部分包括与交互网络互联的部分都可归为内部网络，网络边界部分和内部网络部分为本次定级对象的范围。」",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 8 段",
+          "quote": "用户通过系统终端，经由内部网络交换机进行系统访问",
+          "wordAnchor": {
+            "paragraph": 8
+          },
+          "highlightSnippet": "用户通过系统终端，经由内部网络交换机进行系统访问"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 12 段",
+          "quote": "网络中部署了迪普防火墙和与外部网络互联，整个定级对象的网络边界设备为迪普防火墙。迪普防火墙外联的其它网络都划分为外部网络部分，而迪普防火墙以内的部分包括与交互网络互联的部分都可归为内部网络，网络边界部分和内部网络部分为本次定级对象的范围。",
+          "wordAnchor": {
+            "paragraph": 12
+          },
+          "highlightSnippet": "网络中部署了迪普防火墙和与外部网络互联，整个定级对…"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 14 段",
+          "quote": "该定级为独立业务系统，通过行业云内网络与基层智慧医疗系统数据库互联，实时调取公卫数据开展业务办理，自身仅存储一个月内修改业务数据记录在单独的数据库中。",
+          "wordAnchor": {
+            "paragraph": 14
+          },
+          "highlightSnippet": "该定级为独立业务系统，通过行业云内网络与基层智慧医…"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 85 段",
+          "quote": "该系统主要服务于各级卫生健康行政部门、医疗机构、公共卫生服务机构工作人员，通过卫生专网访问区级基层智慧医疗系统数据库，调取居民健康档案、居民家庭档案等公卫数据，支撑卫健行业日常公共卫生业务开展、健康服务落地应用，保障区域公共卫生服务体系高效、规范运转",
+          "wordAnchor": {
+            "paragraph": 85
+          },
+          "highlightSnippet": "该系统主要服务于各级卫生健康行政部门、医疗机构、公…"
+        }
+      ],
+      "sources": [
+        "全面审核"
+      ],
+      "ruleIds": [
+        "business_description"
+      ],
+      "checkKey": "service_boundary",
+      "scopeKey": "O2b5f6ef8336664b4"
+    },
+    {
+      "id": "issue:4a729f1971c55f8bc9b48fb57102572d1eec64e2618d013983f13136291ff15e",
+      "domain": "material",
+      "domainLabel": "备案材料",
+      "title": "备案证明",
+      "conclusion": "defect",
+      "change": "existing",
+      "previousConclusion": "defect",
+      "reason": "平台名称、保护等级与表四一致；证明图与表四实填不一致的项目：备案编号。",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 331 段",
+          "quote": "云服务商为_中国电信股份有限公司台州分公司_",
+          "wordAnchor": {
+            "paragraph": 331,
+            "table": 5,
+            "row": 10,
+            "column": 3,
+            "tableIndex": 5,
+            "rawRow": 10,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "云服务商为_中国电信股份有限公司台州分公司_"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 340 段 · 内嵌图像 image1.jpeg",
+          "quote": "图中平台名称：台州电信行业云；保护等级：第三级；备案编号已脱敏",
+          "kind": "image",
+          "visualRegionId": "afb576e45e933f9505c121a1338973911cb783b3b67c1f26ee893a4abd684cc8",
+          "wordAnchor": {
+            "paragraph": 340,
+            "table": 5,
+            "row": 12,
+            "column": 3,
+            "tableIndex": 5,
+            "rawRow": 12,
+            "rawCol": 3
+          },
+          "verificationStatus": "not_checked"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "filing_certificate"
+      ],
+      "checkKey": "cloud_certificate_content",
+      "scopeKey": "948ace8836d072d2a93aa61cd5f3cbebc264397324858502c3914b073eb72119"
+    },
+    {
+      "id": "issue:a2032be89d4779dc9401e30da6485c01d5ed6d96ed454f56b78e7a2b07417165",
+      "domain": "other",
+      "domainLabel": "其他事项",
+      "title": "历史备案与累计对象数",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "本地历史备案范围尚未核齐，无法核定表一 15 含本次的累计总数",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 156 段",
+          "quote": "1 个",
+          "wordAnchor": {
+            "paragraph": 156,
+            "table": 2,
+            "row": 18,
+            "column": 2,
+            "tableIndex": 2,
+            "rawRow": 18,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1 个"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 168 段",
+          "quote": "1 个",
+          "wordAnchor": {
+            "paragraph": 168,
+            "table": 2,
+            "row": 20,
+            "column": 2,
+            "tableIndex": 2,
+            "rawRow": 20,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1 个"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "object_number"
+      ],
+      "checkKey": "filing_directory_approved_objects",
+      "scopeKey": "0321384140737d5a242add76d1916909904f1f1f213c0fb71b70be705228467d"
+    },
+    {
+      "id": "issue:9c362204d7dd0f1dcc231f4e40d09b3b00f59157c7e9e215128f44bde40e8fd6",
+      "domain": "other",
+      "domainLabel": "其他事项",
+      "title": "表六适用性和张数",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "表六已定位1张，已确认至少应有1张，完整张数待核。二级及以上单位按每个最小数据分类单元一张。数据分类最小单元完整清单待核，表六总数尚不能确认",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 29 段",
+          "quote": "网络安全等级保护备案表",
+          "wordAnchor": {
+            "paragraph": 29
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "网络安全等级保护备案表",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 156 段",
+          "quote": "1 个",
+          "wordAnchor": {
+            "paragraph": 156,
+            "table": 2,
+            "row": 18,
+            "column": 2,
+            "tableIndex": 2,
+            "rawRow": 18,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1 个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 157 段",
+          "quote": "第二级定级对象数",
+          "wordAnchor": {
+            "paragraph": 157,
+            "table": 2,
+            "row": 18,
+            "column": 3,
+            "tableIndex": 2,
+            "rawRow": 18,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第二级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 158 段",
+          "quote": "1个",
+          "wordAnchor": {
+            "paragraph": 158,
+            "table": 2,
+            "row": 18,
+            "column": 4,
+            "tableIndex": 2,
+            "rawRow": 18,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 159 段",
+          "quote": "第三级定级对象数",
+          "wordAnchor": {
+            "paragraph": 159,
+            "table": 2,
+            "row": 18,
+            "column": 6,
+            "tableIndex": 2,
+            "rawRow": 18,
+            "rawCol": 5
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第三级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 160 段",
+          "quote": "0个",
+          "wordAnchor": {
+            "paragraph": 160,
+            "table": 2,
+            "row": 18,
+            "column": 8,
+            "tableIndex": 2,
+            "rawRow": 18,
+            "rawCol": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "0个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 163 段",
+          "quote": "第四级定级对象数",
+          "wordAnchor": {
+            "paragraph": 163,
+            "table": 2,
+            "row": 19,
+            "column": 3,
+            "tableIndex": 2,
+            "rawRow": 19,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第四级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 164 段",
+          "quote": "0个",
+          "wordAnchor": {
+            "paragraph": 164,
+            "table": 2,
+            "row": 19,
+            "column": 4,
+            "tableIndex": 2,
+            "rawRow": 19,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "0个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 165 段",
+          "quote": "第五级定级对象数",
+          "wordAnchor": {
+            "paragraph": 165,
+            "table": 2,
+            "row": 19,
+            "column": 6,
+            "tableIndex": 2,
+            "rawRow": 19,
+            "rawCol": 5
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第五级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 166 段",
+          "quote": "0个",
+          "wordAnchor": {
+            "paragraph": 166,
+            "table": 2,
+            "row": 19,
+            "column": 8,
+            "tableIndex": 2,
+            "rawRow": 19,
+            "rawCol": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "0个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 284 段",
+          "quote": "☑第二级",
+          "wordAnchor": {
+            "paragraph": 284,
+            "table": 4,
+            "row": 12,
+            "column": 3,
+            "tableIndex": 4,
+            "rawRow": 12,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "☑第二级",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 426 段",
+          "quote": "表六（ 1/2 ）数据摸底调查表",
+          "wordAnchor": {
+            "paragraph": 426
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "表六（ 1/2 ）数据摸底调查表",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 427 段",
+          "quote": "数据名称",
+          "wordAnchor": {
+            "paragraph": 427,
+            "table": 7,
+            "row": 1,
+            "column": 1,
+            "tableIndex": 7,
+            "rawRow": 1,
+            "rawCol": 1
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "数据名称",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 120 段",
+          "quote": "第二级",
+          "wordAnchor": {
+            "paragraph": 120,
+            "table": 4,
+            "row": 2,
+            "column": 2,
+            "tableIndex": 4,
+            "rawRow": 2,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第二级",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "object_number"
+      ],
+      "checkKey": "filing_table_6_count",
+      "scopeKey": "a5d9b0d0d8ee52ff49d7ac7b2be96562780e84a88d07f4a2fd0165916397decf",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+            "fileName": "备案表.docx",
+            "location": "第 426 段",
+            "quote": "表六（ 1/2 ）数据摸底调查表",
+            "wordAnchor": {
+              "paragraph": 426
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "表六（ 1/2 ）数据摸底调查表",
+            "anchorRole": "source"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quality:1753c0ead1b1424a",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "existing",
+      "previousConclusion": "attention",
+      "reason": "IaaS 误写为小写 l 开头的 laaS",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 9 段",
+          "quote": "基础设施即服务 laaS",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 9
+          },
+          "highlightSnippet": "laaS"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "quality:7c72df4f25e247a0",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "existing",
+      "previousConclusion": "attention",
+      "reason": "“合法权益”重复，疑为漏删",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 59 段",
+          "quote": "会对公民、法人和其他组织的合法权益的合法权益造成严重损害",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 59
+          },
+          "highlightSnippet": "合法权益的合法权益"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "issue:d4464ece4e180dd41c99f8e55e66feb2bfecfb093c95912e52dea4828e84cb51",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "物理部署环境与网络管理责任",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "changed",
+      "previousConclusion": "pending",
+      "reason": "R02-02 实填部署地点为“台州电信行业云上”，负责网络管理的单位或部门未在正文中明示；R01 仅载明信息化中心负责运行维护及安全主管、R05 载明日常网络安全工作由信息化中心落实，缺网络管理归属的直接依据，待本地核对。",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 6 段",
+          "quote": "目前由台州市路桥区卫生健康局信息化中心负责运行维护，台州市路桥区卫生健康局信息化中心是该定级对象的安全主管部门，台州市路桥区卫生健康局为该定级对象的定级责任单位，承担定级对象的网络安全和数据安全保护责任",
+          "wordAnchor": {
+            "paragraph": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "目前由台州市路桥区卫生健康局信息化中心负责运行维护"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 8 段",
+          "quote": "本次定级对象为路桥区公共卫生云平台，该系统部署于台州电信行业云上，用户通过系统终端，经由内部网络交换机进行系统访问，再通过迪普防火墙，最终到达外部网络区，访问卫生专网和系统数据库。",
+          "wordAnchor": {
+            "paragraph": 8
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "本次定级对象为路桥区公共卫生云平台，该系统部署于台"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 50 段",
+          "quote": "日常网络安全工作由我单位信息化中心负责落实",
+          "wordAnchor": {
+            "paragraph": 50
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "日常网络安全工作由我单位信息化中心负责落实"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "report_physical_environment",
+      "scopeKey": "15b6f18263b7b9862f386ab712718deff1e0dd13f3d921f5b544f9fa3d85f8e9"
+    },
+    {
+      "id": "issue:2616590df3f68a31d02f5641c5cfba5d8bd0a2888099310c38b4de3994042624",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "被测对象资产",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "new",
+      "reason": "R02-05 正文仅载明部署迪普防火墙并作为网络边界设备，未说明其防护作用及保护对象，缺安全措施作用与保护对象的依据，待本地核对。",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 8 段",
+          "quote": "再通过迪普防火墙，最终到达外部网络区，访问卫生专网和系统数据库。",
+          "wordAnchor": {
+            "paragraph": 8
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "再通过迪普防火墙，最终到达外部网络区，访问卫生专网"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 12 段",
+          "quote": "网络中部署了迪普防火墙和与外部网络互联，整个定级对象的网络边界设备为迪普防火墙。",
+          "wordAnchor": {
+            "paragraph": 12
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "网络中部署了迪普防火墙和与外部网络互联，整个定级对"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "report_security_measures",
+      "scopeKey": "15b6f18263b7b9862f386ab712718deff1e0dd13f3d921f5b544f9fa3d85f8e9"
+    },
+    {
+      "id": "subcheck:assets:topology_asset_count:",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "拓扑资产数量的核验范围",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "changed",
+      "previousConclusion": "pending",
+      "reason": "暂无可复核的同设备、同范围图文数量证据\n拓扑图与报告 R02 的图文表述需核对：设备名称。请对照同图与报告正文确认。\n请对照拓扑原图与报告 R02，核对尚未匹配的设备：核心交换机、汇聚交换机、业务服务器集群、修改数据存储数据库（独立）。\n请对照拓扑原图与报告 R02，核实安全域分区、安全域边界、设备部署。\n请核实「迪普防火墙」是否属于「边界防护区」。\n请核实「核心交换机」是否属于「内部网络区（纳入定级范围）」。\n请核实「汇聚交换机」是否属于「内部网络区（纳入定级范围）」。\n请核实「业务服务器集群」是否属于「内部网络区（纳入定级范围）」。\n请核实「修改数据存储数据库（独立）」是否属于「内部网络区（纳入定级范围）」。\n请核对图示节点「行业云内网络」在正文中的名称。\n请核实「行业云内网络」是否属于「外部网络区（不纳入定级范围）」。\n请核对图示节点「区级基层智慧医疗系统数据库」在正文中的名称。\n请核实「区级基层智慧医疗系统数据库」是否属于「外部网络区（不纳入定级范围）」。\n请核对图示节点「NGINX」在正文中的名称。\n请核实「NGINX」是否属于「内部网络区（纳入定级范围）」。\n请核对图示节点「REDIS」在正文中的名称。\n请核实「REDIS」是否属于「内部网络区（纳入定级范围）」。\n请核对图示节点「Zookeeper」在正文中的名称。\n请核实「Zookeeper」是否属于「内部网络区（纳入定级范围）」。\n请核对图示节点「Windows应用服务」在正文中的名称。\n请核实「Windows应用服务」是否属于「内部网络区（纳入定级范围）」。\n请核对图示节点「Prometheus」在正文中的名称。\n请核实「Prometheus」是否属于「内部网络区（纳入定级范围）」。\n请核对图示节点「卫健管理部门用户」在正文中的名称。\n请核实「卫健管理部门用户」是否属于「用户终端区」。\n请核对图示节点「基层医疗机构用户」在正文中的名称。\n请核实「基层医疗机构用户」是否属于「用户终端区」。\n请核实图中「迪普防火墙」的名称及归属。\n请核实图中「外部网络区（不纳入定级范围）」的名称及归属。\n请核实图中「边界防护区」的名称及归属。\n请核实图中「内部网络区（纳入定级范围）」的名称及归属。\n请核实图中「用户终端区」的名称及归属。\n请核实图示关系「卫健管理部门用户—基层医疗机构用户（框）」对应的正文说明，不能由同框或名称共现认定直连。\n图中端点或同名实例无法唯一对应，请核对原图连线落点。\n拓扑图安全域边界的引文未能完整证实图中描述，请核对「边界防护区内标注迪普防火墙为唯一网络边界。」。\n拓扑图设备部署的引文未能完整证实图中描述，请核对「图中系统部署于行业云内网络，并标注路桥区公共卫生云平台系统网络拓扑图。」。\n图中标注「核心交换机」，尚未与 R02 中的设备可靠对应。\n图中标注「汇聚交换机」，尚未与 R02 中的设备可靠对应。\n图中标注「业务服务器集群」，尚未与 R02 中的设备可靠对应。\n图中标注「修改数据存储数据库（独立）」，尚未与 R02 中的设备可靠对应。",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 8 段",
+          "quote": "本次定级对象为路桥区公共卫生云平台，该系统部署于台州电信行业云上",
+          "wordAnchor": {
+            "paragraph": 8
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "本次定级对象为路桥区公共卫生云平台，该系统部署于台"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "核心交换机",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "汇聚交换机",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "业务服务器集群（实时调取公卫数据开展业务办理）",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "修改数据存储数据库（独立）（仅存储一个月内修改业务数据记录）",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "边界防护区 包含 迪普防火墙",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 核心交换机",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 汇聚交换机",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 业务服务器集群",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 修改数据存储数据库（独立）",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "网络 · 行业云内网络",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "外部网络区（不纳入定级范围） 包含 行业云内网络",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "数据库 · 区级基层智慧医疗系统数据库",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "外部网络区（不纳入定级范围） 包含 区级基层智慧医疗系统数据库",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "应用 · NGINX",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 NGINX",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "服务 · REDIS",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 REDIS",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "服务 · Zookeeper",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 Zookeeper",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "应用 · Windows应用服务",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 Windows应用服务",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "服务 · Prometheus",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围） 包含 Prometheus",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "组合框 · 卫健管理部门用户",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "用户终端区 包含 卫健管理部门用户",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "组合框 · 基层医疗机构用户",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "用户终端区 包含 基层医疗机构用户",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "迪普防火墙",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "外部网络区（不纳入定级范围）",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "边界防护区",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "内部网络区（纳入定级范围）",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "用户终端区",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "卫健管理部门用户—基层医疗机构用户（框）",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "行业云内网络—迪普防火墙",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "迪普防火墙—核心交换机",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "区级基层智慧医疗系统数据库—汇聚交换机",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "边界防护区内标注迪普防火墙为唯一网络边界。",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 11 段 · 内嵌图像 image1.png",
+          "quote": "图中系统部署于行业云内网络，并标注路桥区公共卫生云平台系统网络拓扑图。",
+          "kind": "image",
+          "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 12 段",
+          "quote": "整个定级对象的网络边界设备为迪普防火墙。",
+          "wordAnchor": {
+            "paragraph": 12
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "整个定级对象的网络边界设备为迪普防火墙。"
+        }
+      ],
+      "sources": [
+        "子项回执",
+        "本地规则",
+        "覆盖回执",
+        "覆盖缺口",
+        "全面审核"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "topology_asset_count",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+            "fileName": "定级报告.docx",
+            "location": "第 8 段",
+            "quote": "本次定级对象为路桥区公共卫生云平台，该系统部署于台州电信行业云上",
+            "wordAnchor": {
+              "paragraph": 8
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "本次定级对象为路桥区公共卫生云平台，该系统部署于台"
+          },
+          {
+            "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+            "fileName": "定级报告.docx",
+            "location": "第 11 段 · 内嵌图像 image1.png",
+            "quote": "核心交换机",
+            "kind": "image",
+            "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+            "wordAnchor": {
+              "paragraph": 11
+            },
+            "verificationStatus": "not_checked"
+          },
+          {
+            "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+            "fileName": "定级报告.docx",
+            "location": "第 11 段 · 内嵌图像 image1.png",
+            "quote": "汇聚交换机",
+            "kind": "image",
+            "visualRegionId": "ddae9c86debb07a461b6719bcc1d5eca60817339c156d4b7ca6b1ce809b005d7",
+            "wordAnchor": {
+              "paragraph": 11
+            },
+            "verificationStatus": "not_checked"
+          },
+          {
+            "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+            "fileName": "定级报告.docx",
+            "location": "第 12 段",
+            "quote": "整个定级对象的网络边界设备为迪普防火墙。",
+            "wordAnchor": {
+              "paragraph": 12
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "整个定级对象的网络边界设备为迪普防火墙。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "comprehensive:0aa8494ae69b2fd3e397ba702fe760b2310342099e69c85061d84fa72d00d79b",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "业务影响与受损后果",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "R06 列为“居民家庭档案数据”，R07 写作“居民家庭档案修改数据”，两处名称的限定词不同。R06「业务信息主要包括：修改的业务数据（居民健康档案修改数据、居民家庭档案数据），当前数据存储量约为1.5GB,月增长量为0.02GB。」 → R07「侵害的客观方面表现为：该定级对象的业务信息主要为居民健康档案修改数据、居民家庭档案修改数据等公民个人健康信息，一旦发生泄露、篡改或丢失，居民部分发生变更的疾病信息、康复保健记录、健康体检结果等个人隐私信息将被非法获取或对外公开；档案修改数据被篡改后未能及时发现，将导致居民健康档案内容失真，家庭医生签约、慢性病随访、老年人健康管理等健康服务依据错误数据开展，直接侵害居民的个人隐私权益和获取准确健康服务的权益。」",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 54 段",
+          "quote": "业务信息主要包括：修改的业务数据（居民健康档案修改数据、居民家庭档案数据），当前数据存储量约为1.5GB,月增长量为0.02GB。",
+          "wordAnchor": {
+            "paragraph": 54
+          },
+          "highlightSnippet": "业务信息主要包括：修改的业务数据（居民健康档案修改…"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 57 段",
+          "quote": "侵害的客观方面表现为：该定级对象的业务信息主要为居民健康档案修改数据、居民家庭档案修改数据等公民个人健康信息，一旦发生泄露、篡改或丢失，居民部分发生变更的疾病信息、康复保健记录、健康体检结果等个人隐私信息将被非法获取或对外公开；档案修改数据被篡改后未能及时发现，将导致居民健康档案内容失真，家庭医生签约、慢性病随访、老年人健康管理等健康服务依据错误数据开展，直接侵害居民的个人隐私权益和获取准确健康服务的权益。",
+          "wordAnchor": {
+            "paragraph": 57
+          },
+          "highlightSnippet": "侵害的客观方面表现为：该定级对象的业务信息主要为居…"
+        }
+      ],
+      "sources": [
+        "全面审核"
+      ],
+      "ruleIds": [
+        "protection_level"
+      ],
+      "checkKey": "business_consequence",
+      "scopeKey": "O2b5f6ef8336664b4"
+    },
+    {
+      "id": "comprehensive:aeb9422e808415294014a0df198ecff6b401116ab79b2586b7b989d5d9b14088",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "服务范围与中断后果",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "表二 05 仅勾选内部人员，报告描述工作人员使用服务，中断后果又涉及公众在线操作，现有引文无法核实公众入口属于本系统还是关联平台。R10「服务于各级卫生健康行政部门、医疗机构、公共卫生服务机构工作人员」 → R11「与此同时，群众也无法在线查询本人健康档案、体检结果与相关健康记录，居民健康信息管理服务的连续性遭到破坏，基层公共卫生管理工作效率降低，既不利于常态化公共卫生服务有序开展，也影响群众查询健康信息」 → 表二 05「☑1单位内部人员」",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 210 段",
+          "quote": "☑1单位内部人员",
+          "wordAnchor": {
+            "paragraph": 210,
+            "table": 3,
+            "row": 6,
+            "column": 3,
+            "tableIndex": 3,
+            "rawRow": 6,
+            "rawCol": 3
+          },
+          "highlightSnippet": "☑1单位内部人员",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 85 段",
+          "quote": "服务于各级卫生健康行政部门、医疗机构、公共卫生服务机构工作人员",
+          "wordAnchor": {
+            "paragraph": 85
+          },
+          "highlightSnippet": "服务于各级卫生健康行政部门、医疗机构、公共卫生服务…",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 87 段",
+          "quote": "与此同时，群众也无法在线查询本人健康档案、体检结果与相关健康记录，居民健康信息管理服务的连续性遭到破坏，基层公共卫生管理工作效率降低，既不利于常态化公共卫生服务有序开展，也影响群众查询健康信息",
+          "wordAnchor": {
+            "paragraph": 87
+          },
+          "highlightSnippet": "与此同时，群众也无法在线查询本人健康档案、体检结果…",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "全面审核"
+      ],
+      "ruleIds": [
+        "protection_level"
+      ],
+      "checkKey": "service_consequence",
+      "scopeKey": "O2b5f6ef8336664b4"
+    },
+    {
+      "id": "issue:23ba590cc731811ddeaf25ac097bfe6d31fd26f59748fa8b8409b728aa883bbe",
+      "domain": "unit",
+      "domainLabel": "单位信息",
+      "title": "单位名称与名录匹配",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "备案表单位名称已填写，本备案未绑定单位名录，提示：本地名录暂未收录该单位（待核实）",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 75 段",
+          "quote": "台州市路桥区卫生健康局",
+          "wordAnchor": {
+            "paragraph": 75,
+            "table": 2,
+            "row": 1,
+            "column": 2,
+            "tableIndex": 2,
+            "rawRow": 1,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "台州市路桥区卫生健康局"
+        },
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 77 段",
+          "quote": "11331004MB16456368",
+          "wordAnchor": {
+            "paragraph": 77,
+            "table": 2,
+            "row": 2,
+            "column": 2,
+            "tableIndex": 2,
+            "rawRow": 2,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "11331004MB16456368"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "9f003442-96b7-4edd-9a26-0c6c347df977",
+          "fileName": "备案表.docx",
+          "location": "第 73 段",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 73
+          },
+          "previewText": "表一 单位基本情况",
+          "label": "核查备案表一"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执",
+        "覆盖缺口",
+        "覆盖回执"
+      ],
+      "ruleIds": [
+        "unit_information"
+      ],
+      "checkKey": "filing_directory_credit",
+      "scopeKey": "b1f0d19815c61b5aee412dc95ae975a8799f4f564cfe887c331a33c3e9666a69"
+    }
+  ],
+  "qualityFindings": [
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "IaaS 误写为小写 l 开头的 laaS",
+      "wrong": "laaS",
+      "correct": "IaaS",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 9 段",
+          "quote": "基础设施即服务 laaS",
+          "kind": "text",
+          "highlightSnippet": "laaS"
+        }
+      ]
+    },
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "“合法权益”重复，疑为漏删",
+      "wrong": "合法权益的合法权益",
+      "correct": "合法权益",
+      "evidence": [
+        {
+          "attachmentId": "bde91db4-8f08-41b2-8f54-ed2e44d07d64",
+          "fileName": "定级报告.docx",
+          "location": "第 59 段",
+          "quote": "会对公民、法人和其他组织的合法权益的合法权益造成严重损害",
+          "kind": "text",
+          "highlightSnippet": "合法权益的合法权益"
+        }
+      ]
+    }
+  ]
+}
