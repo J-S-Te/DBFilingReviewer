@@ -1,0 +1,1556 @@
+{
+  "batchId": "2dd855d4-bbc9-465e-892c-3754eed64d1d",
+  "source": "2026-12-16 22:28 Asia/Shanghai 预审批次 2dd855d4 的结构化脱敏快照（姓名替换为甲乙丙）；保留终审结论与质量意见的计数、状态、原因、证据位置；不含访问凭据。",
+  "expected": {
+    "defect": 2,
+    "attention": 3,
+    "pending": 11,
+    "pendingMaterial": 9,
+    "pendingExternal": 2,
+    "pendingTechnical": 0,
+    "qualityFindings": 3
+  },
+  "conclusions": [
+    {
+      "id": "issue:01b229d7668a9875f606b02d74fd5b1339732132d84a433e9cb4c8fa7b5d4e4c",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六内部流转与接收方归属",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "已定位表六 10 的流转填报，请核对来源或流出单位的内部归属",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 433 段",
+          "quote": "数据来源单位1 宝付支付(上海)有限公司‌（慧收钱系统）、平安银行（见证宝系统）",
+          "wordAnchor": {
+            "paragraph": 433,
+            "table": 6,
+            "row": 8,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 8,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "数据来源单位1 宝付支付(上海)有限公司‌（慧收钱"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 436 段",
+          "quote": "数据流出单位1 无",
+          "wordAnchor": {
+            "paragraph": 436,
+            "table": 6,
+            "row": 9,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 9,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "数据流出单位1 无"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "覆盖缺口",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_internal_data_flow",
+      "scopeKey": "274d7a362783fad33f53dbcd078e4135ec0b72f65c6c5416a39b336edd9a5571"
+    },
+    {
+      "id": "comprehensive:5176030390a969c14668bebbeda8797c23efc9fba4672783ea656073f8b22c1b",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六与报告 R04 · 14 类数据的主存储位置",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "14 类数据的主存储位置待核。数据级别相符，报告 R04未能唯一确认这些数据的主存储位置。表六已填写存储位置，报告中的处理活动无法说明地点，请核实数据实际存放的机房或平台是否与表六一致。R02 的部署环境仅供参照，不能单独证明主存储地点。",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 411 段",
+          "quote": "商品信息、商品分类、商城订单、推广绩效、推广任务、推广计划、问卷题库、问卷调查结果、营销活动、营销规则、促销信息、渠道商信息、终端零售门店地址及联系电话、推广人员信息（渠道商名称及电话、推广人员姓名及电话）",
+          "wordAnchor": {
+            "paragraph": 411,
+            "table": 6,
+            "row": 1,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 1,
+            "rawCol": 2
+          },
+          "highlightSnippet": "商品信息、商品分类、商城订单、推广绩效、推广任务、",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 413 段",
+          "quote": "√1 一般数据",
+          "wordAnchor": {
+            "paragraph": 413,
+            "table": 6,
+            "row": 1,
+            "column": 5,
+            "tableIndex": 6,
+            "rawRow": 1,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "√1 一般数据",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 441 段",
+          "quote": "√4无交互",
+          "wordAnchor": {
+            "paragraph": 441,
+            "table": 6,
+            "row": 10,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 10,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "√4无交互",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 443 段",
+          "quote": "√1私有云：浙江省杭州市上城区将军路9号（浙江烟草云计算平台）",
+          "wordAnchor": {
+            "paragraph": 443,
+            "table": 6,
+            "row": 11,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 11,
+            "rawCol": 2
+          },
+          "highlightSnippet": "浙江省杭州市上城区将军路9号（浙江烟草云计算平台）",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 10 段",
+          "quote": "零售终端推广运营管理系统部署在浙江省烟草专卖局建设的浙江烟草云计算平台私有云平台",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "highlightSnippet": "零售终端推广运营管理系统部署在浙江省烟草专卖局建设…",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 48 段",
+          "quote": "数据处理活动涉及数据传输、存储、使用等环节",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "数据处理活动涉及数据传输、存储、使用等环节",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 48 段",
+          "quote": "根据《数据安全技术 数据分类分级规则》商品信息、商品分类、商城订单、推广绩效、推广任务、推广计划、问卷题库、问卷调查结果、营销活动、营销规则、促销信息、渠道商信息、终端零售门店地址及联系电话、推广人员信息均为一般数据",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "根据《数据安全技术 数据分类分级规则》商品信息、商",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 48 段",
+          "quote": "数据处理活动涉及数据传输、存储、使用等环节。",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "数据处理活动涉及数据传输、存储、使用等环节。",
+          "anchorRole": "target"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 47 段",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 47
+          },
+          "previewText": "（四）承载数据",
+          "label": "核查报告 R04"
+        }
+      ],
+      "sources": [
+        "全面审核",
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_report_data_pair",
+      "scopeKey": "Oad63a625899d9b74",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+            "location": "第 411 段",
+            "quote": "商品信息、商品分类、商城订单、推广绩效、推广任务、推广计划、问卷题库、问卷调查结果、营销活动、营销规则、促销信息、渠道商信息、终端零售门店地址及联系电话、推广人员信息（渠道商名称及电话、推广人员姓名及电话）",
+            "wordAnchor": {
+              "paragraph": 411,
+              "table": 6,
+              "row": 1,
+              "column": 2,
+              "tableIndex": 6,
+              "rawRow": 1,
+              "rawCol": 2
+            },
+            "highlightSnippet": "商品信息、商品分类、商城订单、推广绩效、推广任务、",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+            "location": "第 443 段",
+            "quote": "√1私有云：浙江省杭州市上城区将军路9号（浙江烟草云计算平台）",
+            "wordAnchor": {
+              "paragraph": 443,
+              "table": 6,
+              "row": 11,
+              "column": 2,
+              "tableIndex": 6,
+              "rawRow": 11,
+              "rawCol": 2
+            },
+            "highlightSnippet": "浙江省杭州市上城区将军路9号（浙江烟草云计算平台）",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+            "location": "第 10 段",
+            "quote": "零售终端推广运营管理系统部署在浙江省烟草专卖局建设的浙江烟草云计算平台私有云平台",
+            "wordAnchor": {
+              "paragraph": 10
+            },
+            "highlightSnippet": "零售终端推广运营管理系统部署在浙江省烟草专卖局建设…",
+            "anchorRole": "target"
+          },
+          {
+            "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+            "location": "第 48 段",
+            "quote": "数据处理活动涉及数据传输、存储、使用等环节",
+            "wordAnchor": {
+              "paragraph": 48
+            },
+            "highlightSnippet": "数据处理活动涉及数据传输、存储、使用等环节",
+            "anchorRole": "target"
+          }
+        ]
+      }
+    },
+    {
+      "id": "comprehensive:a5d6a73cc439dd65bd41054f6bcd944db8e96ce8696e65ed7c41e053c4358967",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "系统边界与服务对象",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "R02 划定网络边界，R03 和 R10 列出服务人群，现有引文无法确定这些用户对应的接入入口。R02「出口防火墙和WAF外联的其它网络都划分为外部网络部分，而出口防火墙和WAF以内的部分包括与交互网络互联的部分都可归为内部网络，网络边界部分和内部网络部分为本次定级对象的范围。」 → R03「该业务相对独立，为单位内部的采供部、运营部、渠道部、地市分公司、推广团队提供服务。该定级对象，与其他行业系统、本行业其他单位系统、本单位其他系统，存在网络互联情况。」 → R10「该系统服务范围和服务对象为单位内部的采供部、运营部、渠道部、地市分公司、推广团队」",
+      "evidence": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 13 段",
+          "quote": "出口防火墙和WAF外联的其它网络都划分为外部网络部分，而出口防火墙和WAF以内的部分包括与交互网络互联的部分都可归为内部网络，网络边界部分和内部网络部分为本次定级对象的范围。",
+          "wordAnchor": {
+            "paragraph": 13
+          },
+          "highlightSnippet": "出口防火墙和WAF外联的其它网络都划分为外部网络部…"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 20 段",
+          "quote": "该业务相对独立，为单位内部的采供部、运营部、渠道部、地市分公司、推广团队提供服务。该定级对象，与其他行业系统、本行业其他单位系统、本单位其他系统，存在网络互联情况。",
+          "wordAnchor": {
+            "paragraph": 20
+          },
+          "highlightSnippet": "该业务相对独立，为单位内部的采供部、运营部、渠道部…"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 85 段",
+          "quote": "该系统服务范围和服务对象为单位内部的采供部、运营部、渠道部、地市分公司、推广团队",
+          "wordAnchor": {
+            "paragraph": 85
+          },
+          "highlightSnippet": "该系统服务范围和服务对象为单位内部的采供部、运营部…"
+        }
+      ],
+      "sources": [
+        "全面审核"
+      ],
+      "ruleIds": [
+        "business_description"
+      ],
+      "checkKey": "service_boundary",
+      "scopeKey": "Oad63a625899d9b74"
+    },
+    {
+      "id": "issue:ce6c3a9e47c93025b94543b3d221ae3e9ad802aa0b83b978a88a51dcaf7fd8bf",
+      "domain": "other",
+      "domainLabel": "其他事项",
+      "title": "历史备案与累计对象数",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "本地历史备案范围尚未核齐，无法核定表一 15 含本次的累计总数",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 128 段",
+          "quote": "1 个",
+          "wordAnchor": {
+            "paragraph": 128,
+            "table": 1,
+            "row": 18,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1 个"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 140 段",
+          "quote": "3 个",
+          "wordAnchor": {
+            "paragraph": 140,
+            "table": 1,
+            "row": 20,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 20,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "3 个"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "object_number"
+      ],
+      "checkKey": "filing_directory_approved_objects",
+      "scopeKey": "af9ff556b8fd9fa0dd1a74aefe9e30441611366f2f8b1ebc67947d9b515f621b"
+    },
+    {
+      "id": "issue:f377448b1fe53bc7b682bdff27abfbee34627953ad0038be06c836db7f231337",
+      "domain": "other",
+      "domainLabel": "其他事项",
+      "title": "表六适用性和张数",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "表六已定位1张，已确认至少应有1张，完整张数待核。二级及以上单位按每个最小数据分类单元一张。数据分类最小单元完整清单待核，表六总数尚不能确认",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 4 段",
+          "quote": "网络安全等级保护备案表",
+          "wordAnchor": {
+            "paragraph": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "网络安全等级保护备案表",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 128 段",
+          "quote": "1 个",
+          "wordAnchor": {
+            "paragraph": 128,
+            "table": 1,
+            "row": 18,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1 个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 129 段",
+          "quote": "第二级定级对象数",
+          "wordAnchor": {
+            "paragraph": 129,
+            "table": 1,
+            "row": 18,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第二级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 130 段",
+          "quote": "1个",
+          "wordAnchor": {
+            "paragraph": 130,
+            "table": 1,
+            "row": 18,
+            "column": 4,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "1个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 131 段",
+          "quote": "第三级定级对象数",
+          "wordAnchor": {
+            "paragraph": 131,
+            "table": 1,
+            "row": 18,
+            "column": 6,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 5
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第三级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 132 段",
+          "quote": "0个",
+          "wordAnchor": {
+            "paragraph": 132,
+            "table": 1,
+            "row": 18,
+            "column": 8,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "0个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 135 段",
+          "quote": "第四级定级对象数",
+          "wordAnchor": {
+            "paragraph": 135,
+            "table": 1,
+            "row": 19,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第四级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 136 段",
+          "quote": "0个",
+          "wordAnchor": {
+            "paragraph": 136,
+            "table": 1,
+            "row": 19,
+            "column": 4,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "0个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 137 段",
+          "quote": "第五级定级对象数",
+          "wordAnchor": {
+            "paragraph": 137,
+            "table": 1,
+            "row": 19,
+            "column": 6,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 5
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第五级定级对象数",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 138 段",
+          "quote": "0个",
+          "wordAnchor": {
+            "paragraph": 138,
+            "table": 1,
+            "row": 19,
+            "column": 8,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "0个",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 258 段",
+          "quote": "√第二级",
+          "wordAnchor": {
+            "paragraph": 258,
+            "table": 3,
+            "row": 12,
+            "column": 3,
+            "tableIndex": 3,
+            "rawRow": 12,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "√第二级",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 409 段",
+          "quote": "表六（ / ）数据摸底调查表",
+          "wordAnchor": {
+            "paragraph": 409
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "表六（ / ）数据摸底调查表",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 410 段",
+          "quote": "数据名称",
+          "wordAnchor": {
+            "paragraph": 410,
+            "table": 6,
+            "row": 1,
+            "column": 1,
+            "tableIndex": 6,
+            "rawRow": 1,
+            "rawCol": 1
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "数据名称",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 122 段",
+          "quote": "第二级",
+          "wordAnchor": {
+            "paragraph": 122,
+            "table": 4,
+            "row": 2,
+            "column": 2,
+            "tableIndex": 4,
+            "rawRow": 2,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "第二级",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "object_number"
+      ],
+      "checkKey": "filing_table_6_count",
+      "scopeKey": "83a9554e1101c2da3151212d941db4c9c9fc70c657a675dc26c515a37c462e24",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+            "location": "第 409 段",
+            "quote": "表六（ / ）数据摸底调查表",
+            "wordAnchor": {
+              "paragraph": 409
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "表六（ / ）数据摸底调查表",
+            "anchorRole": "source"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quality:e4ae1b62b88543a2",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "existing",
+      "previousConclusion": "attention",
+      "reason": "地址中“滨江区”重复出现",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 311 段",
+          "quote": "滨江区滨江区西兴街道丹枫路676号香溢大厦",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 311,
+            "table": 4,
+            "row": 11,
+            "column": 3,
+            "tableIndex": 4,
+            "rawRow": 11,
+            "rawCol": 3
+          },
+          "highlightSnippet": "滨江区滨江区西兴街道丹枫路676号香溢大厦"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "quality:94e56828e7c2fea6",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "existing",
+      "previousConclusion": "attention",
+      "reason": "“自上而下发为”疑为“分为”之误",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 405 段",
+          "quote": "自上而下发为展现层、业务层、服务层、持久层",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 405
+          },
+          "highlightSnippet": "自上而下发为",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 10 段",
+          "quote": "自上而下发为展现层、业务层、服务层、持久层",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "highlightSnippet": "自上而下发为",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "quality:e5f9e3b320d6f452",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "changed",
+      "previousConclusion": "attention",
+      "reason": "“推广人员绩效管”漏字，应为“绩效管理”",
+      "evidence": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 33 段",
+          "quote": "推广人员绩效管、业绩等管理",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 33,
+            "table": 1,
+            "row": 4,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 4,
+            "rawCol": 3
+          },
+          "highlightSnippet": "推广人员绩效管、业绩等管理"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "issue:4969101a7d81e597ab83916b00cac8eba068c9d7e6f09507fd2b247315060a14",
+      "domain": "responsibility",
+      "domainLabel": "责任与签章",
+      "title": "R05-02",
+      "conclusion": "defect",
+      "change": "existing",
+      "previousConclusion": "defect",
+      "reason": "定级报告安全责任中直接负责的主管人员“甲某”与备案表表一 06 单位负责人“乙某”、表一 08 网络安全责任部门联系人“丙某”、表一 10 数据安全管理部门联系人“丙某”姓名均不一致",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 56 段",
+          "quote": "乙某",
+          "wordAnchor": {
+            "paragraph": 56,
+            "table": 1,
+            "row": 5,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 5,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "乙某",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 68 段",
+          "quote": "丙某",
+          "wordAnchor": {
+            "paragraph": 68,
+            "table": 1,
+            "row": 8,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 8,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "丙某",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 85 段",
+          "quote": "丙某",
+          "wordAnchor": {
+            "paragraph": 85,
+            "table": 1,
+            "row": 12,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 12,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "丙某",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 50 段",
+          "quote": "综合管理部甲某（身份证号码：【身份证号已脱敏】）为直接负责的主管人员",
+          "wordAnchor": {
+            "paragraph": 50
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "【身份证号已脱敏】）为直接负责的主管人员",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "responsible_person"
+      ],
+      "checkKey": "responsibility_contact_name"
+    },
+    {
+      "id": "issue:f306f214612339a2301fd156163000bcce7dab25a1723eb3ceb12af34e441f37",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "定级时间",
+      "conclusion": "defect",
+      "change": "existing",
+      "previousConclusion": "defect",
+      "reason": "定级报告未载明定级日期与落款日期",
+      "evidence": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 114 段",
+          "quote": "定级对象的安全保护等级由业务信息安全保护等级和系统服务安全保护等级较高者决定，最终确定零售终端推广运营管理系统的网络安全保护等级为第二级。",
+          "wordAnchor": {
+            "paragraph": 114
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "定级对象的安全保护等级由业务信息安全保护等级和系统"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "core_classification_date",
+      "scopeKey": "55d7ed2592af88ab2cba3fdd9454c53a9c2c3f647ea5f25cfb40f7e9722d9523"
+    },
+    {
+      "id": "issue:848cf7caf92583db9036032ee4debe4a3a0565426f5457f4c540229af2c10811",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "物理部署环境与网络管理责任",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "changed",
+      "previousConclusion": "pending",
+      "reason": "R02-02 正文仅写明系统部署在浙江烟草云计算平台私有云平台（云服务客户），未明示实际物理部署地点；网络管理归属仅有综合管理部安全主管及日常网络安全落实、上海网垣科技有限公司运维的表述，缺明确负责网络管理的单位或部门依据，待本地核对。",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 8 段",
+          "quote": "目前由上海网垣科技有限公司负责运行维护，浙江香溢控股有限公司综合管理部是该定级对象的安全主管部门",
+          "wordAnchor": {
+            "paragraph": 8
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "目前由上海网垣科技有限公司负责运行维护，浙江香溢控"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 10 段",
+          "quote": "零售终端推广运营管理系统部署在浙江省烟草专卖局建设的浙江烟草云计算平台私有云平台",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "零售终端推广运营管理系统部署在浙江省烟草专卖局建设"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 11 段",
+          "quote": "该定级对象，采用了云计算技术，系云服务客户，云服务商为：浙江省烟草专卖局，云平台名称为：浙江烟草云计算平台，服务模式为：IaaS（基础设施即服务）",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "浙江省烟草专卖局，云平台名称为：浙江烟草云计算平台"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 50 段",
+          "quote": "日常网络安全工作由我单位的综合管理部负责落实",
+          "wordAnchor": {
+            "paragraph": 50
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "日常网络安全工作由我单位的综合管理部负责落实"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "report_physical_environment",
+      "scopeKey": "378c5e8f4a45f4b68a8b3158c4ac885894146520bb0bdcaa995281b9a8bd860c"
+    },
+    {
+      "id": "issue:4a37e280a33a67d9e8d9e51d45bbe6232749c83ab7b5a559136d1923acbc511c",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "投入运行日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "待核实定级报告的实填投入运行日期及原件坐标",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 197 段",
+          "quote": "2026 年 1月 15 日",
+          "wordAnchor": {
+            "paragraph": 197,
+            "table": 2,
+            "row": 10,
+            "column": 3,
+            "tableIndex": 2,
+            "rawRow": 10,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "2026 年 1月 15 日"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "",
+          "quote": "",
+          "label": "查阅定级报告"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "core_commission_date",
+      "scopeKey": "22fe8e5ae645d072357c5c7f884379cad29bd3a7d9054503e23d65074504fede"
+    },
+    {
+      "id": "subcheck:classification_date:filing_form_dates:",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "备案表定级时间与填表日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "备案表缺少可定位且可配对的两项实填日期",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 260 段",
+          "quote": "2026年 11月 日",
+          "wordAnchor": {
+            "paragraph": 260,
+            "table": 3,
+            "row": 13,
+            "column": 3,
+            "tableIndex": 3,
+            "rawRow": 13,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "2026年 11月 日"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 272 段",
+          "quote": "填表日期： 2026 年 11月 日",
+          "wordAnchor": {
+            "paragraph": 272,
+            "table": 3,
+            "row": 19,
+            "column": 4,
+            "tableIndex": 3,
+            "rawRow": 19,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "2026 年 11月 日"
+        }
+      ],
+      "sources": [
+        "子项回执"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "filing_form_dates"
+    },
+    {
+      "id": "subcheck:classification_date:form_report_classification_date:",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "表与报告的定级时间",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "缺少可确认属于同一对象、同一口径的双边实填日期",
+      "blocker": "other",
+      "reviewLocations": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 205 段",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 205
+          },
+          "previewText": "表三（ / ）定级对象定级情况",
+          "label": "核查备案表定级日期"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "",
+          "quote": "",
+          "label": "核查报告定级日期"
+        }
+      ],
+      "sources": [
+        "子项回执"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "form_report_classification_date"
+    },
+    {
+      "id": "subcheck:assets:topology_asset_count:",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "拓扑资产数量的核验范围",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "changed",
+      "previousConclusion": "pending",
+      "reason": "暂无可复核的同设备、同范围图文数量证据\n拓扑图与报告 R02 的图文表述需核对：设备名称。请对照同图与报告正文确认。\n请对照拓扑原图与报告 R02，核对尚未匹配的设备：管理终端、业务终端、零售终端推广运营管理系统服务器、堡垒机。\n请对照拓扑原图与报告 R02，核实设备部署。\n请核实「管理终端」是否属于「浙江香溢控股有限公司」。\n请核实「业务终端」是否属于「浙江香溢控股有限公司」。\n请核实「出口防火墙」是否属于「浙江烟草云计算平台」。\n正文提及「WAF」的互通关系，仍需核实其是否属于「浙江烟草云计算平台」。\n请核实「零售终端推广运营管理系统服务器」是否属于「安全组」。\n请核实「堡垒机」是否属于「浙江烟草云计算平台」。\n请核对图示节点「烟草内网」在正文中的名称。\n请核实图中「浙江香溢控股有限公司」的名称及归属。\n请核实图中「安全组」的名称及归属。\n请核实图示关系「浙江香溢控股有限公司—烟草内网」对应的正文说明，不能由同框或名称共现认定直连。\n请核实图示关系「烟草内网—浙江烟草云计算平台」对应的正文说明，不能由同框或名称共现认定直连。\n拓扑图安全域分区的引文未能完整证实图中描述，请核对「图中仅标浙江香溢控股有限公司、浙江烟草云计算平台及安全组，未标报告所述四个网络区段」。\n拓扑图安全域边界的引文未能完整证实图中描述，请核对「云平台框内标有出口防火墙和WAF，位于烟草内网连接下方」。\n图中标注「管理终端」，尚未与 R02 中的设备可靠对应。\n图中标注「业务终端」，尚未与 R02 中的设备可靠对应。\n图中标注「零售终端推广运营管理系统服务器」，尚未与 R02 中的设备可靠对应。\n图中标注「堡垒机」，尚未与 R02 中的设备可靠对应。",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 10 段",
+          "quote": "在网络结构上，上述分层对应为终端接入、边界安全防护与DMZ边界子网、项目内网应用与服务层、持久层四个网络区段",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "在网络结构上，上述分层对应为终端接入、边界安全防护"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 13 段",
+          "quote": "网络中部署了出口防火墙和WAF与外部网络互联",
+          "wordAnchor": {
+            "paragraph": 13
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "网络中部署了出口防火墙和WAF与外部网络互联"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 13 段",
+          "quote": "整个定级对象的网络边界设备为出口防火墙和WAF。",
+          "wordAnchor": {
+            "paragraph": 13
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "整个定级对象的网络边界设备为出口防火墙和WAF。"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "管理终端",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "业务终端",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "零售终端推广运营管理系统服务器",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "堡垒机",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江香溢控股有限公司 包含 管理终端",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江香溢控股有限公司 包含 业务终端",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江烟草云计算平台 包含 出口防火墙",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江烟草云计算平台 包含 WAF",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "安全组 包含 零售终端推广运营管理系统服务器",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江烟草云计算平台 包含 堡垒机",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "网络 · 烟草内网",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江香溢控股有限公司",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "安全组",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "浙江香溢控股有限公司—烟草内网",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "烟草内网—浙江烟草云计算平台",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "图中仅标浙江香溢控股有限公司、浙江烟草云计算平台及安全组，未标报告所述四个网络区段",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 15 段 · 内嵌图像 image1.png",
+          "quote": "云平台框内标有出口防火墙和WAF，位于烟草内网连接下方",
+          "kind": "image",
+          "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        }
+      ],
+      "sources": [
+        "子项回执",
+        "本地规则",
+        "覆盖回执",
+        "覆盖缺口",
+        "全面审核"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "topology_asset_count",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+            "location": "第 10 段",
+            "quote": "在网络结构上，上述分层对应为终端接入、边界安全防护与DMZ边界子网、项目内网应用与服务层、持久层四个网络区段",
+            "wordAnchor": {
+              "paragraph": 10
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "在网络结构上，上述分层对应为终端接入、边界安全防护"
+          },
+          {
+            "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+            "location": "第 13 段",
+            "quote": "网络中部署了出口防火墙和WAF与外部网络互联",
+            "wordAnchor": {
+              "paragraph": 13
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "网络中部署了出口防火墙和WAF与外部网络互联"
+          },
+          {
+            "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+            "location": "第 13 段",
+            "quote": "整个定级对象的网络边界设备为出口防火墙和WAF。",
+            "wordAnchor": {
+              "paragraph": 13
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "整个定级对象的网络边界设备为出口防火墙和WAF。"
+          },
+          {
+            "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+            "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+            "location": "第 15 段 · 内嵌图像 image1.png",
+            "quote": "管理终端",
+            "kind": "image",
+            "visualRegionId": "0eb707e3b83f316acdba1be32b41819d0b3b886e2da9959168a87247ab487c9b",
+            "wordAnchor": {
+              "paragraph": 15
+            },
+            "verificationStatus": "not_checked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "issue:95c10ac6c8db5118ed9d186c236b60269f78011c3b18ad852cff9b0a4d0acd55",
+      "domain": "unit",
+      "domainLabel": "单位信息",
+      "title": "单位名称与名录匹配",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "备案表单位名称已填写，本备案未绑定单位名录，提示：本地名录暂未收录该单位（待核实）",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 44 段",
+          "quote": "浙江香溢控股有限公司",
+          "wordAnchor": {
+            "paragraph": 44,
+            "table": 1,
+            "row": 1,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 1,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "浙江香溢控股有限公司"
+        },
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 46 段",
+          "quote": "91330000665180552U",
+          "wordAnchor": {
+            "paragraph": 46,
+            "table": 1,
+            "row": 2,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 2,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "91330000665180552U"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 42 段",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 42
+          },
+          "previewText": "表一 单位基本情况",
+          "label": "核查备案表一"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执",
+        "覆盖缺口",
+        "覆盖回执"
+      ],
+      "ruleIds": [
+        "unit_information"
+      ],
+      "checkKey": "filing_directory_credit",
+      "scopeKey": "193efa79e9d37ec5cf1fa3ad89b310c36eaa93f3f74bf6fc554a2531e0fde4b1"
+    }
+  ],
+  "qualityFindings": [
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "地址中“滨江区”重复出现",
+      "wrong": "滨江区滨江区西兴街道丹枫路676号香溢大厦",
+      "correct": "滨江区西兴街道丹枫路676号香溢大厦",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 311 段",
+          "quote": "滨江区滨江区西兴街道丹枫路676号香溢大厦",
+          "kind": "text",
+          "highlightSnippet": "滨江区滨江区西兴街道丹枫路676号香溢大厦"
+        }
+      ]
+    },
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "“自上而下发为”疑为“分为”之误",
+      "wrong": "自上而下发为",
+      "correct": "自上而下分为",
+      "evidence": [
+        {
+          "attachmentId": "96675e9f-379e-4b77-b5b8-2cdda4bd8bdd",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护备案表（2025版）.doc",
+          "location": "第 405 段",
+          "quote": "自上而下发为展现层、业务层、服务层、持久层",
+          "kind": "text",
+          "highlightSnippet": "自上而下发为"
+        },
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 10 段",
+          "quote": "自上而下发为展现层、业务层、服务层、持久层",
+          "kind": "text",
+          "highlightSnippet": "自上而下发为"
+        }
+      ]
+    },
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "“推广人员绩效管”漏字，应为“绩效管理”",
+      "wrong": "推广人员绩效管、业绩等管理",
+      "correct": "推广人员绩效管理、业绩等管理",
+      "evidence": [
+        {
+          "attachmentId": "b1ab7713-6d37-4ce9-9acc-6d1154461aea",
+          "fileName": "浙江香溢控股有限公司售终端推广运营管理系统网络安全等级保护定级报告（2025版）.docx",
+          "location": "第 33 段",
+          "quote": "推广人员绩效管、业绩等管理",
+          "kind": "text",
+          "highlightSnippet": "推广人员绩效管、业绩等管理"
+        }
+      ]
+    }
+  ]
+}

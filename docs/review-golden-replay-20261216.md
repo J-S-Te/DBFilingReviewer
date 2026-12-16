@@ -21,3 +21,9 @@
 2. 将 golden 回放纳入 CI 固定 job，失败即阻断 PR；
 3. 用需求方确认后的标注样本建立误报/漏报清单，统计并要求指标；
 4. 任何新增检查点先登记预期状态及原因码，再纳入对应 golden 或测试。
+## 增补：2dd855d4 成功批次完整结论快照（2026-12-16 22:28）
+
+- 新增 golden_batch_2dd855d4.json（来自后台权限回归修复后实际完成的批次 2dd855d4-bbc9-465e-892c-3754eed64d1d）：保留 16 个完整结论对象（姓名替换为甲乙丙）和 3 条质量意见，覆盖 reviewKind、scopeKey、证据和规则编号。
+- TestGoldenBatch2dd855d4Replay 断言：defect 2、attention 3、pending 11（material 9、external 2、technical 0）、质量意见 3，且 ValidateReviewIssueLedger 无违反。
+- 这个基线同时锁定：不再把“表与报告的定级时间”误报 technical；标题改为 canonical checkpoint 标题；无重复主管人员缺陷。
+- 三个 golden 已覆盖质量归并前、归并后、后台权限回归修复后三个关键状态。完整前端/后端测试见相应 PR。
