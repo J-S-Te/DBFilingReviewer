@@ -1,6 +1,7 @@
 package filingaudit
 
 import (
+	_ "embed"
 	"errors"
 	"slices"
 	"strings"
@@ -41,15 +42,8 @@ var terminalDataDuties = []terminalSummaryDuty{
 	{"terminal_data_independent", "独立复核数据范围的遗漏、排除声明、内部矛盾及业务影响", terminalR04Text},
 }
 
-const terminalSummaryDutiesPrompt = `
-【资产与数据终审职责回执】
-下列职责仍需独立终审核对。localChecks 只关闭自己标记的单件原格或确定性比较，不能代替整项职责或独立复核。
-规则为 pass 时，每项列明的职责须在 findings 中恰好返回一条 checked，field 取该职责编号，
-text 简述实际核对范围，evidence 按本轮格式附实际依据。需要比对的附双方原文。图文提供同报告的真实图像观察和文字，
-subject 填两侧实际出现的同一资产。R04、R06 使用相应章节原文。
-数据流转回执须为每份送审的 R04 报告保留流转原文。有同份报告的 R03-06 实际数据调用时，同时引用该调用和关联流转。
-缺少证据、不能判断适用性或仍有独立待核时，
-以原有 manual 或 fail、pending 和实际发现格式保留问题。明确缺陷继续按原字段和原件分别输出。`
+//go:embed prompts/terminal_summary_duties_prompt.txt
+var terminalSummaryDutiesPrompt string
 
 // terminalSummaryDuties 用途 获取资产或数据规则独立终审所负责的语义义务。
 // 参数 rule 为本轮的正式规则标识。

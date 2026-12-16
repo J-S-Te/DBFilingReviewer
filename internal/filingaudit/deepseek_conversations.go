@@ -2,6 +2,7 @@ package filingaudit
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"path"
@@ -26,7 +27,7 @@ func (gap *comparisonRuleGap) Error() string {
 	return "以下规则的跨材料比对未完成：" + strings.Join(gap.titles, "、")
 }
 
-const followupPrompt = `
+var followupPrompt = `
 ` + sealScopePrompt + `
 继续同一材料的审核会话。上一轮 assistant 是服务端核验并整理过的本材料结论。
 第二轮 sources 只含本材料依据、已批准的视觉观察和备案表已核验的依据。图像观察只说明可见状态，真实性须人工确认。
@@ -51,19 +52,16 @@ formFacts 中已核的 cloud_adoption、bigdata_adoption 来自表四实选，ye
 已定位到相应的表四证明栏附图时认定已附，另外核对内容。
 保留单件已确认的缺陷。需要修正上一轮时，说明新依据。只在有可定位观察且无需真实性确认的情况下使用视觉证据。`
 
-const followupResultPrompt = `
-只输出一个 JSON 对象，顶层必须同时包含 items 和 comparisons 两个数组。items 按本轮 rules 中的规则标识各返回一次，不得使用标题代替标识，也不得输出组外或重复规则。
-items 只描述当前材料，evidence 只引用当前材料的原文或可用视觉观察；F 开头的来源只用于 comparisons。
-跨材料阶段的 comparisons 对本轮 rules 中每条规则恰好返回一项，纯视觉续审返回空数组。match 和 conflict 引用双方实际标识及必要的连续短原文。证据不足或没有同口径字段时用 unresolved，一句说明具体原因。items 用 manual 说明单件需核实的字段。两类条目均不得省略，避免在两处重复同一结论。`
+//go:embed prompts/followup_result_prompt.txt
+var followupResultPrompt string
 
-const correctiveFollowupPrompt = `
-重新核对本轮响应。只输出包含 items 和 comparisons 两个数组的 JSON。rules 所列每个标识在两个数组中各出现一次，避免漏项、重复和组外规则。条目状态用 pass、fail、manual 或适用的 not_applicable，比较状态用 match、conflict 或 unresolved。
-逐条对照 sources 校正引用：原样使用 sourceId，quote 照录同一来源的连续原文；items 不引用 F 开头的备案表来源，match 或 conflict 同时引用当前材料与备案表文字。无法引用足够证据时，明确具体字段并使用 manual 或 unresolved。`
+//go:embed prompts/corrective_followup_prompt.txt
+var correctiveFollowupPrompt string
 
-const correctiveAuditPrompt = `
-重新按本轮数据输出结构化 JSON。只返回一个含 items 数组的对象，每个 rules 标识恰好一项，不重复、不添加范围外规则。每项包含 ruleId、status、message 和 evidence，原样引用 sources 中的标识及原文。证据不足时按原规则用 manual 说明待核字段。`
+//go:embed prompts/corrective_audit_prompt.txt
+var correctiveAuditPrompt string
 
-const correctiveVisualFollowupPrompt = correctiveAuditPrompt + `
+var correctiveVisualFollowupPrompt = correctiveAuditPrompt + `
 本轮只关联当前材料及批准的视觉观察，顶层还须返回空数组 comparisons，不生成跨材料结论。`
 
 const comparisonCheckpointVersion = "cross-material-comparisons-v10"

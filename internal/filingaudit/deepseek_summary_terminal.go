@@ -1,6 +1,7 @@
 package filingaudit
 
 import (
+	_ "embed"
 	"errors"
 	"regexp"
 	"slices"
@@ -68,20 +69,11 @@ func terminalDateNeedsReview(files []reviewedDocument) bool {
 	return false
 }
 
-const terminalFindingProtocolPrompt = `
-【终审发现编号】
-为每条新增或独立发现提供 findingId，用本响应内稳定的英文、数字、连字符或下划线编号。
-一项原有问题重复出现时使用同一个编号。不同对象、缺陷和待核事项各自编号并保留各自完整出处。
-待核事项使用原有 manual 或 pending 格式，说明尚未核实的义务及其原因。`
+//go:embed prompts/terminal_finding_protocol_prompt.txt
+var terminalFindingProtocolPrompt string
 
-const terminalSourceProtocolPrompt = `
-【终审短原文引用】
-本轮支持对已明确属于当前规则的纯文字短摘录，仅返回 evidence 中的 sourceId。
-仅当编号来自下面列出的短摘录，且实际原文和 ruleId 或用途标记对应本次判断时，才使用这一格式。
-引文须能证明当前规则或本条发现。跨材料比较仍须各自提供双方出处。
-其余来源或需要精准引用时继续使用原有 sourceId 和逐字 quote 格式。纠错时给出逐字 quote。
-可按编号还原的本轮来源
-`
+//go:embed prompts/terminal_source_protocol_prompt.txt
+var terminalSourceProtocolPrompt string
 
 // terminalSummarySourcePrompt 用途 启用可按编号还原原文的终审响应格式。
 // 参数 sources 为本轮实际提交给模型的来源表。

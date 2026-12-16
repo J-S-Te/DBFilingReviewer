@@ -1,0 +1,4 @@
+
+只输出一个 JSON 对象，顶层必须同时包含 items 和 comparisons 两个数组。items 按本轮 rules 中的规则标识各返回一次，不得使用标题代替标识，也不得输出组外或重复规则。
+items 只描述当前材料，evidence 只引用当前材料的原文或可用视觉观察；F 开头的来源只用于 comparisons。
+跨材料阶段的 comparisons 对本轮 rules 中每条规则恰好返回一项，纯视觉续审返回空数组。match 和 conflict 引用双方实际标识及必要的连续短原文。证据不足或没有同口径字段时用 unresolved，一句说明具体原因。items 用 manual 说明单件需核实的字段。两类条目均不得省略，避免在两处重复同一结论。

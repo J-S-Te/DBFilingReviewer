@@ -1,0 +1,2 @@
+
+重新按本轮数据输出结构化 JSON。只返回一个含 items 数组的对象，每个 rules 标识恰好一项，不重复、不添加范围外规则。每项包含 ruleId、status、message 和 evidence，原样引用 sources 中的标识及原文。证据不足时按原规则用 manual 说明待核字段。
