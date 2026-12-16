@@ -125,3 +125,62 @@ func runePrefix(left, right string) string {
 	}
 	return string(a[:limit])
 }
+
+// groupRepeatedQualityConclusions 用途 将同一质量意见在多个原件位置的重复表述归纳为一张待核卡。
+// 参数 items 为已绑定原件坐标的终审结论。
+// 返回值 保留首个质量意见的 ID，合并同文案、同证据引文的质量结论。
+func groupRepeatedQualityConclusions(items []AuditConclusion) []AuditConclusion {
+	result := make([]AuditConclusion, 0, len(items))
+	groups := make(map[string]int)
+	for _, item := range items {
+		key := repeatedQualityConclusionKey(item)
+		if key == "" {
+			result = append(result, item)
+			continue
+		}
+		if index, ok := groups[key]; ok {
+			prior := &result[index]
+			if prior.Blocker == "" {
+				prior.Blocker = item.Blocker
+			}
+			prior.CarriedOver = prior.CarriedOver || item.CarriedOver
+			mergeConclusionSources(prior, item)
+			for _, source := range item.Sources {
+				if !slices.Contains(prior.Sources, source) {
+					prior.Sources = append(prior.Sources, source)
+				}
+			}
+			for _, rule := range item.RuleIDs {
+				if !slices.Contains(prior.RuleIDs, rule) {
+					prior.RuleIDs = append(prior.RuleIDs, rule)
+				}
+			}
+			continue
+		}
+		groups[key] = len(result)
+		result = append(result, item)
+	}
+	return result
+}
+
+// repeatedQualityConclusionKey 用途 用质量标题、结论、原文意见和实际引文判定是否同一处文字问题。
+// 参数 item 为一条终审结论。
+// 返回值 仅质量意见可归纳时返回规范键；不同错词即使共用“错词”这类泛化意见也不会误并。
+func repeatedQualityConclusionKey(item AuditConclusion) string {
+	if !item.Quality || item.Conclusion == "" || strings.TrimSpace(item.Reason) == "" {
+		return ""
+	}
+	quotes := make([]string, 0, len(item.Evidence))
+	for _, ref := range item.Evidence {
+		if quote := auditConclusionTextKey(ref.Quote); quote != "" {
+			quotes = append(quotes, quote)
+		}
+	}
+	slices.Sort(quotes)
+	quotes = slices.Compact(quotes)
+	if len(quotes) == 0 {
+		return ""
+	}
+	return strings.Join([]string{item.Domain, item.Title, item.Conclusion,
+		auditConclusionTextKey(item.Reason), strings.Join(quotes, "\x01")}, "\x00")
+}

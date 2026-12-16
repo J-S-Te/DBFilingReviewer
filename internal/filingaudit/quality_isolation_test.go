@@ -36,7 +36,7 @@ func TestQualityWindowObjectIsolation(t *testing.T) {
 	}
 }
 
-// TestQualityLocationAndIdentity 用途 验证同文案不同原件独立审批且顺序不影响问题身份。
+// TestQualityLocationAndIdentity 用途 验证同文案同类质量意见在发布时统一为一张卡，同时不同错词仍保持独立。
 // 参数 t 为合成质量意见上下文。
 // 返回值 无。
 func TestQualityLocationAndIdentity(t *testing.T) {
@@ -54,12 +54,8 @@ func TestQualityLocationAndIdentity(t *testing.T) {
 		t.Errorf("四处实填应保留，仅同一原件同位置的重复结果合并，得到 %d 条", len(got))
 	}
 	items := BuildAuditConclusions(&Coverage{Quality: &QualityReview{Findings: findings[:4]}}, nil)
-	ids := map[string]bool{}
-	for _, item := range items {
-		ids[item.ID] = true
-	}
-	if len(ids) != 4 {
-		t.Errorf("不同出处共用了审批身份，共有 %d 个 ID", len(ids))
+	if len(items) != 1 || len(items[0].Evidence) != 4 || !items[0].Quality {
+		t.Errorf("同文案同类质量意见应统一为一张卡并保留四处原文，得到 %d 条：%+v", len(items), items)
 	}
 	another := findings[0]
 	another.Wrong, another.Correct = "存诸", "存储"

@@ -28,3 +28,10 @@
 
 - go build/vet/test 全量及涉及包的 race/CI 验证；
 - `scripts/hostcontract` 输出不变；`scripts/platformsync` 通过。
+## 补充：文字质量跨材料重复也归纳为一张
+
+批次 37f4f630（2026-12-16 17:26 创建）的 17 张结论中仍有两张同文“文字质量 · “自上而下发为”疑为“分为”之误”：一张引备案表第 405 段，一张引定级报告第 10 段。两处确实同一错字，需统一为一个问题。
+
+- 新增 `groupRepeatedQualityConclusions`：同 Domain、Title、Conclusion、规范化 Reason 及同一引文集合的 Quality 结论合并为一张；保留首个 ID，合并证据、复核位置、来源、规则编号。不同错词（即使通用意见同为“错词”）因引文不同保持独立。
+- 在每个质量意见各自保留原件坐标的同时，最终审核卡只出现一次；证据仍含两处（或更多）文件位置。
+- `TestQualityLocationAndIdentity` 已按新规则更新：四处同文案同类质量意见的终审卡统一为 1 张、带 4 条证据；同段不同错词仍为 2 张。
