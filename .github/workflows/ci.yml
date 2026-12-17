@@ -36,13 +36,13 @@ jobs:
       - name: 核对与主系统共享实现的一致性
         run: |
           git clone --depth 1 --filter=blob:none --sparse \
-            https://github.com/J-S-Te/db-assessment-filing-and-supervision-system.git /tmp/main-system
+            https://github.com/J-S-Te/DBReviewerWeb.git /tmp/main-system
           git -C /tmp/main-system sparse-checkout set \
-            grade-business/internal/wordtext grade-business/internal/privacy \
-            grade-business/internal/filingpolicy grade-business/internal/reportextract \
-            grade-business/internal/creditcode grade-business/internal/geoarea \
-            grade-business/internal/localwork
-          go run ./scripts/platformsync -platform /tmp/main-system/grade-business
+            internal/wordtext internal/privacy \
+            internal/filingpolicy internal/reportextract \
+            internal/creditcode internal/geoarea \
+            internal/localwork
+          go run ./scripts/platformsync -platform /tmp/main-system
       - name: 验证独立服务镜像、构建身份和审核接口
         run: |
           docker build --build-arg REVISION="$GITHUB_SHA" -t reviewer:ci .

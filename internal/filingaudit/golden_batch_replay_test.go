@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// goldenBatch04874 是真实预审批次的结构化脱敏摘要，用来锁定本次 P1-P3 改造后的稳定输出。
+// goldenBatchSnapshot 是审核回放的结构化脱敏摘要。
 // 不含当事人、原件引文、附件内容或访问凭据；只保留最终卡片类型、检查点及预期计数。
-type goldenBatch04874 struct {
+type goldenBatchSnapshot struct {
 	BatchID         string            `json:"batchId"`
 	Source          string            `json:"source"`
 	Expected        map[string]int    `json:"expected"`
@@ -17,15 +17,15 @@ type goldenBatch04874 struct {
 	QualityFindings []QualityFinding  `json:"qualityFindings"`
 }
 
-// TestGoldenBatch04874Replay 用途 P3 真实批次回放门禁：校验脱敏快照的终审台账不变量及状态计数未被后续修复回归。
+// TestGoldenBatchSummaryReplay 用途 校验脱敏摘要的终审台账不变量及状态计数。
 // 参数 t 为回放测试上下文。
 // 返回值 无；计数漂移、质量意见与卡不一致或发现残留重复时报错。
-func TestGoldenBatch04874Replay(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "golden_batch_04874ec7.json"))
+func TestGoldenBatchSummaryReplay(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "golden_batch_summary.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var golden goldenBatch04874
+	var golden goldenBatchSnapshot
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestGoldenBatch04874Replay(t *testing.T) {
 	coverage := &Coverage{Status: "partial", Conclusions: golden.Conclusions,
 		Quality: &QualityReview{Status: "complete", Findings: golden.QualityFindings}}
 	if problems := ValidateReviewIssueLedger(coverage); len(problems) != 0 {
-		t.Fatalf("真实批次脱敏快照回放违反统一台账不变量：%v", problems)
+		t.Fatalf("脱敏快照回放违反统一台账不变量：%v", problems)
 	}
 	counts := map[string]int{}
 	pendingKinds := map[string]int{}

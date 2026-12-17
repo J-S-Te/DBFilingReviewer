@@ -8,18 +8,20 @@ import (
 	"testing"
 )
 
-// TestGoldenBatchA8772fddReplay 用途 P3 第二份真实批次回放：在引入源级质量归并前有 4 条质量意见，经 mergeQualityFindings 后应成 3 条、证据合并，台账不变量及状态计数保持一致。
-func TestGoldenBatchA8772fddReplay(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "golden_batch_a8772fdd.json"))
+// TestGoldenBatchDeduplicationReplay 用途 验证四条质量意见合并成三条，保留两处证据和状态计数。
+// 参数 t 为回放测试上下文。
+// 返回值 无，回放结果与预期不符时报告失败。
+func TestGoldenBatchDeduplicationReplay(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "golden_batch_deduplication.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var golden goldenBatch04874
+	var golden goldenBatchSnapshot
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
 	}
 	if len(golden.QualityFindings) != 4 {
-		t.Fatalf("a8772fdd 历史快照应有 4 条源级质量意见，实际 %d", len(golden.QualityFindings))
+		t.Fatalf("deduplication 历史快照应有 4 条源级质量意见，实际 %d", len(golden.QualityFindings))
 	}
 	merged := mergeQualityFindings(golden.QualityFindings)
 	if len(merged) != 3 {
@@ -32,7 +34,7 @@ func TestGoldenBatchA8772fddReplay(t *testing.T) {
 	coverage := &Coverage{Status: "partial", Conclusions: golden.Conclusions,
 		Quality: &QualityReview{Status: "complete", Findings: merged}}
 	if problems := ValidateReviewIssueLedger(coverage); len(problems) != 0 {
-		t.Fatalf("a8772fdd 快照经质量归并后违反统一台账不变量：%v", problems)
+		t.Fatalf("deduplication 快照经质量归并后违反统一台账不变量：%v", problems)
 	}
 	counts := map[string]int{}
 	pendingKinds := map[string]int{}

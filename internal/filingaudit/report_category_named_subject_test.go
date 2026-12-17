@@ -14,7 +14,7 @@ const namedR04GradeList = "商品信息、推广任务、推广计划、推广�
 // 参数 无。
 // 返回值 可定位的合成定级报告。
 func namedR04ReportFixture() Document {
-	line := "零售终端推广运营管理系统承载的数据主要包括：" + namedR04DataList + "。"
+	line := "星辰商品管理系统承载的数据主要包括：" + namedR04DataList + "。"
 	grade := namedR04GradeList + "均为一般数据，无重要数据和核心数据。"
 	return Document{Kind: report, AttachmentID: "named-r04-report", FileName: "示例定级报告.docx",
 		Lines: wordLines([]string{"定级对象名称：档案系统", "（四）承载数据", line, grade,

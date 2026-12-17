@@ -7,20 +7,22 @@ import (
 	"testing"
 )
 
-// TestGoldenBatch2dd855d4Replay 用途 回放修复权限回归后的真实成功批次，锁定无重复、无 technical、质量与结论一致及最终计数。
-func TestGoldenBatch2dd855d4Replay(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "golden_batch_2dd855d4.json"))
+// TestGoldenBatchEvidenceReplay 用途 校验含定位的脱敏结论与质量意见数量及待核分类。
+// 参数 t 为回放测试上下文。
+// 返回值 无，回放结果与预期不符时报告失败。
+func TestGoldenBatchEvidenceReplay(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "golden_batch_evidence.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var golden goldenBatch04874
+	var golden goldenBatchSnapshot
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
 	}
 	coverage := &Coverage{Status: "partial", Conclusions: golden.Conclusions,
 		Quality: &QualityReview{Status: "complete", Findings: golden.QualityFindings}}
 	if problems := ValidateReviewIssueLedger(coverage); len(problems) != 0 {
-		t.Fatalf("2dd855d4 golden 违反统一台账不变量：%v", problems)
+		t.Fatalf("evidence golden 违反统一台账不变量：%v", problems)
 	}
 	counts := map[string]int{}
 	pendingKinds := map[string]int{}
