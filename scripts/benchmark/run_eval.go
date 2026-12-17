@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"dbfilingreviewer/internal/filingaudit"
+	"dbfilingreviewer/internal/material"
 	"dbfilingreviewer/internal/review"
 )
 
@@ -23,11 +24,14 @@ const (
 )
 
 type expectation struct {
+	verified           map[string]bool
+	MustNotHit         []expectedFinding `json:"must_not_hit,omitempty"`
 	ExpectedMaxDefects *int              `json:"expected_max_defects"`
 	MustHit            []expectedFinding `json:"must_hit"`
 }
 
 type expectedFinding struct {
+	MatchRuleOnly bool     `json:"match_rule_only,omitempty"`
 	ID            string   `json:"id"`
 	RuleID        string   `json:"rule_id"`
 	CheckKey      string   `json:"check_key,omitempty"`
@@ -40,11 +44,13 @@ type expectedFinding struct {
 
 type findingResult struct {
 	expectedFinding
+	TargetVerified      bool   `json:"target_verified,omitempty"`
 	Result              string `json:"result"`
 	MatchedConclusionID string `json:"matched_conclusion_id,omitempty"`
 }
 
 type caseResult struct {
+	Exclusions         []findingResult               `json:"exclusions,omitempty"`
 	ID                 string                        `json:"id"`
 	Verdict            string                        `json:"verdict"`
 	ExpectedMaxDefects *int                          `json:"expected_max_defects,omitempty"`
@@ -166,9 +172,13 @@ func rescoreReport(path string) (report, error) {
 		return result, fmt.Errorf("历史报告没有样本结论")
 	}
 	for i, item := range result.Cases {
-		labels := expectation{ExpectedMaxDefects: item.ExpectedMaxDefects}
+		labels := expectation{ExpectedMaxDefects: item.ExpectedMaxDefects, verified: make(map[string]bool)}
 		for _, row := range item.Expectations {
 			labels.MustHit = append(labels.MustHit, row.expectedFinding)
+		}
+		for _, row := range item.Exclusions {
+			labels.MustNotHit = append(labels.MustNotHit, row.expectedFinding)
+			labels.verified[row.ID] = row.TargetVerified
 		}
 		var phases phaseReceipt
 		if item.Model != nil {
@@ -176,6 +186,7 @@ func rescoreReport(path string) (report, error) {
 		}
 		scored := scoreCaseWithModel(item.ID, labels, item.Conclusions, phases)
 		item.ExpectedMaxDefects, item.Verdict = scored.ExpectedMaxDefects, scored.Verdict
+		item.Exclusions = scored.Exclusions
 		item.Expectations, item.UnexpectedDefects = scored.Expectations, scored.UnexpectedDefects
 		item.Counts, item.DefectCount, item.AdvisoryCount = scored.Counts, scored.DefectCount, scored.AdvisoryCount
 		if item.Model != nil && (phases.Semantic != "complete" || phases.Quality != "complete") && item.Verdict == "passed" {
@@ -242,7 +253,55 @@ func suiteCaseDirs(suite string) ([]string, error) {
 	return dirs, nil
 }
 
-// runCase 用途 对一对已脱敏原件执行解析、审核并评分。
+// caseDocuments 用途 保留直传件的逻辑范围，双件仍按标准目录独立解析。
+// 参数 ctx 限制原件解析，dir 为已脱敏的样本目录。
+// 返回值 供本地评测使用的材料，或混合输入、读取及无法确定范围的错误。
+func caseDocuments(ctx context.Context, dir string) ([]filingaudit.Document, error) {
+	const direct = "直传材料.docx"
+	file, err := os.Open(filepath.Join(dir, direct))
+	if os.IsNotExist(err) {
+		form, err := readDocument(ctx, dir, "备案表.docx", "filing_form")
+		if err != nil {
+			return nil, err
+		}
+		design, err := readDocument(ctx, dir, "定级报告.docx", "classification_report")
+		if err != nil {
+			return nil, err
+		}
+		return []filingaudit.Document{form, design}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	for _, name := range []string{"备案表.docx", "定级报告.docx"} {
+		if _, err := os.Lstat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			return nil, fmt.Errorf("不能混用直传件与双件")
+		}
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	reader, err := material.New("")
+	if err != nil {
+		return nil, err
+	}
+	budget := int64(20 << 20)
+	item := material.Attachment{ID: "direct", FileName: direct, Kind: "filing_document", Size: info.Size()}
+	docs := reader.ReadText(ctx, item, file, 2, &budget)
+	for _, doc := range docs {
+		if doc.UnreadableReason != "" || len(doc.Lines) == 0 || doc.Kind != "filing_form" && doc.Kind != "classification_report" {
+			return nil, fmt.Errorf("脱敏直传件无法确认正文范围")
+		}
+	}
+	if len(docs) == 0 {
+		return nil, fmt.Errorf("直传件无可评测内容")
+	}
+	return docs, nil
+}
+
+// runCase 用途 对已脱敏原件执行解析、审核并评分。
 // 参数 ctx 为运行上下文，dir 为样本目录，asOf 为业务核对日期，level 为办件登记等级。
 // 返回值 单案报告、分阶段耗时或输入错误。
 func runCase(ctx context.Context, dir string, asOf time.Time, level int) (caseResult, error) {
@@ -251,17 +310,14 @@ func runCase(ctx context.Context, dir string, asOf time.Time, level int) (caseRe
 		return caseResult{}, err
 	}
 	started := time.Now()
-	form, err := readDocument(ctx, dir, "备案表.docx", "filing_form")
-	if err != nil {
-		return caseResult{}, err
-	}
-	design, err := readDocument(ctx, dir, "定级报告.docx", "classification_report")
+	docs, err := caseDocuments(ctx, dir)
 	if err != nil {
 		return caseResult{}, err
 	}
 	parsed := time.Now()
-	coverage, conclusions := localAudit([]filingaudit.Document{form, design}, asOf, level)
+	coverage, conclusions := localAudit(docs, asOf, level)
 	finished := time.Now()
+	labels.verifyExclusions(coverage)
 	result := scoreCase(filepath.Base(dir), labels, conclusions)
 	result.CoverageStatus = coverage.Status
 	result.ParseElapsedMS = float64(parsed.Sub(started).Microseconds()) / 1000
@@ -285,14 +341,14 @@ func readExpectation(name string) (expectation, error) {
 	if labels.MustHit == nil || labels.ExpectedMaxDefects != nil && *labels.ExpectedMaxDefects < 0 {
 		return expectation{}, fmt.Errorf("预期必须包含 must_hit 数组，缺陷上限须非负")
 	}
-	if len(labels.MustHit) == 0 && labels.ExpectedMaxDefects == nil {
+	if len(labels.MustHit)+len(labels.MustNotHit) == 0 && labels.ExpectedMaxDefects == nil {
 		return expectation{}, fmt.Errorf("未标注埋雷时须指定允许的缺陷总数")
 	}
 	seen := make(map[string]bool)
-	for _, label := range labels.MustHit {
+	for _, label := range slices.Concat(labels.MustHit, labels.MustNotHit) {
 		if label.ID == "" || seen[label.ID] || label.RuleID == "" ||
 			label.Severity != defectLabel && label.Severity != attentionLabel ||
-			label.CheckKey == "" && len(label.Keywords)+len(label.KeywordAny) == 0 ||
+			label.MatchRuleOnly != (label.CheckKey == "" && len(label.Keywords)+len(label.KeywordAny) == 0) ||
 			label.ModelPhase != "" && (!label.RequiresModel ||
 				label.ModelPhase != "semantic" && label.ModelPhase != "quality") {
 			return expectation{}, fmt.Errorf("无效或重复的埋雷标注 %q", label.ID)
@@ -353,6 +409,49 @@ func localAudit(docs []filingaudit.Document, asOf time.Time, level int) (
 	return output.Coverage, output.Coverage.Conclusions
 }
 
+// verifyExclusions 用途 只接受实际执行回执作为排除误报的依据，标注文件不能声明自身已核验。
+// 参数 coverage 为本次终审覆盖记录，接收者为当前样本的标注。
+// 返回值 无，保存各禁报断言的核验状态供评分和回放。
+func (e *expectation) verifyExclusions(coverage *filingaudit.Coverage) {
+	e.verified = make(map[string]bool, len(e.MustNotHit))
+	for _, label := range e.MustNotHit {
+		e.verified[label.ID] = label.targetVerified(coverage)
+	}
+}
+
+// targetVerified 用途 排除因材料缺失、局部检查未完成导致的假阴性。
+// 参数 coverage 为本次发布的检查点及缺口，接收者为一条禁报标注。
+// 返回值 目标有完整回执且没有相应缺口时为真。
+func (label expectedFinding) targetVerified(coverage *filingaudit.Coverage) bool {
+	if coverage == nil {
+		return false
+	}
+	if label.RequiresModel && label.ModelPhase == "quality" {
+		return coverage.Quality != nil && coverage.Quality.Status == "complete" && len(coverage.Quality.UnfinishedRanges) == 0
+	}
+	for _, gap := range coverage.Gaps {
+		if gap.SubcheckRuleID == label.RuleID && (label.CheckKey == "" || gap.SubcheckKey == "" || gap.SubcheckKey == label.CheckKey) {
+			return false
+		}
+	}
+	if label.CheckKey == "" {
+		return slices.ContainsFunc(coverage.RuleExecutions, func(rule filingaudit.RuleExecution) bool {
+			return rule.RuleID == label.RuleID && (rule.Status == "checked" || rule.Status == "issue_found")
+		})
+	}
+	found := false
+	for _, check := range coverage.Subchecks {
+		if check.RuleID != label.RuleID || check.Key != label.CheckKey {
+			continue
+		}
+		if check.Status != "checked" && check.Status != "issue_found" {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
 // scoreCase 用途 对照标签和实际发布结果评分并展示超出预期的缺陷。
 // 参数 id 为样本编号，labels 为预先指定的标注，items 为实际终态结论。
 // 返回值 单案命中明细、未测试范围和验收状态。
@@ -391,6 +490,21 @@ func scoreCaseWithModel(id string, labels expectation, items []filingaudit.Audit
 			result.Verdict = "failed"
 		}
 		result.Expectations = append(result.Expectations, row)
+	}
+	for _, label := range labels.MustNotHit {
+		row := findingResult{expectedFinding: label, Result: "absent", TargetVerified: labels.verified[label.ID]}
+		hit := slices.IndexFunc(items, func(item filingaudit.AuditConclusion) bool { return findingMatches(label, item) })
+		switch {
+		case hit >= 0:
+			row.Result, row.MatchedConclusionID = "unexpected", items[hit].ID
+			result.Verdict = "failed"
+		case !row.TargetVerified || label.RequiresModel && !phases.complete(label):
+			row.Result = "not_evaluated"
+			if result.Verdict == "passed" {
+				result.Verdict = "partial"
+			}
+		}
+		result.Exclusions = append(result.Exclusions, row)
 	}
 	if labels.ExpectedMaxDefects != nil && result.DefectCount > *labels.ExpectedMaxDefects {
 		result.Verdict = "failed"
@@ -450,8 +564,14 @@ func findingMatches(label expectedFinding, item filingaudit.AuditConclusion) boo
 	if label.Severity == attentionLabel {
 		status = "attention"
 	}
+	if label.ModelPhase == "quality" && !item.Quality {
+		return false
+	}
 	ruleMatches := slices.Contains(item.RuleIDs, label.RuleID)
-	if label.RuleID == "text" && item.Quality && item.Title == "文字质量" {
+	if item.Quality && ((label.RuleID == "text" && item.Title == "文字质量") ||
+		(label.RuleID == "system_description" && item.Title == "系统描述") ||
+		(label.RuleID == "business_description" && item.Title == "业务描述") ||
+		(label.RuleID == "classification" && item.Title == "定级准确性")) {
 		ruleMatches = true
 	}
 	if item.Conclusion != status || !ruleMatches || label.CheckKey != "" && item.CheckKey != label.CheckKey {

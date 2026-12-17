@@ -48,6 +48,16 @@ func TestVisualRecheckUpdatesPublications(t *testing.T) {
 			if !applied || !slices.ContainsFunc(coverage.Conclusions, func(c AuditConclusion) bool { return c.ID == "other" }) {
 				t.Fatal("补审未发布或无关卡片丢失")
 			}
+			summary := coverage.ExecutiveSummary
+			if summary == nil || summary.RiskLevel != "high_risk" ||
+				!slices.ContainsFunc(summary.TopFocus, func(item SummaryFocusItem) bool { return item.ConclusionID == "other" }) {
+				t.Fatal("补审没有按全案剩余缺陷重算摘要")
+			}
+			for _, item := range summary.TopFocus {
+				if !slices.ContainsFunc(coverage.Conclusions, func(c AuditConclusion) bool { return item.ConclusionID == c.ID }) {
+					t.Fatal("补审摘要仍引用已关闭的缺口")
+				}
+			}
 			if slices.ContainsFunc(coverage.Conclusions, func(c AuditConclusion) bool { return c.Reason == approvedImageCoverageReason }) {
 				t.Fatal("图像缺口关闭后仍发布旧卡片")
 			}

@@ -115,6 +115,9 @@ func TestVisualRecheckWire(t *testing.T) {
 	if probe.called != 0 || out.VisualResolved || len(out.Coverage.Gaps) != 2 {
 		t.Fatal("未重新核准的原件仍发出单图请求")
 	}
+	if summary := out.Coverage.ExecutiveSummary; summary == nil || summary.RiskLevel != "medium_risk" {
+		t.Fatal("未核准单图的历史回包仍有技术缺口，应提供待复核摘要")
+	}
 	docs[0].Images[0].Approved = true
 	out = prior.recheck(ctx, in, docs, probe, receipts, nil)
 	if probe.called != 1 || !out.VisualResolved || out.VisualCompared || out.Mode != "partial" ||
