@@ -1,4 +1,4 @@
-# 备案材料审核评测
+# 材料审核评测指南
 
 自动预审和人工复核后的召回率分别计算。每个样本以脱敏编号关联审核前冻结的缺陷标注和对应材料版本的结果。分层由标注集决定，可给一份材料同时标记扫描件、长报告、跨材料冲突等场景。
 
@@ -13,12 +13,12 @@ go run ./scripts/benchmark --suite "$SYNTHETIC_SUITE" --as-of 2026-12-10 --filin
 go run ./cmd/filing-audit-benchmark -expected labels.json -actual conclusions.json -reviews reviews.json
 ```
 
-基准对照命令读取结论数组，省略 `-reviews` 可只比较预审结果。使用 Word 合成工具时，需要已安装 `python-docx` 的环境。用 `python3 -m unittest scripts.benchmark.test_docx_patcher` 检查补丁和原文坐标。坐标文件可能含原文，使用 `docx_patcher.py extract --out` 指定受保护的本地输出位置，切勿提交。
+基准对照命令读取结论数组，省略 `-reviews` 可只比较预审结果。使用 Word 合成工具时，需要已安装 `python-docx` 的环境。用 `python3 -m unittest scripts.benchmark.test_docx_patcher` 检查补丁和原文坐标。坐标文件可能含原文，使用 `docx_patcher.py extract --out` 指定仅当前用户可读的本地输出目录，切勿提交。
 
 ## 采集实际业务结果
 
-1. 使用经授权的脱敏业务样本建立独立标注集。包含无缺陷的正常备案，记录每处缺陷的规则、对象、字段、脱敏附件号和原件位置。ZIP 成员另外填写 `memberPath`。在运行模型前固定标注、材料版本和评测口径。
-2. 对同一模型与规则版本运行预审。由有权限的人员从 `GET /api/v1/filings/{id}/prechecks/{jobId}/issues?offset=0` 开始读取同一批次，依次沿 `nextOffset` 取完。将响应原有字段和请求的 `offset` 一并放入 `issuePages`。脱敏时统一样本编号、附件编号和对象别名，删去无需评分的文件名原文、引文、意见正文和审核人信息。ZIP 证据保留脱敏的 `备案.zip / 成员路径` 格式。
+1. 使用经授权的脱敏业务样本建立独立标注集。样本集应包含无缺陷的对照样本，记录每处缺陷的规则、对象、字段、脱敏附件号和原件位置。ZIP 成员另外填写 `memberPath`。在运行模型前固定标注、材料版本和评测口径。
+2. 对同一模型与规则版本运行预审。由有权限的人员从 `GET /api/v1/filings/{id}/prechecks/{jobId}/issues?offset=0` 开始读取同一批次，依次沿 `nextOffset` 取完。将响应原有字段和请求的 `offset` 一并放入 `issuePages`。脱敏时统一样本编号、附件编号和对象别名，删去无需评分的文件名原文、引文、意见正文和审核人信息。ZIP 证据保留脱敏的 `sample.zip / 成员路径` 格式。
 3. 自动阶段使用问题的原有 `status`，排除人工补录。对照原件完成整案人工复核后，由评测负责人填写 `reviewComplete: true`，并保留每条问题的 `review.decision`。已经人工确认的内容缺陷计入最终阶段。覆盖缺口须标为 `checked`，它表示核查了范围。遗漏的实际缺陷通过人工补录形成独立问题。
 4. 有多处证据时用 `issueAnchors` 按 `issueId` 指明评分方案约定的主证据，须匹配该问题已有的附件、位置和 ZIP 成员路径。已确认的人工补录若只记录了外层 ZIP，可以由评测人员对照该批次归档原件核验包内成员，再在同一附件和同一位置下补填 `memberPath` 和 `memberPathVerified: true`，并在评测记录中保留核验依据。缺少对象、字段或可确定证据的确认问题会进入 `unscorable`。
 
@@ -169,7 +169,7 @@ python3 tests/filing_audit_schedule.py admission-capture.json
 应将 A、B 都启用的业务回执口径记录为冻结协议，试验只切换本轮登记的一类优化。
 
 名额采集输入包含单案的 `startUnixMs`、`endUnixMs`、`admissions` 和 `traces`。
-按日志的 `jobId` 汇集「备案预审共享模型名额」事件中的 `admission` 对象。
+在预审日志中筛选包含 `admission` 的共享模型名额事件，再按 `jobId` 汇总。
 通过用量行 `call_trace.globalAdmissionId` 关联实发请求。工具验证实际共享名额占用时窗，
 并把排队取消、预算阻断等无发包事件的等待一起计入 `observedGlobalWaitMs`。
 工具产出的 `sharedSlotsByCall` 只代表本进程的共享名额。单案名额、供应商远端完成及
@@ -184,10 +184,10 @@ python3 tests/filing_audit_schedule.py admission-capture.json
 
 | 回放字段 | 归一方法及证据来源 |
 | --- | --- |
-| `jobs[].arrivalMs`、`terminal`、`endpointId` | 到达时钟来自负载计划，也保留原批次 `createdAt`。终点为最终自动预审结果持久化可复核，按备案预审接口同批次 `finishedAt` 和终态核验。用本地节点表示终点。已超时、失败、取消仍记录到其终止事件。观察截止还在运行的案件用 `incomplete`，以截止时已观察到的时长入分母。 |
+| `jobs[].arrivalMs`、`terminal`、`endpointId` | 到达时钟来自负载计划，也保留原批次 `createdAt`。终点为最终自动预审结果持久化可复核，按预审接口同批次 `finishedAt` 和终态核验。用本地节点表示终点。已超时、失败、取消仍记录到其终止事件。观察截止还在运行的案件用 `incomplete`，以截止时已观察到的时长入分母。 |
 | `nodes[].id`、`taskId`、`attempt` | 模型物理尝试来自 `filing_precheck_ai_usage`。优先以 `call_trace.callId` 作为节点 ID，以批次的 `logicalTaskId` 关联同一职责，保留完整尝试序号。当前 `logicalTaskId` 包含阶段、范围、规则组、规则 ID、窗口、焦点及依赖摘要。续审中重置的序号按源领取和真实因果顺序归一，同一完整职责从 1 连续编号。变窄补查改变原子职责集合时用独立任务，并连接其来源。 |
-| `stage`、`subchecks`、`workIdentity` | 阶段来自实际分组职责。跨材料等级阶段在报告中编码为 `grade`。从实际发送的规则组和工作清单保留原子身份，包含对象、材料或解析版本、子项、职责及必读来源摘要。对完全同义的求证使用同一 `workIdentity`，并保留供应商重试及要求独立的复核的身份和原因。只有 `ruleGroup`、`ruleIds` 或 `inputDigest` 无法确认精确重复。 |
-| `kind`、`dependsOn`、`delayMs` | `model` 为实际 HTTP，`local` 为解析、提交、阶段屏障等本地步骤。边来自实际调度的前驱义务和被消费的有效检查点。逐件、跨材料及终审要以 `AssessWithCheckpoints` 内各阶段及 `reviewDocuments`、`summarizeReviews` 的调用出入为准。跨等级边使用 `gradeDependencyCheckpointInput` 关联表单和报告的实际上游回执，再连到消费它们的跨材料任务。检查点写入通过预审运行日志的 `jobId`、`checkpoint` 和 `committedUnixMs` 关联。纯阶段屏障也要保留前驱。重试、续审在前驱完成后另有退避时写入 `delayMs`，请求等待名额的时间由回放重算。 |
+| `stage`、`subchecks`、`workIdentity` | 阶段来自实际分组职责。跨材料分级比对阶段在报告中编码为 `grade`。从实际发送的规则组和工作清单保留原子身份，包含对象、材料或解析版本、子项、职责及必读来源摘要。对完全同义的求证使用同一 `workIdentity`，并保留供应商重试及要求独立的复核的身份和原因。只有 `ruleGroup`、`ruleIds` 或 `inputDigest` 无法确认精确重复。 |
+| `kind`、`dependsOn`、`delayMs` | `model` 为实际 HTTP，`local` 为解析、提交、阶段屏障等本地步骤。边来自实际调度的前驱义务和被消费的有效检查点。逐件、跨材料及终审要以 `AssessWithCheckpoints` 内各阶段及 `reviewDocuments`、`summarizeReviews` 的调用出入为准。分级比对的依赖边使用 `gradeDependencyCheckpointInput` 关联表单和报告的实际上游回执，再连到消费它们的跨材料任务。检查点写入通过预审运行日志的 `jobId`、`checkpoint` 和 `committedUnixMs` 关联。纯阶段屏障也要保留前驱。重试、续审在前驱完成后另有退避时写入 `delayMs`，请求等待名额的时间由回放重算。 |
 | `httpMs`、`firstContentMs` | 使用用量事件的 `duration_ms`，与 `responseEndedUnixMs - startedUnixMs` 核对。`requestSentUnixMs` 记录客户端完成写出 HTTP 请求的独立时点。若抓到首个正文，记录 `firstBodyUnixMs - startedUnixMs`。首段正文时间是客户端观测。没有首段正文时明确为 `null`。 |
 | `holdMs`、`durationMs` | `holdMs` 为从实际名额占用到释放或在途结算的持续时间，至少覆盖 HTTP。用实际调度器的名额归还事件及超时后待结算记录。现有用量行有 `readyUnixMs`、`slotAcquiredUnixMs`、`startedUnixMs`、`responseEndedUnixMs`、`validationEndedUnixMs`，启用共享配额时另有客户端共享名额释放事件，单案名额和远端结算仍缺统一释放记录。若名额先于发包取得，用本地步骤或归一后的同一起点表达前置开销，禁止把客户端超时视为已知在途请求结束。节点完成耗时至少覆盖名额结算及业务验证，检查点提交本身可以单列本地节点。 |
 | `observedSlotStartMs`、`observedSlotEndMs` | 真实时钟输入中的每笔名额起止时刻，以相同种子的运行时钟为零点。它们用于独立核验单案峰值、共享峰值和重复工作重叠，计算不依赖模拟调度。观察截止时仍在途的占用用截至该时点的区间和 `incomplete` 保留。 |
@@ -197,7 +197,7 @@ python3 tests/filing_audit_schedule.py admission-capture.json
 
 每笔 `call_trace.dependencies` 给出同一次领取中可观测的物理模型前驱 ID。
 `materialDigest` 可关联同份材料的调用，`earlyComparison` 记录提前比较。
-带逐项协议的等级及矩阵调用由 `subcheckIds` 提供实际要求模型处理的子项。
+带逐项协议的分级及矩阵调用由 `subcheckIds` 提供实际要求模型处理的子项。
 已从检查点恢复且本轮没有发包的上游、逐窗或逐规则的新职责，以及结果落库节点，
 仍需要按实际检查点、窗口账本和阶段事件归一。
 现有 `dependencyDigest` 是依赖身份摘要，`gradeDependency` 是判定码，
