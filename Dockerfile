@@ -1,5 +1,8 @@
 FROM golang:1.26-bookworm AS build
 WORKDIR /src
+# 内网运行机到默认 proxy.golang.org 会超时；与发布检查脚本一致使用 goproxy.cn，可构建时覆盖。
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY api/ api/
