@@ -2,9 +2,9 @@
 
 ## 现场
 
-批次 `d34ca483-ed50-4c25-864f-8211d40a9de8`（备案 `c59e0c62-b340-4b33-b48b-51889f1703ef`）状态 succeeded，但 `completedWithGaps=true`、`coverage.status=partial`：22 张终审卡片（明确缺陷 2、建议关注 2、材料待核 11、外部待查 2、技术未完成 5）。
+任务状态为 `succeeded`，但 `completedWithGaps=true` 且 `coverage.status=partial`。22 张终审卡片中有 2 项明确缺陷、2 项建议关注、11 项材料待核、2 项外部待查和 5 项技术未完成。
 
-- 语义包 D（protection_level）调用 `4TC4NOGOTDMYWDI444IXIF3BQF`：outcome success 但 validation invalid，5.75 秒，输入 10,085 / 输出 1,202 Token。
+- 语义包 D 收到响应，`outcome=success`，但内容未通过校验，`validation=invalid`。
 - 四个检查点 business_impact_subject、business_degree、service_impact_subject、service_degree 全部转 `model_incomplete`（第 59、59、87、89 段），`protection_level` 规则 `execution_failed`。
 - 另有 1 条 `report_service_audience`（第 14 段）属语义回执不足的 `field_unverified`，共 5 条技术缺口。
 - 质量窗 complete、跨章 7/10 一致、3 存疑、0 未完成；其余 A/B/C/E 语义包均 valid。模型原文未留存（REVIEW_AUDIT_CALL_CONTENT 关闭），无法判断坏在 JSON 截断还是语法。
