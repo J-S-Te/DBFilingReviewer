@@ -25,7 +25,8 @@ func NewSemaphore(limit int) *Semaphore {
 }
 
 // Acquire 用途 在上下文期限内取得一个重型子进程名额。
-// 参数 ctx 为调用期限；返回值是释放回调或等待取消错误。
+// 参数 ctx 控制等待期限。
+// 返回值为幂等的释放回调，或上下文取消错误。
 func (s *Semaphore) Acquire(ctx context.Context) (func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -44,7 +45,8 @@ func (s *Semaphore) Acquire(ctx context.Context) (func(), error) {
 var heavyGate = NewSemaphore(DefaultHeavyConcurrency)
 
 // AcquireHeavy 用途 为即将运行的外部重型工具取得独立名额；无重型调用时不占用任何名额。
-// 参数 ctx 为任务期限；返回值是必须执行的释放回调，或在等待期间被取消的错误。
+// 参数 ctx 控制任务期限。
+// 返回值为必须执行的释放回调，或在等待期间被取消的错误。
 func AcquireHeavy(ctx context.Context) (func(), error) {
 	return heavyGate.Acquire(ctx)
 }

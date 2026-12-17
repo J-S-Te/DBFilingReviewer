@@ -1,8 +1,8 @@
-# DBFilingReviewer · 等保备案材料审核
+# DBFilingReviewer · 材料审核服务
 
-本仓库是备案取证、审核规则、模型交互和结论发布的唯一维护位置。本仓库只提供 Go 审核后端、HTTP 接口、Go 客户端和离线评测工具。服务独立运行，无需访问原平台数据库，不创建用户或案件表。
+服务从表单、报告和图像中提取证据，核对材料之间的差异，返回可定位到原文的结论。仓库提供 Go 服务、HTTP 接口、Go 客户端和离线评测工具。服务独立运行，无需读取平台数据库。
 
-接入时，`Ai_Agent` 保留全部前端页面、原件预览和人工复核。平台后端鉴权后读取同一版案件附件，调用审核 API 并保存结果。浏览器只与平台交互。
+业务平台负责前端页面、原件预览和人工复核。平台后端鉴权后读取同一版案件附件，调用审核 API 并保存结果。浏览器只与平台交互。
 
 ## 启动和验证
 
@@ -13,7 +13,7 @@ export REVIEW_SERVICE_TOKEN="$(openssl rand -hex 32)"
 go run ./cmd/reviewer
 ```
 
-服务默认只监听 `127.0.0.1:18446`。同一终端生成的临时凭据仅适合本机开发。正式部署由密钥管理系统为宿主和审核服务注入同一高熵随机密钥，至少 32 个字符。需要跨主机时通过受保护的内网 TLS 入口访问，并限制来源。不要在浏览器、日志或仓库中保存服务密钥。
+服务默认只监听 `127.0.0.1:18446`。同一终端生成的临时凭据仅适合本机开发。正式部署由密钥管理系统为宿主和审核服务注入同一高熵随机密钥，至少 32 个字符。需要跨主机时通过限定来源的 TLS 入口访问，并限制来源。不要在浏览器、日志或仓库中保存服务密钥。
 
 | 设置 | 行为 |
 | --- | --- |
@@ -41,12 +41,12 @@ go run ./cmd/reviewer
 curl --fail-with-body http://127.0.0.1:18446/v1/audits \
   -H "Authorization: Bearer $REVIEW_SERVICE_TOKEN" \
   --form-string 'manifest={"level":2,"attachments":[{"id":"form","kind":"filing_form"},{"id":"report","kind":"classification_report"}]}' \
-  -F 'form=@备案表.docx' -F 'report=@定级报告.docx'
+  -F 'form=@form.docx' -F 'report=@report.docx'
 ```
 
-- `level` 为备案登记等级 1 至 5，未知时传 0。附件类别有 `filing_form`、`classification_report`、`filing_document`、`filing_package`、`expert_opinion` 和 `authorization_letter`。仅 filing_package 接收 ZIP。
-- `unit` 可提供 Name、Code、District、directoryUnbound 和 directoryAuthorityFingerprint。未绑定名录时省略或设置 directoryUnbound 为 true。可选 `directory` 以信用代码为键，只传宿主授权范围内的 Name、District、Affiliation、SuperiorDepartment、ApprovedObjects 和 HistoryComplete。历史台账不全时不要标记完整。
-- `previous` 可传同一备案上次返回的 `coverage.conclusions` 数组。服务核对历史问题是否有通过依据，结果在 `coverage.conclusionDiff` 和 `coverage.fixedConclusions`。清单最大 256 KiB。
+- `level` 取材料中填写的分级值（1 至 5），未知时传 0。附件类别有 `filing_form`、`classification_report`、`filing_document`、`filing_package`、`expert_opinion` 和 `authorization_letter`。仅 filing_package 接收 ZIP。
+- `unit` 可提供 Name、Code、District、directoryUnbound 和 directoryAuthorityFingerprint。未绑定名录时省略或设置 directoryUnbound 为 true。可选 `directory` 以单位的 `Code` 为键，只传宿主授权范围内的 Name、District、Affiliation、SuperiorDepartment、ApprovedObjects 和 HistoryComplete。历史台账不全时不要标记完整。
+- `previous` 可传同一任务上次返回的 `coverage.conclusions` 数组。服务核对历史问题是否有通过依据，结果在 `coverage.conclusionDiff` 和 `coverage.fixedConclusions`。清单最大 256 KiB。
 - 宿主核实并记录外发授权后才可传 `authorizeText: true`。图像另须 `authorizeImages: true`，只授权图像会被拒绝。请勿让客户端自由选择服务端点、凭据或授权。
 - 回包包含 checks、issues、coverage、mode、calls、promptTokens 和 completionTokens。以 `coverage.conclusions` 作为问题卡片集合，不要重复拼接 checks、issues。mode 为 local、model 或 partial，代表执行路径。业务判断须看 coverage.status、gaps、quality 和具体结论，不能用 HTTP 200 或 mode=model 判定通过。未报告的 token 不能用于推算实际费用。
 - 跨材料差异分别核对双方引文和对象身份。缺一侧时保留已定位原文，名称相似但归属未确认时只提示核对。同一数据项的分级差异按原件位置合并，未具名的勾选地点按表独立提示。
@@ -60,17 +60,17 @@ curl --fail-with-body http://127.0.0.1:18446/v1/audits \
 - 上传后可用 `POST /v1/prepare` 预读原件，失败不阻塞主审。历史对象取证走 `POST /v1/directory-history`。
 - `POST /v1/audits` 加 `Accept: application/x-ndjson` 时逐条返回进度、初审和调用信息。唯一的末条 `result` 才能发布。中断或 `error` 不能算通过。只有明确配置 `REVIEW_AUDIT_CALL_CONTENT=true` 才附带脱敏调用正文。已有脱敏记录可由 `POST /v1/trace-restore` 复原旧版调用摘要。
 - 同案同版用 `resumeKey` 续审，强制重跑换键。用 `prior` 文件段提交上次回执，最多 32 MiB。单图补审还须提交原批次精确缺口 `visualRecheck`、对应原件及双重授权。旧客户端仍可使用普通 JSON。
-- 平台只读回执类型、历史定位与复核助手由本仓库生成。在仓库根执行 `go run ./scripts/hostcontract > /tmp/filing-view.go`，检查生成成功后与平台 `internal/filingcontract/view_gen.go` 比对。平台构建不依赖审核仓库源码。审核服务与平台独立发版时应先上线兼容旧客户端的审核服务。
+- 平台只读回执类型、历史定位与复核助手由本仓库生成。在仓库根执行 `go run ./scripts/hostcontract > "$OUTPUT_DIR/view_gen.go"`（`OUTPUT_DIR` 指向专用临时目录），检查生成成功后与平台 `internal/filingcontract/view_gen.go` 比对。平台构建不依赖审核仓库源码。审核服务与平台独立发版时应先上线兼容旧客户端的审核服务。
 
 ### 接入独立服务
 
 [HTTP 契约](api/v1/openapi.yaml) 和 [Go 类型](api/v1/contract.go) 描述同一版协议。宿主只需调用 [客户端](client/client.go)，无需导入审核引擎或读取模型配置。服务不读取宿主的文件路径，原件由宿主检查权限后流式上传。服务返回附件 ID 和原件定位信息，宿主负责校验每次预览和下载的案件访问权限。
 
-同级目录开发时，宿主可用 Go workspace 同时加载这两个模块，也可在宿主 go.mod 中按实际相对目录引用。下面的示例假定宿主位于 Ai_Agent/grade-business，独立服务与 Ai_Agent 同级。
+同级目录开发时，宿主可用 Go workspace 同时加载这两个模块，也可在宿主 go.mod 中按实际相对目录引用。下面的示例假设两个仓库位于同一目录下。
 
 ```go
 require dbfilingreviewer v0.0.0
-replace dbfilingreviewer => ../../DBFilingReviewer
+replace dbfilingreviewer => ../DBFilingReviewer
 ```
 
 跨仓构建时可让宿主的构建环境提供固定版本的模块目录，或直接按 HTTP 协议调用。仅运行已编译的服务时两个仓库不必位于同一台主机。两端共用审核服务凭据，模型密钥只保存在审核服务端。客户端只允许回环 HTTP 和 HTTPS，禁止重定向，审核请求不会自动重试。若出现 429，可通过 `errors.As` 取出 `*client.HTTPError` 的 Status 和 RetryAfter，结合队列和幂等策略处理。
@@ -79,17 +79,17 @@ replace dbfilingreviewer => ../../DBFilingReviewer
 
 ```sh
 export REVIEW_URL=http://127.0.0.1:18446
-go run ./examples/host -level 2 备案表.doc 定级报告.docx
+go run ./examples/host -level 2 form.doc report.docx
 ```
 
 宿主创建 `client.New` 后可复用客户端，使用 `Ready(ctx)` 检查就绪，再调用 `Audit(ctx, req)`。每次请求的 `v1.Attachment.Body` 由宿主打开和关闭，文件名只传基本名称。示例使用固定的合成附件标识，实际对接须换成当前案件的真实附件 ID。结果的 `RawJSON` 用于宿主存档和版本比对，类型化字段供后端查询。对下一版设置 `req.Previous = snapshot.Previous()` 可保留完整的比对依据。宿主需自行区分案件及材料版本，不得跨案件复用。
 
 ### 全面审核
 
-在 manifest 中增加 `"reviewProfile":"comprehensive"`，Go 客户端使用 `v1.Comprehensive`。省略时沿用原审核流程，不发起跨章复核。`level` 只表示材料中的保护等级。宿主生成同版缓存键时还要纳入 reviewProfile、附件身份和外发授权，以免把普通审核快照当作全面审核结果。
+在 manifest 中增加 `"reviewProfile":"comprehensive"`，Go 客户端使用 `v1.Comprehensive`。省略时沿用原审核流程，不发起跨章复核。`level` 只表示材料中填写的分级值。宿主生成同版缓存键时还要纳入 reviewProfile、附件身份和外发授权，以免把普通审核快照当作全面审核结果。
 
-- 先运行本地规则、语义及授权的视觉核验，保留正式缺陷。个人信息处理事实、跨材料声明冲突和定级论证分开核对。按同一对象对照表六和 R04 的类别、级别与主存储地点。拓扑核对区分设备名称、实例编号、数量、分区和连接关系。
-- 已授权文本且服务已配置模型时，才追加最多 4 窗跨章核验，共享单案调用与用量上限，阶段最长 15 秒。每窗正文最多 3500 字，每个对象计划检查 10 组业务、数据、安全职责、服务影响和定级关系，优先检查首轮仍存疑的章节。找不到两侧连续原句时保留限制说明。二次语义核对只提供线索，不得撤销确定性缺陷。
+- 先运行本地规则、语义及授权的视觉核验，保留正式缺陷。个人信息处理事实、跨材料声明冲突和分级依据分开核对。按同一对象对照数据表和报告 R04 的类别、级别与主存储地点。拓扑核对区分设备名称、实例编号、数量、分区和连接关系。
+- 已授权文本且服务已配置模型时，才追加最多 4 窗跨章核验，共享单案调用与用量上限，阶段最长 15 秒。每窗正文最多 3500 字，每个对象计划检查 10 组业务、数据、安全职责、服务影响和分级关系，优先检查首轮仍存疑的章节。找不到两侧连续原句时保留限制说明。二次语义核对只提供线索，不得撤销确定性缺陷。
 - 顶层 `comprehensive` 和 `coverage.comprehensive` 表示同一次终审。published 表示明细已参与发布。跨章计划数、已核对和存疑数分别取 relationTotal、relationChecked、relationPending，未执行部分不计入通过。
 - `comprehensive.items` 提供逐项定位。reviewed 和 unresolved 分别为明细条数和待核明细数，不能与正式问题数相加。secondaryCalls 已包含在总 calls 中。未配对、授权不足、预算耗尽或回执未验证时，查看 `comprehensive.status` 和 `limitations`。complete 表示该流程执行完成，仍应检查结论，不代表材料合格。
 - `reviewKind` 区分材料待核、外部待查与技术未完成。优先使用 `citationPreview` 的原件证据和待核位置展示至多四个定位入口，完整出处保存在结论的 `evidence` 与 `reviewLocations` 中。
@@ -97,10 +97,10 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 
 ### 证据和待核的判读
 
-- 回执协议 v31 在 `coverage.comprehensive.materialNotice` 说明缺件或配对歧义，按原件范围保留对应的材料待核项。仅有备案表时报告文字复核为 `skipped`。有报告但关闭文字审核时为 `disabled`，须明确展示未启用。两种状态均不代表报告审核通过。使用 `coverage.resumeEligible` 判断同版技术补审，旧批次可缺省。本次镜像开启文字质量审核，启动和健康探针仍不发起推理。
-- 语义包返回格式无效等可恢复错误即使按检查点保留为待核，也会写入同版续审许可；平台在尝试上限内自动补审，达上限后仍可继续未完成的审核。已有检查点级模型缺口时不再追加无位置的泛化模型卡片。保护等级的四个语义缺口卡片分别以“业务信息侵害客体论证”“业务信息侵害程度”“系统服务侵害客体论证”“系统服务侵害程度”区分，不再共用“安全保护等级”标题。
+- 回执协议 v31 在 `coverage.comprehensive.materialNotice` 说明缺件或配对歧义，按原件范围保留对应的材料待核项。仅有表单时报告文字复核为 `skipped`。有报告但关闭文字审核时为 `disabled`，须明确展示未启用。两种状态均不代表报告审核通过。使用 `coverage.resumeEligible` 判断同版技术补审，旧批次可缺省。本次镜像开启文字质量审核，启动和健康探针仍不发起推理。
+- 语义响应格式异常时，系统会标明受影响的检查点，并为可恢复的错误保留续审资格。平台达到自动补审上限后，仍可继续未完成的审核。业务信息和系统服务各自区分影响对象与影响程度，共四个检查点。已有明确位置时不再生成笼统的重复提示。
 - 跨章复核回包先经统一 JSON 清洗（BOM、代码围栏、裸引号），解析失败时记录 invalid 与脱敏失败分类，并把该窗口全部关系登记为同轮可补审一次；重试提示明确只返回 reviews 数组的 JSON 对象。
-- 定级报告 R04 的数据清单支持系统名前缀。数据名可以包含“推广计划”，分级声明可以只写括号前的主类名。主存储位置缺证时，同一原因的待核项合并展示并保留原件位置。
+- 报告 R04 的数据清单支持系统名前缀。数据名可以包含“生产计划”，分级声明可以只写括号前的主类名。主存储位置缺证时，同一原因的待核项合并展示并保留原件位置。
 - [审核问题台账](docs/review-issue-ledger-20261216.md)按对象、检查点、原因和证据归并待核结论。只有覆盖缺口中存在对应的技术问题时，待核才会标为 `technical`。
 - 相同意见和引文的文字质量问题在 `mergeQualityFindings` 汇总时合并，保留所有位置。不同错词分别展示。发布时由 `presentReviewReason` 去除内部模型提示前缀。
 - 回执协议 v30 统一基础审核和跨章复核的引文定位。排版差异只在指定来源唯一命中时恢复原句，保留数字、否定词和勾选状态。跨章首轮优先，剩余预算内仅对未定位的关系补审一次，沿用每轮四次请求和十五秒上限。未取得有效引文仍记录具体原因并允许续审，已验收的业务存疑单独保留。
@@ -109,22 +109,22 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 - 跨章复核在同一对象和完整窗口内补证。R03 只说明数据库互联时，由同一报告 R10 的唯一服务人群陈述补充 R02 边界，入口归属仍待核。业务信息仅在清单和后果原句都可定位时展示名称差异，名称差异本身不判缺陷。
 - 同源互联和存储摘要仅在主卡唯一时归并。重审须验证两批的原文及范围，保留人工意见、独立疑点和缺失回执。
 - 回执协议 v27 将有双侧定位的互联分歧保留为一项待核，避免同一事实又被标为通过。可比较的候选材料不一定能相互补证。表六的责任分工与表二的服务对象需要核实身份、责任单位和时点，才可作为报告的补充依据。
-- R02 明确定级范围、R03 明确服务人群，但未说明入口时，按已取证的口径差异发待核卡。同一报告 R10 有唯一使用者原句时附上第三处定位。跨章引文失效、窗口截断或缺回执仍记录未完成。历史名称提醒仅在本批保留同源实值差异时合并。
+- R02 明确审核范围、R03 明确服务人群，但未说明入口时，按已取证的口径差异发待核卡。同一报告 R10 有唯一使用者原句时附上第三处定位。跨章引文失效、窗口截断或缺回执仍记录未完成。历史名称提醒仅在本批保留同源实值差异时合并。
 - 拓扑分区核验同时比较网络名与括号中的平台或架构。按分区简称确认成员时，要求同句明确归属和匹配的实例编号。同类设备的不同叫法无法单独证明设备实例相同。
 
 - 回执协议 v26 按两侧材料、位置、格位和引文核对同一事实。同项有待核或缺陷时不再同时显示通过。仅由同一名称差异引起的归属提醒并入实值卡，其他材料和独立问题分开保留。未声明投运日期的可读报告单独判断日期适用性。
 - 跨章的客体与后果可取自同段独立原句。错引损害程度时，只有同窗同分项四项依据通过验收才允许补入后果，保留人工复核。拓扑图设备名称归并后保留原图回执，归属核对区分网络限定词、服务器编号和用途。
 
-- 主管人员姓名只按同一定级对象的原件比对。该姓名匹配前提已改为可版本化的 AuditPolicy（默认职责口径不变；可用 FILING_AUDIT_POLICY_JSON 配置 responsibilityNameMatchRequired=false 关闭姓名不同判缺陷，需业务确认后再变更）。报告 R05 明确的负责人或主管人与表一 06 单位负责人、08 网络安全责任部门联系人、10 数据安全管理部门联系人任一人同名即通过。保留匹配姓名和报告原句的两处定位。已填姓名均明确不同时提示差异，姓名读不清、归属有歧义时待核。表一 06 无需另证分管职责，表六数据安全负责人不能代替这三栏。
+- 仅在同一对象内核对主管人员姓名。报告 R05 中的负责人或主管人与表一第 06、08、10 栏任一已填姓名一致即可通过，并保留两处原文位置。姓名均明确但无一匹配时提示差异，文字不清或归属有歧义时保留待核。其他表格中的联系人不能替代这三栏。判定条件见[审核策略](docs/audit-policy-20261216.md)。
 
 - 回执协议 v24 的文字质量意见按原件位置去重后完整保留。未完成的范围见 `coverage.quality.unfinishedRanges`。超长单句交由人工核对，可补审的技术中断标记 `retryable`。跨章按对象和窗口复用已验收的证据，章节缺失仍标记为部分完成。解析协议 v3 忽略 DOCX 当前修订已删除的行和单元格，同步适用于取证、图像及定位。
 - 独立服务需要续审时，由宿主为每案每版生成高熵随机 `manifest.resumeKey`，使用 32 至 128 个 URL 安全字符。同版且同原件、授权、名录和模型档案时复用已完成的核验。省略该字段保留独立审核行为，`previous` 仍仅用于比较。占用或同键异版返回 409，满载返回 429。默认内存存储最多 8 案、每案 256 条且不超过 4 MiB，空闲 10 分钟后过期；`REVIEW_CACHE_DIR` 使用 AES-256-GCM 加密检查点、flock 文件锁与同目录 `os.Rename` 原子替换，挂载同一私有共享卷的实例可在 24 小时 TTL 内跨重启/跨实例续审；设置 `REVIEW_REDIS_URL` 后改用 Redis `SET NX` 占用锁（进程崩溃后 1 小时租约自动释放）、异版 409 与 24 小时 TTL 的加密快照，支持无状态水平扩展。未配置持久化存储时重启、切换实例、超限或到期后可能重新请求并计费。客户端不会自动重发。
 - 官方目录查询在 5 秒总期限内对瞬态故障最多重试一次。查看 `catalogFailures` 可区分网络、鉴权、限流、服务和回包问题。未发出推理的目录故障不计入推理次数或 token，仍保留未审范围。
 
-- 报告的投运日按实际投运字段或明确的投运事件取证。建设日期、计划日期和定级日期各自核对。报告中的日期提取成功后，跨材料核对仍由同一对象的双边证据决定。
+- 报告的投运日按实际投运字段或明确的投运事件取证。建设日期、计划日期和分级日期各自核对。报告中的日期提取成功后，跨材料核对仍由同一对象的双边证据决定。
 - 模型返回了检查项但引文无法核实，保留字段级缺口。表一行业归属缺证时，唯一可定位的勾选项用于导航。同一位置、同一原因的本地与语义待核合成一张卡，勾选事实不能证明行业归属。
 - 拓扑图的分区、边界、部署、连线分别验收。完整报告四个维度且至少一项有可验证引文时，其余维度可以明确填不可读。调用回执有效仍可能有待核项。逐设备名称和数量须分别核对，按图像及设备范围结清。
-- 回执协议 v23 下，文字包 B 连续摘取同一对象 R01 的定级责任、主管部门和运维分工，联读 R05 的日常职责。证据相互印证时无需重复写出“网络管理”。单一头衔、责任冲突或缺证仍待核。部署地点单独回查 R02 实填分句，排除否定和计划部署。待核描述用一句话指出位置和差异，原文证据单独保留。历史结果不回写，重新预审按新协议取证。
+- 回执协议 v23 下，文字包 B 连续摘取同一对象 R01 的分级职责、主管部门和运维分工，联读 R05 的日常职责。证据相互印证时无需重复写出“网络管理”。单一头衔、责任冲突或缺证仍待核。部署地点单独回查 R02 实填分句，排除否定和计划部署。待核描述用一句话指出位置和差异，原文证据单独保留。历史结果不回写，重新预审按新协议取证。
 - 文字包 B 按表四实际适用的分支取证。仅有图题、云角色或不相关的引文时保留待核。同一报告的区域名称出现“公众服务区”和“公共服务区”异写时提示核对两处原文。
 - 拓扑回执 v22 区分设备、应用、平台、数据库、用户、组合框与区域。图内编号仅用于解析实例，不能据此推算台数。用户所在位置、边界设备靠近某区均不能证明部署归属。连线区分箭头、无向、经由、互通及框端点，仍可读取旧版端点对。可选的框和触点坐标按图宽高归一化至 0–1000。仅在模型标明直线并提供触点时检查空白断点，像素本身不能确认连线。
 - 同一报告 R02 内的明确部署原句可逐对补证，保留每处依据。经由某设备交换数据不能证明已隔离。互通和归属分别核对，并列访问目标不能互相推导出连线。模型声称冲突仍须检查双方对应的事实。
@@ -157,7 +157,7 @@ go run ./scripts/platformsync -platform "$PLATFORM_DIR"
 
 正式提示词和规则文本位于 `internal/filingaudit/prompts/`，经 `go:embed` 内嵌进二进制；修改后直接跑审核回归并重新生成平台只读契约。`scripts/platformsync` 核对两仓共享辅助实现：`wordtext`、`creditcode`、`geoarea`、`localwork` 必须归一模块路径后逐字节一致，`privacy`、`filingpolicy`、`reportextract` 只允许 `scripts/platformsync/main.go` 中已登记的已知分叉，新增分叉会失败。`PLATFORM_DIR` 指向 `DBReviewerWeb` 仓库根目录。CI 在公开主系统 main 上执行同一检查。
 
-评测目录的每个 case_* 需要备案表.docx、定级报告.docx、expected.json。默认离线评测，不会把未执行的模型项算作已通过。材料、密钥和评测输出留在私有工作目录。批量评测入口只允许显式授权的合成文本出站。
+[评测指南](tests/FILING_AUDIT_EVALUATION.md)介绍了样本准备和评分方法。每个 `case_*` 目录需要两份 DOCX 和 `expected.json`。请保留[生成器](scripts/benchmark/docx_patcher.py)中 `OUTPUT_NAMES` 指定的文件名。上面的 `form.docx` 和 `report.docx` 仅用于接口示例。默认离线评测，不会把未执行的模型项算作已通过。材料、密钥和评测输出留在私有工作目录。批量评测入口只允许显式授权的合成文本出站。
 
 ## 构建和发布边界
 

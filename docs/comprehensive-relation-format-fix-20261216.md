@@ -2,11 +2,11 @@
 
 ## 现场
 
-批次 `473a9e32-cad7-4166-a1f5-7fff8107aea4`（备案 `8655ab5c-ae50-43aa-8a88-3e916127a03f`）：
+一次跨章复核中，所有语义包均已通过校验，但仍有两组关系未完成。
 
 - 状态 succeeded，但 completedWithGaps=true，32 张终审卡片：明确缺陷 2、建议关注 4、待核实 26（材料待核 23、外部待查 2、技术未完成 1）。
 - 上一轮的语义包 D 格式错误已恢复：A–E 五包 validation 全部 valid，protection_level checked；fallbackReason 为“自动补审后仍有技术缺项，已保留有效结论。”，resumeEligible=true，resumeWaitDurationMs=47,940。
-- 查看原因只剩：`业务信息等级与最终结论、系统服务等级与最终结论 · 跨章复核响应无法解析。`
+- 剩余提示来自业务信息、系统服务与最终结论的两组比对。两组响应均无法解析。
 - `relationTotal=10 / relationChecked=6 / relationPending=2`，另有 2 组未完成（business_grade R09→R14、service_grade R13→R14）；`relationRetryable=true`。
 - stage-detail：4 次 comprehensive 请求（首次 3619/1323，后续 3 次均 1895/240），outcome=success 但 validation 为空（complete 时未传 validate）。调用正文未留存，无法确认原始坏点。
 - 根因：`comprehensive_relations.go` 的 `relationWindow.verify` 直接 `json.Unmarshal(raw, &reply)`，不清洗代码围栏/裸引号，也不把解析失败登记为可补审的 failure；错误只写成一句限制。平台只能整轮自动重试，重复得到同样结果。

@@ -16,11 +16,11 @@ ls internal/filingaudit/prompts/   # 29 个 .txt，按原变量名的小写下�
 - `classificationReportReviewPrompt` 通过新增的 `promptTextValue` 读内嵌文本，仍只投影 14 行章节标题（生成的平台文件不需要模型指令）；
 - 其他被投影路径引用的内嵌提示词（当前是 `filingIndustrySelectionRule`）按文本恢复成原样的 `const` 字面量，避免把 `//go:embed` 带进平台生成文件。
 
-验证：在本地 main `a2e6690` 树上重新生成，与主系统 `internal/filingcontract/view_gen.go` **逐字节一致**（3,572 行）。提交前 rebase 到内网 main `c1d84f7` 后，在 `c1d84f7` 基线与本分支分别生成 hostcontract，输出逐字节相同，说明抽离未改变契约；与本地主系统 `view_gen.go` 的差异只有内网 main 已带入的 v31 字段 `MaterialNotice`、`ResumeEligible` 两行，与本次改动无关。主系统同步生成文件即可。
+验证：在本地 main `a2e6690` 树上重新生成，与主系统 `internal/filingcontract/view_gen.go` **逐字节一致**（3,572 行）。提交前 rebase 到历史主线 `c1d84f7` 后，在 `c1d84f7` 基线与本分支分别生成 hostcontract，输出逐字节相同，说明抽离未改变契约；与本地主系统 `view_gen.go` 的差异只有历史主线 已带入的 v31 字段 `MaterialNotice`、`ResumeEligible` 两行，与本次改动无关。主系统同步生成文件即可。
 
 ## 二、跨仓重复实现的一致性检查
 
-此前主系统 `grade-business/internal` 与本仓库同名共享辅助包存在复制：
+此前主系统的 `internal` 目录 与本仓库同名共享辅助包存在复制：
 
 | 包 | 归一化模块路径后的现状 | 是否严格检查 |
 | --- | --- | --- |
@@ -33,14 +33,14 @@ ls internal/filingaudit/prompts/   # 29 个 .txt，按原变量名的小写下�
 新增命令 `scripts/platformsync`（含测试）：
 
 ```sh
-go run ./scripts/platformsync -platform /path/to/Ai_Agent/grade-business
-# 也可只设置 PLATFORM_DIR；不传时默认尝试 ../Ai_Agent/grade-business
+go run ./scripts/platformsync -platform "$PLATFORM_DIR"
+# PLATFORM_DIR 指向平台仓库根目录。
 ```
 
 检查逻辑：
 - 对严格包：两边生产 `.go` 文件集合必须一致；把本仓库里的 `dbfilingreviewer/` 前缀归一为 `grade-business/` 后逐字节比较。
 - 对 watched 包：共有文件若不一致，必须在 `scripts/platformsync/main.go` 的 `allowedDrift` 中登记（当前 3 项：`privacy/numbers.go`、`filingpolicy/policy.go`、`reportextract/pdf.go`）；新出现的分叉直接失败；只在一侧存在的文件不比较。
-- 当前本机对 `/Users/yglf/GOPATH/src/Ai_Agent/grade-business` 运行通过。
+- 当时使用平台对应版本的源码完成了本地比对。
 - 已把该检查加进 `.github/workflows/ci.yml` 的 verify 任务（浅克隆/稀疏检出公开主系统仓库后运行）；README 的“维护和回归”也补了命令与说明。
 
 **已知边界**：`allowedDrift` 是按文件名登记，不是按内容哈希；这三个已登记文件以后继续变化不会触发失败（需 code review 关注）。本次没有直接合并两个仓库的同名包，以避免改动平台侧（不在本仓库工作区）和引入跨模块发布耦合。下一步若要把这 3 个分叉也收口，应把 privacy 的脱敏/加密拆成共享小模块，或把审核侧只需要的那部分函数收敛成真正的共享源。
@@ -50,7 +50,7 @@ go run ./scripts/platformsync -platform /path/to/Ai_Agent/grade-business
 - `go build ./...`、`go vet ./...`、`go test ./...` 全部通过（含新增 4 个测试函数）。
 - `gofmt -l` 干净。
 - 重新生成平台 `filingcontract` 与现有 `view_gen.go` 完全一致；`scripts/platformsync` 本机通过；未改主系统仓库文件。
-- 相对内网 main `c1d84f7` 的改动（含前两份报告）：57 个文件、+1211/−522 行（随后 docs 复验更新另计）；新增 `internal/filingaudit/prompts/`（29 个文件）、`conclusion_placeholder_pending*.go`、`scripts/platformsync/` 与 `docs/` 三份记录。已提交为分支 `codex/filing-audit-governance-1216` 上的 4 个 commit，rebase 后重新通过 build/vet/test、hostcontract 对比与 platformsync 检查。
+- 这一轮共改动 57 个文件，包括提示词、重复待核用例、共享实现检查和技术说明。合入基线后重新完成构建、静态检查、测试、契约比对和共享实现检查。
 
 ## 后续建议（按收益/成本）
 
