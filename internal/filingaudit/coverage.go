@@ -20,6 +20,7 @@ type Coverage struct {
 	VisionSkipReason string                 `json:"visionSkipReason,omitempty"`
 	Quality          *QualityReview         `json:"quality,omitempty"`
 	Conclusions      []AuditConclusion      `json:"conclusions"`
+	ExecutiveSummary *ExecutiveSummary      `json:"executiveSummary,omitempty"`
 	FixedConclusions []AuditConclusion      `json:"fixedConclusions,omitempty"`
 	ConclusionDiff   *ConclusionDiff        `json:"conclusionDiff,omitempty"`
 	WindowLedger     []WindowReviewCoverage `json:"windowLedger,omitempty"`

@@ -9,6 +9,22 @@ import (
 	"strings"
 )
 
+// ExecutiveSummary 汇总当前终审结论及覆盖限制，不代表人工审批结果。
+type ExecutiveSummary struct {
+	RiskLevel          string             `json:"riskLevel"`
+	Headline           string             `json:"headline"`
+	TopFocus           []SummaryFocusItem `json:"topFocus"`
+	RoutineManualCount int                `json:"routineManualCount"`
+}
+
+// SummaryFocusItem 通过终审结论标识和可选原件出处定位需要优先核对的问题。
+type SummaryFocusItem struct {
+	Title        string    `json:"title"`
+	Description  string    `json:"description"`
+	ConclusionID string    `json:"conclusionId"`
+	EvidenceRef  *Evidence `json:"evidenceRef,omitempty"`
+}
+
 // AuditConclusion 保存跨规则、子项、覆盖缺口和质量意见的只读统一结论。
 type AuditConclusion struct {
 	checkpointScope     string
@@ -27,6 +43,7 @@ type AuditConclusion struct {
 	Title              string                `json:"title"`
 	Conclusion         string                `json:"conclusion"`
 	ReviewKind         string                `json:"reviewKind,omitempty"`
+	ReviewCategory     string                `json:"reviewCategory,omitempty"`
 	Change             string                `json:"change,omitempty"`
 	PreviousConclusion string                `json:"previousConclusion,omitempty"`
 	Reason             string                `json:"reason"`
@@ -75,13 +92,28 @@ func BuildAuditConclusions(coverage *Coverage, issues []Issue, docs ...Document)
 	return buildAuditConclusions(coverage, issues, nil, docs)
 }
 
-// buildAuditConclusions 用途 按具体检查事项和同源证据归并卡片，生成原件查阅入口。
+// buildAuditConclusions 用途 归并终审卡片，按最终覆盖和核验去向生成本批风险摘要。
 // 参数 coverage、issues、checks 为终审覆盖、问题和规则回执，docs 为本批原件。
 // 返回值 按规则顺序发布的统一结论。
 func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, docs []Document) []AuditConclusion {
 	if coverage == nil {
 		return nil
 	}
+	coverage.Conclusions = collectAuditConclusions(coverage, issues, checks, docs)
+	// 普通审核的缺口仍用于原始回执比对，仅在副本上分类，保留已结算的原始记录。
+	projection := *coverage
+	projection.Gaps = slices.Clone(coverage.Gaps)
+	projection.classifyReviewGaps(semanticObjects(docs)...)
+	projection.RefreshExecutiveSummary()
+	coverage.Conclusions = projection.Conclusions
+	coverage.ExecutiveSummary = projection.ExecutiveSummary
+	return coverage.Conclusions
+}
+
+// collectAuditConclusions 用途 归并并排序同源卡片，供常规发布、全面审核和单图补审统一使用。
+// 参数 coverage 为覆盖账本，issues 为问题，checks 为规则回执，docs 为本次原件。
+// 返回值 已定位的卡片，由发布方在整案范围确定后分流待核并生成摘要。
+func collectAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, docs []Document) []AuditConclusion {
 	// 发布前最后再结清一次：后续的规则执行缺口、窗口缺口可能晚于语义回执生成。
 	settleTerminalCoverage(coverage, checks, docs)
 	removeSemanticPassedFieldPlaceholders(coverage)
@@ -294,6 +326,9 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 				actual:   normalizedEvidenceText(firstNonEmpty(item.finding.Actual, item.finding.Wrong)),
 				expected: normalizedEvidenceText(firstNonEmpty(item.finding.Expected, item.finding.Correct))}}
 		finding.owner = owners.owner(append(slices.Clone(finding.Evidence), item.target), finding.checkpointScope, "")
+		if item.Status == "execution_failed" {
+			finding.Blocker = "execution"
+		}
 		finding.unlocated = finding.Conclusion == "pending" && unlocatedConclusionReason(reason) &&
 			!slices.ContainsFunc(finding.Evidence, hasPlaceholderSourceLocation)
 		markConflict(&finding)
@@ -390,6 +425,128 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 		return auditConclusionRank(result[left].Conclusion) < auditConclusionRank(result[right].Conclusion)
 	})
 	return result
+}
+
+const routineManualCategory = "routine_manual"
+
+// routineManual 用途 只允许单一规则、无冲突的线下用章或历史累计待核进入常规确认。
+// 参数 gaps 为已分类的原始缺口，用于识别未能绑定到唯一范围的技术异常。
+// 返回值 需要逐项核实、缺少明确检查点或未完成执行时为假。
+func (card AuditConclusion) routineManual(gaps []CoverageGap) bool {
+	if card.Conclusion != "pending" || card.ReviewKind != "material" && card.ReviewKind != "external" ||
+		card.Conflict != "" || card.qualityFactConflict || card.tableFact.kind == contradictoryEvidenceFinding ||
+		card.Blocker == "execution" || card.Blocker == "object" || len(card.RuleIDs) != 1 {
+		return false
+	}
+	rule := card.RuleIDs[0]
+	seal := rule == "seals" && (card.CheckKey == "filing_cover_seal" || card.CheckKey == "report_seal")
+	history := rule == "object_number" &&
+		(card.CheckKey == filingTotalCount || card.CheckKey == directoryAuditHistoryField)
+	if !seal && !history {
+		return false
+	}
+	// 缺少范围不能改变旧版 reviewKind，也不能据此放宽为可批量核实。
+	return !slices.ContainsFunc(gaps, func(gap CoverageGap) bool {
+		if gap.ReviewKind != "technical" || gap.SubcheckRuleID != rule || gap.SubcheckKey != card.CheckKey {
+			return false
+		}
+		return gap.SubcheckScopeKey == "" || card.ScopeKey == "" || gap.SubcheckScopeKey == card.checkpointScope
+	})
+}
+
+// RefreshExecutiveSummary 用途 从已发布卡片和覆盖状态重算摘要，原件补审后沿用其余卡片的核验去向。
+// 参数 无，接收者为整批终审覆盖记录。
+// 返回值 无，写回本批摘要，保留原结论及顺序。
+func (coverage *Coverage) RefreshExecutiveSummary() {
+	summary := &ExecutiveSummary{TopFocus: make([]SummaryFocusItem, 0, 3)}
+	defects, review := 0, 0
+	// 同级沿用发布顺序，跨域时明确缺陷优先于回执冲突，常规线下项单独计数。
+	for _, kind := range []string{"defect", "conflict", "pending", "attention"} {
+		for i := range coverage.Conclusions {
+			card := &coverage.Conclusions[i]
+			if card.Conclusion != kind {
+				continue
+			}
+			if kind == "pending" && card.ReviewCategory == routineManualCategory {
+				summary.RoutineManualCount++
+				continue
+			}
+			if kind == "defect" {
+				defects++
+			} else {
+				review++
+			}
+			if card.ID != "" && len(summary.TopFocus) < 3 {
+				summary.TopFocus = append(summary.TopFocus, card.summaryFocus())
+			}
+		}
+	}
+	quality, detail := coverage.Quality, coverage.Comprehensive
+	incomplete := coverage.hasUnfinishedBaseReview() || coverage.VisionSkipReason != "" ||
+		len(coverage.ReadGaps) > 0 || len(coverage.ContractGaps) > 0 ||
+		detail != nil && detail.Status != "complete" ||
+		quality != nil && (quality.Status != "complete" && quality.Status != "skipped" ||
+			len(quality.UnfinishedRanges) > 0)
+	summary.assessRisk(defects, review, incomplete)
+	coverage.ExecutiveSummary = summary
+}
+
+// assessRisk 用途 区分明确缺陷、待核风险及仅需常规确认的情况，保留未覆盖提示。
+// 参数 defects 为明确缺陷数，review 为其他重点数，incomplete 表示有核验未完成。
+// 返回值 无，写入风险等级和一句话结论。
+func (summary *ExecutiveSummary) assessRisk(defects, review int, incomplete bool) {
+	switch {
+	case defects > 0:
+		summary.RiskLevel = "high_risk"
+		summary.Headline = "发现 " + strconv.Itoa(defects) + " 项明确缺陷，建议核实后退回补正。"
+		if incomplete {
+			summary.Headline = "发现 " + strconv.Itoa(defects) + " 项明确缺陷，另有部分核验尚未完成，建议核实后退回补正。"
+		}
+	case incomplete:
+		summary.RiskLevel = "medium_risk"
+		summary.Headline = "部分核验尚未完成，请补充核验后再判断。"
+	case review > 0:
+		summary.RiskLevel = "medium_risk"
+		summary.Headline = "有 " + strconv.Itoa(review) + " 项需重点复核，请对照原件确认。"
+	case summary.RoutineManualCount > 0:
+		summary.RiskLevel = "low_risk"
+		summary.Headline = "未发现明确缺陷，仍需人工核实 " + strconv.Itoa(summary.RoutineManualCount) + " 项常规事项。"
+	default:
+		summary.RiskLevel = "low_risk"
+		summary.Headline = "材料基本规范，本次审核范围内未发现需处理的问题。"
+	}
+}
+
+// summaryFocus 用途 从终审卡提取简短说明，优先复用卡片预览中可查阅的原件出处。
+// 参数 无，接收者为需要优先核对的终审卡。
+// 返回值 同一结论的跳转标识及可选原件引用，无可用出处时只保留结论入口。
+func (card *AuditConclusion) summaryFocus() SummaryFocusItem {
+	title := card.Title
+	if title == "" || title == card.CheckKey {
+		ruleTitle := auditConclusionRuleTitles[auditConclusionRule(*card)]
+		title = firstNonEmpty(ruleTitle, card.DomainLabel, "审核事项")
+	}
+	focus := SummaryFocusItem{
+		Title: boundedEvidenceQuote(title, 50), ConclusionID: card.ID,
+		Description: boundedEvidenceQuote(firstNonEmpty(card.Conflict, card.Reason, title), 120),
+	}
+	evidence, locations := card.Evidence, card.ReviewLocations
+	if card.CitationPreview != nil {
+		evidence, locations = card.CitationPreview.Evidence, card.CitationPreview.ReviewLocations
+	}
+	for _, ref := range evidence {
+		if hasPlaceholderSourceLocation(ref) || ref.AttachmentID != "" && ref.HasDirectQuote() {
+			focus.EvidenceRef = &ref
+			return focus
+		}
+	}
+	for _, location := range locations {
+		if hasPlaceholderSourceLocation(location.Evidence) {
+			focus.EvidenceRef = &location.Evidence
+			break
+		}
+	}
+	return focus
 }
 
 func auditConclusionRank(kind string) int {

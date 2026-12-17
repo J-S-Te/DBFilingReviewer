@@ -16,22 +16,32 @@ func (coverage *Coverage) classifyReviewGaps(objects ...semanticObject) bool {
 			unpaired[fieldSubcheckScope(doc, "")] = doc.Kind
 		}
 	}
-	incomplete := coverage.Status == "unknown" || coverage.Status != "complete" && len(coverage.Gaps) == 0
-	for _, rule := range coverage.RuleExecutions {
-		if rule.Status == "execution_failed" {
-			incomplete = true
-		}
-	}
 	for i := range coverage.Gaps {
 		gap := &coverage.Gaps[i]
 		gap.ReviewKind = gap.reviewKind(coverage.Subchecks)
 		if kind, found := unpaired[gap.SubcheckScopeKey]; found && gap.needsCounterpart(kind) {
 			gap.ReviewKind = "material"
 		}
-		incomplete = incomplete || gap.ReviewKind == "technical"
 	}
 	coverage.routePendingCards()
-	return incomplete
+	return coverage.hasUnfinishedBaseReview()
+}
+
+// hasUnfinishedBaseReview 用途 统一判断基础核验是否有执行缺口，避免将业务待核当成技术失败。
+// 参数 无，接收者为已完成缺口分流的覆盖记录，旧回执可能缺少分流信息。
+// 返回值 规则失败、存在技术或未分类缺口、覆盖状态不明时为真。
+func (coverage *Coverage) hasUnfinishedBaseReview() bool {
+	if coverage.Status == "unknown" || coverage.Status != "complete" && len(coverage.Gaps) == 0 {
+		return true
+	}
+	for _, rule := range coverage.RuleExecutions {
+		if rule.Status == "execution_failed" {
+			return true
+		}
+	}
+	return slices.ContainsFunc(coverage.Gaps, func(gap CoverageGap) bool {
+		return gap.ReviewKind == "" || gap.ReviewKind == "technical"
+	})
 }
 
 // needsCounterpart 用途 仅把已知依赖另一份材料的字段归为缺件，不能覆盖同案技术失败。

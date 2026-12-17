@@ -117,6 +117,7 @@ func (ledger *reviewIssueLedger) routePendingKinds(gaps []CoverageGap) {
 	for i := range ledger.items {
 		card := &ledger.items[i]
 		card.ReviewKind = ""
+		card.ReviewCategory = ""
 		if card.Conclusion != "pending" {
 			continue
 		}
@@ -129,6 +130,9 @@ func (ledger *reviewIssueLedger) routePendingKinds(gaps []CoverageGap) {
 		if card.ReviewKind == "" {
 			// 没有技术缺口登记，不能把普通待核（如缺少可配对日期）显示成模型执行失败。
 			card.ReviewKind = "material"
+		}
+		if card.routineManual(gaps) {
+			card.ReviewCategory = routineManualCategory
 		}
 	}
 }

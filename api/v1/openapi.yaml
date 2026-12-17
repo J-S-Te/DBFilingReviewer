@@ -401,6 +401,7 @@ components:
                       retryable: {type: boolean, default: false}
             resumeEligible: {type: boolean, description: 当前批次是否有可恢复的技术中断，旧回执可缺省}
             conclusions: {type: array, nullable: true, items: {$ref: '#/components/schemas/Conclusion'}}
+            executiveSummary: {$ref: '#/components/schemas/ExecutiveSummary'}
             fixedConclusions: {type: array, items: {$ref: '#/components/schemas/Conclusion'}}
             conclusionDiff: {type: object}
             comprehensive: {$ref: '#/components/schemas/ComprehensiveReview'}
@@ -432,6 +433,26 @@ components:
               status: {type: string, enum: [checked, defect, pending, attention]}
               message: {type: string}
               evidence: {type: array, maxItems: 4, items: {$ref: '#/components/schemas/Evidence'}}
+    ExecutiveSummary:
+      type: object
+      description: 当前终审结论的风险提示，旧回执和在途批次可缺省，不代表人工审批结果。
+      required: [riskLevel, headline, topFocus, routineManualCount]
+      properties:
+        riskLevel: {type: string, enum: [high_risk, medium_risk, low_risk]}
+        headline: {type: string}
+        topFocus:
+          type: array
+          maxItems: 3
+          items: {$ref: '#/components/schemas/SummaryFocusItem'}
+        routineManualCount: {type: integer, minimum: 0}
+    SummaryFocusItem:
+      type: object
+      required: [title, description, conclusionId]
+      properties:
+        title: {type: string}
+        description: {type: string}
+        conclusionId: {type: string, description: 当前 coverage.conclusions 中的结论标识}
+        evidenceRef: {$ref: '#/components/schemas/Evidence'}
     Conclusion:
       type: object
       properties:
@@ -440,6 +461,10 @@ components:
         ruleIds: {type: array, items: {type: string}}
         conclusion: {type: string}
         reviewKind: {type: string, enum: [material, external, technical]}
+        reviewCategory:
+          type: string
+          enum: [routine_manual]
+          description: 仅标记可按常规流程人工核实的线下用章或历史累计待核项，缺省时逐项核实。
         reviewLocations: {type: array, items: {$ref: '#/components/schemas/ReviewLocation'}}
         citationPreview:
           type: object

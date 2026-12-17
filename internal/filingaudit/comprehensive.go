@@ -291,6 +291,7 @@ func (r *ComprehensiveReview) Publish(docs []Document, coverage *Coverage, issue
 		})
 	}
 	coverage.Comprehensive = r
-	coverage.Conclusions = BuildAuditConclusionsWithResults(coverage, issues, checks, docs...)
+	coverage.Conclusions = collectAuditConclusions(coverage, issues, checks, docs)
 	r.Finalize(docs, coverage, r.SecondaryCalls)
+	coverage.RefreshExecutiveSummary()
 }

@@ -24,7 +24,7 @@ func (target VisualRecheckTarget) publishRecheckedEvidence(check *Result, covera
 				countsComplete && topologyScopeCard(card) && card.Reason == topologyCountUnavailable))
 	})
 	// 不重跑其余材料的冲突核对和引文定位，否则会丢失同案其他对象的证据。
-	current.Conclusions = BuildAuditConclusionsWithResults(current, issues, local, docs...)
+	current.Conclusions = collectAuditConclusions(current, issues, local, docs)
 	current.routePendingCards()
 	for _, card := range current.Conclusions {
 		if !slices.ContainsFunc(coverage.Conclusions, func(old AuditConclusion) bool { return old.ID == card.ID }) {
@@ -43,6 +43,7 @@ func (target VisualRecheckTarget) publishRecheckedEvidence(check *Result, covera
 		detail.recheckLimitations(coverage)
 	}
 	coverage.ComparePreviousConclusions(previous)
+	coverage.RefreshExecutiveSummary()
 }
 
 // onlyPicture 用途 限制可清理的旧占位必须仅指向本图，保留跨图和其他来源。
@@ -94,9 +95,7 @@ func (target VisualRecheckTarget) recheckDetails(detail *ComprehensiveReview, fi
 // 返回值 无，其他限制及无来源的旧未完成状态不会被自动清除。
 func (detail *ComprehensiveReview) recheckLimitations(coverage *Coverage) {
 	// 已发布回执的内部 partial 标志不会随 JSON 传递，必须保留原分类。
-	if coverage.Status == "unknown" || coverage.VisionSkipReason != "" ||
-		slices.ContainsFunc(coverage.RuleExecutions, func(rule RuleExecution) bool { return rule.Status == "execution_failed" }) ||
-		slices.ContainsFunc(coverage.Gaps, func(gap CoverageGap) bool { return gap.ReviewKind == "" || gap.ReviewKind == "technical" }) {
+	if coverage.VisionSkipReason != "" || coverage.hasUnfinishedBaseReview() {
 		return
 	}
 	if slices.Contains(detail.Limitations, baseReviewIncomplete) {
