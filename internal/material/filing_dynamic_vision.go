@@ -66,7 +66,7 @@ func prepareFilingImageEvidence(ctx context.Context, doc *filingaudit.Document, 
 		original := sha256.Sum256(candidate.Data)
 		raster, masked, err := reportextract.RedactFilingImage(ctx, candidate.Data)
 		slog.Info("备案动态视觉取证", "attachmentId", doc.AttachmentID,
-			"rule", candidate.RuleID, "location", candidate.Location, "maskedRegions", masked, "ready", err == nil)
+			"rule", candidate.RuleID, "location", candidate.Location, "maskedRegions", masked, "ready", err == nil, "error", err)
 		if err != nil {
 			doc.VisualGaps = append(doc.VisualGaps, filingaudit.CoverageGap{
 				Location: candidate.Location, SubcheckRuleID: candidate.RuleID, SubcheckKey: "image_extraction",

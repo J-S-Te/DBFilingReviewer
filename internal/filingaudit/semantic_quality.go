@@ -2,6 +2,7 @@ package filingaudit
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,26 +44,14 @@ type QualityFinding struct {
 	Evidence    []Evidence `json:"evidence,omitempty"`
 }
 
-const qualityWindowPrompt = qualitySemanticPrompt
+var qualityWindowPrompt = qualitySemanticPrompt
 
 const qualityRequestTimeout = 5 * time.Second
 const qualityReviewTimeout = 10 * time.Second
 const maxQualityWindowChars = 3500
 
-const qualitySemanticPrompt = `审阅网络安全等级保护备案表和定级报告的实填文字。非必要不输出，默认 {"findings":[]}。逐字核对明显错字、漏字及技术术语，发现确凿问题应报告。
-移动互联、通用终端或专用无线接入本身不能证明开放互联网访问，必须有同口径公网开放原文才能认定矛盾。
-只允许以下四类问题：
-- fact_conflict：同一对象、同一时间和同一字段的两处明确事实不能同时成立。evidence 必须分别引用两侧实际声明，保留实填值。不把互联与数据交换、功能与模块、正式名称与别称、不同范围或层次的描述当作矛盾。
-- spelling_error：明显错别字、漏字或技术术语拼写写错，例如 laaS 写成了小写 l，正确为 IaaS。wrong 是原文中的错词，correct 只填一个确定的改正词，不列括号备选。同义词、大小写、空格或连字符差异不报。
-- citation_error：有把握确认法律法规或标准的名称、编号确实写错，wrong 抄引原引用，correct 给出能确认的正确名称或编号。不确定则不报。
-- material_ambiguity：原句严重不通，能读出两种不同含义，且会改变对对象、责任、范围、等级、数量或时间等事实的判断。wrong 引用原句，correct 与 alternative 分别写出这两种解释。只有一种清楚意思即不报。
-附件文件名仅用作定位标识，只审核文档内部实填正文，严禁将附件文件名作为拼写或遗漏问题。禁止文风润色、建议进一步细化或补充说明、主观评价笼统或冗余、要求列举案例或制度细节、格式统一、标点与复选框排版、正常的重复说明。模板预印说明、选项、矩阵固定内容不属于实填正文。单个窗口未展示的章节、字段或实填值不报缺失，由合规检查点负责核验。
-表一 14、15 的本次备案定级对象数量、累计总数、按等级加总及同表数量关系由本地确定性规则复算，禁止输出这些字段的算术不一致问题。
-个人信息仅核对同范围实填事实矛盾，严禁仅凭个人信息类别、敏感性或规模推定数据级别、损害程度或等保级别。
-实体印章是否加盖和签章真伪由签章规则处理，文字复核不生成这两类意见。
-口径：表四公有云包含政务云及第三方行业云。表六数据存储位置不是部署模式。输入中的【*已脱敏】是系统隐私占位符，不得报脱敏残留、乱码、无关内容或编号缺失。
-每条只报一个问题，message 不超过60字。evidence 使用本次输入中的文件名、位置和逐字可找到的最短引文；缺证据不报。仅能证实的定级事实矛盾可为 defect，其余 advisory。
-只输出 JSON：{"findings":[{"category":"text|business_description|system_description|classification","type":"fact_conflict|spelling_error|citation_error|material_ambiguity","severity":"advisory|defect","message":"具体问题","wrong":"原词或原句","correct":"更正或第一种明确含义","alternative":"第二种明确含义，仅严重歧义使用","evidence":[{"fileName":"文件名","location":"段落位置","quote":"原文连续片段"}]}]}。`
+//go:embed prompts/quality_semantic_prompt.txt
+var qualitySemanticPrompt string
 
 // ReviewQuality 用途 在合规审核之外并发审核各原文窗口的实质质量问题。
 // 参数 ctx、docs 为调用上下文和本批原件。
@@ -375,23 +364,44 @@ func qualityPlaceholderComplaint(finding qualityWireFinding, evidence []Evidence
 	})
 }
 
-// mergeQualityFindings 用途 按原件及事实合并所有窗口，不在发布审核前截断。
+// mergeQualityFindings 用途 按事实合并所有窗口；同一错字跨原件位置保留为一条质量意见并汇集证据。
 // 参数 groups 为各次调用的合法意见。
-// 返回值 保留首次顺序的合并意见。
+// 返回值 保留首次顺序的合并意见，不同错词的泛化“错词”意见不会误并。
 func mergeQualityFindings(groups ...[]QualityFinding) []QualityFinding {
-	seen := make(map[string]bool)
+	index := make(map[string]int)
 	var out []QualityFinding
 	for _, group := range groups {
 		for _, finding := range group {
-			key := finding.ConclusionID()
-			if seen[key] {
+			key := qualityFindingMergeKey(finding)
+			if prior, ok := index[key]; ok {
+				out[prior].Evidence = appendUniqueEvidence(out[prior].Evidence, finding.Evidence...)
+				out[prior].CarriedOver = out[prior].CarriedOver || finding.CarriedOver
 				continue
 			}
-			seen[key] = true
+			index[key] = len(out)
 			out = append(out, finding)
 		}
 	}
 	return out
+}
+
+// qualityFindingMergeKey 用途 用质量类别、错词与正确建议、原文意见及实际引文集合判定同一问题。
+// 参数 finding 为一条已绑定原件坐标的质量意见。
+// 返回值 跨窗口同事实意见使用相同键；不同原件位置的同一错字归为一类。
+func qualityFindingMergeKey(finding QualityFinding) string {
+	quotes := make([]string, 0, len(finding.Evidence))
+	for _, ref := range finding.Evidence {
+		if quote := auditConclusionTextKey(ref.Quote); quote != "" {
+			quotes = append(quotes, quote)
+		}
+	}
+	if len(quotes) == 0 {
+		return finding.ConclusionID()
+	}
+	slices.Sort(quotes)
+	quotes = slices.Compact(quotes)
+	return strings.Join([]string{finding.Category, finding.Type, finding.Message, finding.Wrong,
+		finding.Correct, finding.Alternative, strings.Join(quotes, "\x01")}, "\x00")
 }
 
 type qualityWireFinding struct {

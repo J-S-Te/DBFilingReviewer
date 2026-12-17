@@ -2,6 +2,7 @@ package filingaudit
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"maps"
 	"slices"
@@ -15,12 +16,8 @@ const windowSourceBudget = 360
 const minRulesForParallelWindowReview = 8
 const windowCoverageVersion = "verified-source-v2"
 
-const documentWindowPrompt = `
-【本轮仅限原件当前分块】
-按 window 的首尾位置核对这个范围内可以独立确认的事实。未看到其他块的任何事实或字段时，不能据此认定原件缺项。
-window.tableContext 是同一张表的原件首行，只用于辨认列和上下文。根据实际内容判断它是否为表头。
-缺陷的实际填报值和出处仍从本块 sources 核对。不把首行语境当作当前行的填写值。
-相邻分块会重复少量位置。使用相同字段和证据记录同一问题。区分本块未涉及与本块实际有关但无法证实的情况。`
+//go:embed prompts/document_window_prompt.txt
+var documentWindowPrompt string
 
 type reviewWindow struct {
 	Number                int                        `json:"number"`

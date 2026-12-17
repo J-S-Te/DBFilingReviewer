@@ -1,0 +1,247 @@
+"""内网独立审核发布的离线验证，不读取宿主进程、真实凭据或 Docker。"""
+import json
+from pathlib import Path
+import stat
+import tempfile
+import unittest
+from unittest import mock
+
+import lan_service as service
+
+
+class LocalRelease(unittest.TestCase):
+    # 用途 以临时配置和模拟运行记录隔离服务发布。
+    # 参数 self 是当前用例。
+    # 返回值 无，清理时还原所有模拟对象和临时目录。
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        root = Path(scratch.name).resolve()
+        self.app, self.home = root / "platform", root / "reviewer"
+        self.app.mkdir()
+        self.home.mkdir(mode=0o700)
+        definition = root / "compose.lan.yaml"
+        definition.write_text("name: dbfilingreviewer-lan\n")
+        self.env = {"DEEPSEEK_API_KEY": "isolated-fixture-only"}
+        self.legacy = {"observe_source_reads": True, "include_images": False}
+        self.created = False
+        self.live = ""
+        self.history = []
+        self.fail_revision = ""
+        self.a, self.b = "a" * 40, "b" * 40
+
+        # 用途 模拟镜像查询和 Compose 生命周期，防止测试访问服务器。
+        # 参数 command 为构造的本机命令，kwargs 为测试专用环境和超时。
+        # 返回值 可供验证发布路径的合成结果。
+        def run(command, **kwargs):
+            if command[:3] == ["docker", "image", "inspect"]:
+                return command[-1].split(":")[-1] + " sha256:" + command[-1][-1] * 64
+            if command[:2] != ["docker", "compose"]:
+                raise AssertionError("不应访问其他命令")
+            env = kwargs["env"]
+            if "ps" in command:
+                return "fake" if self.created else ""
+            if "up" in command:
+                self.created = True
+                self.live = env["REVIEW_REVISION"]
+                self.history.append(self.live)
+            if "rm" in command:
+                self.created = False
+                self.live = ""
+            if "stop" in command:
+                self.live = ""
+            return ""
+
+        # 用途 注入预定的候选服务故障并核对当前生效版本。
+        # 参数 revision 为合成版本，token 是测试专用随机值。
+        # 返回值 无，版本不一致或命中故障时失败。
+        def check(revision, token):
+            self.assertEqual(self.live, revision)
+            if self.live == self.fail_revision:
+                raise service.Failure("探针拒绝")
+            self.assertGreaterEqual(len(token), 32)
+
+        self.platform_env = {}
+        self.read_legacy = service.legacy_config
+        patch = mock.patch.multiple(
+            service, HOME=self.home, APP=self.app, DEFINITION=definition,
+            run=run, probe=check, legacy_config=lambda: (self.legacy.copy(), self.env.copy()),
+            platform_environment=lambda: self.platform_env.copy(),
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+        fake = mock.patch.object(service.os, "chown")
+        fake.start()
+        self.addCleanup(fake.stop)
+
+    # 用途 验证首次改造只在宿主生成平台令牌并保留原审核策略。
+    # 参数 self 提供合成旧配置与无数据库的模拟服务。
+    # 返回值 无，模型密钥进入平台、审核开关丢失或同版重复重启时失败。
+    def test_first_release_and_replay(self):
+        service.release("deploy", self.a, "")
+        model = json.loads((self.home / "lan/filing-audit.json").read_text())
+        self.assertTrue(model["observe_source_reads"])
+        self.assertFalse(model["include_images"])
+        gateway = self.app / "reviewer.env"
+        self.assertEqual(stat.S_IMODE(gateway.stat().st_mode), 0o600)
+        client = service.settings(gateway)
+        server = service.settings(self.home / "reviewer.env")
+        self.assertEqual(set(client), {"REVIEW_SERVICE_URL", "REVIEW_SERVICE_TOKEN"})
+        self.assertEqual(client["REVIEW_SERVICE_TOKEN"], server["REVIEW_SERVICE_TOKEN"])
+        self.assertNotIn(self.env["DEEPSEEK_API_KEY"], gateway.read_text())
+        self.env.clear()
+        service.release("deploy", self.a, "")
+        self.assertEqual(self.history, [self.a])
+
+    # 用途 检查存量配置默认开启质量审核，显式关闭仍保持。
+    # 参数 self 提供独立的模拟发布目录。
+    # 返回值 无，发布修改旧档或错误执行计费探针时失败。
+    def test_quality_and_explicit_model_probe(self):
+        service.release("deploy", self.a, "")
+        self.assertTrue(service.provision(self.a)[0]["semantic_quality"])
+        config = self.home / "lan/filing-audit.json"
+        config.write_text(json.dumps({**self.legacy, "semantic_quality": False}))
+        self.assertFalse(service.provision(self.a)[0]["semantic_quality"])
+        with mock.patch.object(service, "compose") as execute:
+            service.release("verify", self.a, self.a)
+            with self.assertRaises(service.Failure):
+                service.release("model-check", self.a, self.b)
+            execute.assert_not_called()
+            service.release("model-check", self.a, self.a)
+            self.assertEqual(execute.call_args.args[1:], (
+                "exec", "-T", "reviewer", "/usr/local/bin/reviewer", "filing-model-smoke"))
+
+    # 用途 检查旧单通道文件内凭据迁出以及双通道缺少密钥时中止。
+    # 参数 self 提供合成通道配置。
+    # 返回值 无，混用通道、丢失原开关或缺少授权仍发布时失败。
+    def test_model_configuration(self):
+        self.env.clear()
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.a, "")
+        self.legacy.update(text={"model": "synthetic"}, include_images=True)
+        self.env["REVIEW_TEXT_API_KEY"] = "fixture"
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.a, "")
+        self.assertFalse((self.app / "reviewer.env").exists())
+        self.assertFalse(self.history)
+        self.legacy = {"api_key": "synthetic-model-key"}
+        self.env.clear()
+        service.release("deploy", self.a, "")
+        self.assertNotIn("api_key", (self.home / "lan/filing-audit.json").read_text())
+        self.assertEqual(service.settings(self.home / "reviewer.env")["DEEPSEEK_API_KEY"],
+                         "synthetic-model-key")
+
+    # 用途 验证首次探针失败只移除本次容器且允许重试，已有未知容器不能接管。
+    # 参数 self 提供合成服务生命周期。
+    # 返回值 无，失败后遗留服务、拒绝安全重试或接管旧容器时失败。
+    def test_first_failure(self):
+        self.created = True
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.a, "")
+        self.assertTrue(self.created)
+        self.created = False
+        self.fail_revision = self.a
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.a, "")
+        self.assertFalse(self.created)
+        self.fail_revision = ""
+        service.release("deploy", self.a, "")
+        self.assertEqual(self.live, self.a)
+
+    # 用途 验证发布探针失败恢复上一版本，人工回退拒绝错误的在线版本。
+    # 参数 self 使用模拟部署命令和指定失败版本。
+    # 返回值 无，回滚遗漏、错误路由或错误版本被接受时失败。
+    def test_rollback(self):
+        service.release("deploy", self.a, "")
+        self.fail_revision = self.b
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.b, "")
+        self.assertEqual(self.history, [self.a, self.b, self.a])
+        self.fail_revision = ""
+        service.release("deploy", self.b, "")
+        with self.assertRaises(service.Failure):
+            service.release("rollback", self.b, self.a)
+        service.release("rollback", self.b, self.b)
+        self.assertEqual(self.live, self.a)
+
+    # 用途 强制停用前核查平台未绑定服务，防止后续推送越过停用状态。
+    # 参数 self 提供隔离模拟的运行环境。
+    # 返回值 无，误停、擅自拉起或恢复失败时测试失败。
+    def test_operator_disable(self):
+        service.release("deploy", self.a, "")
+        self.platform_env = service.settings(self.app / "reviewer.env")
+        with self.assertRaises(service.Failure):
+            service.release("disable", self.a, self.a)
+        self.assertEqual(self.live, self.a)
+        self.platform_env.clear()
+        service.release("disable", self.a, self.a)
+        self.assertFalse(self.live)
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.b, "")
+        self.assertFalse(self.live)
+        service.release("enable", self.b, self.a)
+        self.assertEqual(self.live, self.b)
+
+    # 用途 验证不可接管非本服务的配置，服务密钥轮换须协调双端。
+    # 参数 self 是私有配置文件和模拟部署上下文。
+    # 返回值 无，文件被覆盖或配错时仍切换即失败。
+    def test_refuse_untrusted_settings(self):
+        gateway = self.app / "reviewer.env"
+        gateway.symlink_to(self.app / "missing")
+        with self.assertRaises((OSError, service.Failure)):
+            service.release("deploy", self.a, "")
+        self.assertTrue(gateway.is_symlink())
+        gateway.unlink()
+        service.release("deploy", self.a, "")
+        gateway.write_text("REVIEW_SERVICE_TOKEN=" + "x" * 40 + "\n")
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.b, "")
+        self.assertEqual(self.history, [self.a])
+
+    # 用途 验证现有模型路径的承接只读取模型参数，拒绝跳出平台配置目录。
+    # 参数 self 提供旧版 JSON 及模拟进程环境。
+    # 返回值 无，越权读取或带回非模型数据即失败。
+    def test_legacy_boundary(self):
+        config = self.app / "config/filing-audit.deepseek.local.json"
+        config.parent.mkdir()
+        config.write_text(json.dumps(self.legacy))
+        self.platform_env = dict(cwd=self.app, uid=service.os.geteuid(), **self.env,
+                                 GRADE_BUSINESS_DSN="no-database-access")
+        model, values = self.read_legacy()
+        self.assertEqual((model, values), (self.legacy, self.env))
+        self.platform_env["GRADE_BUSINESS_FILING_AI_CONFIG"] = "/tmp/unrelated.json"
+        with self.assertRaises(service.Failure):
+            self.read_legacy()
+
+    # 用途 检查同版服务显式切换脱敏明细开关时重载配置，并可回退原配置。
+    # 参数 self 为同一构建版本的两套本机配置。
+    # 返回值 无，只有版本相同且配置未变才应省略启动。
+    def test_same_revision_settings(self):
+        service.release("deploy", self.a, "")
+        path = self.home / "reviewer.env"
+        path.write_text(path.read_text().replace("CALL_CONTENT=false", "CALL_CONTENT=true"))
+        service.release("deploy", self.a, "")
+        self.assertEqual(self.history, [self.a, self.a])
+        service.release("rollback", self.a, self.a)
+        active = json.loads((self.home / "release.json").read_text())["current"]
+        settings = service.settings(self.home / active["folder"] / "reviewer.env")
+        self.assertEqual(settings["REVIEW_AUDIT_CALL_CONTENT"], "false")
+
+    # 用途 验证切换中断或正在使用的镜像发生漂移时仍保护运行环境。
+    # 参数 self 为隔离的发布快照及模拟镜像标识。
+    # 返回值 无，盲目重发、切换或忽略快照冲突时失败。
+    def test_unfinished_and_drift(self):
+        service.release("deploy", self.a, "")
+        pending = self.home / "pending.json"
+        pending.write_text("{}")
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.a, "")
+        pending.unlink()
+        with mock.patch.object(service, "image_id", return_value="unexpected"):
+            with self.assertRaises(service.Failure):
+                service.release("deploy", self.b, "")
+        self.assertEqual(self.history, [self.a])
+
+
+if __name__ == "__main__":
+    unittest.main()

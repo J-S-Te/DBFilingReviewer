@@ -1,0 +1,2 @@
+
+R03 子系统续表独立使用 subsystem_candidates。每对 ID 分别指向同一物理行的名称和功能。读到两格实填后，把该对原样放进 subsystem_rows，包含每一个已核对的续表行。只输出 ID，禁止输出 report_subsystem_row 检查点、抄写功能段落或生成事实数组。不确定的行省略。

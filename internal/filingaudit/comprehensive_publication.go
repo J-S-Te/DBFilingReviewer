@@ -56,28 +56,32 @@ func (r *ComprehensiveReview) publishComprehensive(cards []AuditConclusion, inde
 	return consolidateStorageReviews(cards)
 }
 
-// groupedDataPublications 用途 将同表、同清单、同一地点缺口合为一个复核任务，保留逐类明细。
+// groupedDataPublications 用途 将同对象、同检查点、同一原因的数据待核归纳为一张卡，保留每类的反查依据。
 // 参数 items 为所有对象尚未发布的原始核对结果。
-// 返回值 独立的发卡列表，不修改原始核对内容。
+// 返回值 独立的发卡列表；同因分项只保留一张归纳卡并合并证据。
 func groupedDataPublications(items []ComprehensiveItem) []ComprehensiveItem {
 	result := make([]ComprehensiveItem, 0, len(items))
 	groups := make(map[string]int)
 	names := make(map[int][]string)
 	for _, row := range items {
 		if row.Domain != "data" || row.Key != filingReportDataPair || row.Status != "pending" ||
-			!row.storageGapOnly && !strings.HasPrefix(row.Message, detailedGradeMatch+"，报告 R04未能唯一确认") || len(row.Evidence) < 2 ||
+			row.Message == "" || row.Subject == "" || len(row.Evidence) < 2 ||
 			row.Evidence[0].WordAnchor.Table == 0 || !separateMaterialSources(row.Evidence[0], row.Evidence[1]) {
 			result = append(result, row)
 			continue
 		}
-		// 忽略类别名后，同对象、同表且全部证据和核对结果一致才属于共同地点缺口。
-		common := row
-		common.Subject = ""
-		key := common.publicationID(row.Evidence)
+		// 同因归纳只依赖对象、检查点与规范化后的原因文本，不依赖具体类别名或某一条引文；
+		// 报告侧引用主类名或带明细类名不同，也不应把同一原因拆成多张卡。
+		anchor := row.Evidence[0]
+		key := strings.Join([]string{row.ObjectID, row.Domain, row.Key, row.Status,
+			auditConclusionTextKey(row.Message), anchor.AttachmentID, anchor.Location,
+			auditConclusionTextKey(anchor.Quote), fmt.Sprintf("%+v", anchor.WordAnchor),
+			anchor.VisualRegionID}, "\x00")
 		if index, ok := groups[key]; ok {
 			if !slices.Contains(names[index], row.Subject) {
 				names[index] = append(names[index], row.Subject)
 			}
+			result[index].Evidence = appendUniqueEvidence(result[index].Evidence, row.Evidence...)
 			continue
 		}
 		groups[key] = len(result)
@@ -85,14 +89,19 @@ func groupedDataPublications(items []ComprehensiveItem) []ComprehensiveItem {
 		result = append(result, row)
 	}
 	for index, subjects := range names {
-		if len(subjects) > 1 {
+		if len(subjects) < 2 {
+			continue
+		}
+		message := strings.Replace(result[index].Message, "该类数据", "这些数据", 1)
+		if strings.Contains(result[index].Message, "主存储位置") {
 			result[index].Subject = fmt.Sprintf("%d 类数据的主存储位置", len(subjects))
-			message := strings.Replace(result[index].Message, "该类数据", "这些数据", 1)
-			if len(subjects) > 3 {
-				result[index].Message = result[index].Subject + "待核。" + message
-			} else {
-				result[index].Message = strings.Join(subjects, "、") + "。" + message
-			}
+		} else {
+			result[index].Subject = fmt.Sprintf("%d 类数据同类待核", len(subjects))
+		}
+		if len(subjects) > 3 {
+			result[index].Message = result[index].Subject + "待核。" + message
+		} else {
+			result[index].Message = strings.Join(subjects, "、") + "。" + message
 		}
 	}
 	return result

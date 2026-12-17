@@ -1,0 +1,1556 @@
+{
+  "batchId": "sample-evidence",
+  "source": "脱敏回放样本，仅保留审核结构与关联关系，引用文本均为合成。",
+  "expected": {
+    "defect": 2,
+    "attention": 3,
+    "pending": 11,
+    "pendingMaterial": 9,
+    "pendingExternal": 2,
+    "pendingTechnical": 0,
+    "qualityFindings": 3
+  },
+  "conclusions": [
+    {
+      "id": "issue-016",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六内部流转与接收方归属",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据016",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置044",
+          "quote": "示例引文060",
+          "wordAnchor": {
+            "paragraph": 433,
+            "table": 6,
+            "row": 8,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 8,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段045"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置043",
+          "quote": "示例引文059",
+          "wordAnchor": {
+            "paragraph": 436,
+            "table": 6,
+            "row": 9,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 9,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段044"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "覆盖缺口",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_internal_data_flow",
+      "scopeKey": "scope-008"
+    },
+    {
+      "id": "issue-015",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "表六与报告 R04 · 14 类数据的主存储位置",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据015",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置039",
+          "quote": "示例引文054",
+          "wordAnchor": {
+            "paragraph": 411,
+            "table": 6,
+            "row": 1,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 1,
+            "rawCol": 2
+          },
+          "highlightSnippet": "示例片段039",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置042",
+          "quote": "示例引文058",
+          "wordAnchor": {
+            "paragraph": 413,
+            "table": 6,
+            "row": 1,
+            "column": 5,
+            "tableIndex": 6,
+            "rawRow": 1,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段043",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置041",
+          "quote": "示例引文057",
+          "wordAnchor": {
+            "paragraph": 441,
+            "table": 6,
+            "row": 10,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 10,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段042",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置038",
+          "quote": "示例引文053",
+          "wordAnchor": {
+            "paragraph": 443,
+            "table": 6,
+            "row": 11,
+            "column": 2,
+            "tableIndex": 6,
+            "rawRow": 11,
+            "rawCol": 2
+          },
+          "highlightSnippet": "示例片段038",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置002",
+          "quote": "示例引文030",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "highlightSnippet": "示例片段037",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置037",
+          "quote": "示例引文052",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "示例片段036",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置037",
+          "quote": "示例引文056",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "示例片段041",
+          "anchorRole": "target"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置037",
+          "quote": "示例引文055",
+          "wordAnchor": {
+            "paragraph": 48
+          },
+          "highlightSnippet": "示例片段040",
+          "anchorRole": "target"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置040",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 47
+          },
+          "previewText": "示例预览003",
+          "label": "核查报告 R04"
+        }
+      ],
+      "sources": [
+        "全面审核",
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "carried_data"
+      ],
+      "checkKey": "filing_report_data_pair",
+      "scopeKey": "scope-007",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "document-002",
+            "fileName": "示例材料002.docx",
+            "location": "示例位置039",
+            "quote": "示例引文054",
+            "wordAnchor": {
+              "paragraph": 411,
+              "table": 6,
+              "row": 1,
+              "column": 2,
+              "tableIndex": 6,
+              "rawRow": 1,
+              "rawCol": 2
+            },
+            "highlightSnippet": "示例片段039",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "document-002",
+            "fileName": "示例材料002.docx",
+            "location": "示例位置038",
+            "quote": "示例引文053",
+            "wordAnchor": {
+              "paragraph": 443,
+              "table": 6,
+              "row": 11,
+              "column": 2,
+              "tableIndex": 6,
+              "rawRow": 11,
+              "rawCol": 2
+            },
+            "highlightSnippet": "示例片段038",
+            "anchorRole": "source"
+          },
+          {
+            "attachmentId": "document-001",
+            "fileName": "示例材料001.docx",
+            "location": "示例位置002",
+            "quote": "示例引文030",
+            "wordAnchor": {
+              "paragraph": 10
+            },
+            "highlightSnippet": "示例片段037",
+            "anchorRole": "target"
+          },
+          {
+            "attachmentId": "document-001",
+            "fileName": "示例材料001.docx",
+            "location": "示例位置037",
+            "quote": "示例引文052",
+            "wordAnchor": {
+              "paragraph": 48
+            },
+            "highlightSnippet": "示例片段036",
+            "anchorRole": "target"
+          }
+        ]
+      }
+    },
+    {
+      "id": "issue-014",
+      "domain": "business",
+      "domainLabel": "业务与数据",
+      "title": "系统边界与服务对象",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据014",
+      "evidence": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置009",
+          "quote": "示例引文051",
+          "wordAnchor": {
+            "paragraph": 13
+          },
+          "highlightSnippet": "示例片段035"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置036",
+          "quote": "示例引文050",
+          "wordAnchor": {
+            "paragraph": 20
+          },
+          "highlightSnippet": "示例片段034"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置018",
+          "quote": "示例引文049",
+          "wordAnchor": {
+            "paragraph": 85
+          },
+          "highlightSnippet": "示例片段033"
+        }
+      ],
+      "sources": [
+        "全面审核"
+      ],
+      "ruleIds": [
+        "business_description"
+      ],
+      "checkKey": "service_boundary",
+      "scopeKey": "scope-007"
+    },
+    {
+      "id": "issue-013",
+      "domain": "other",
+      "domainLabel": "其他事项",
+      "title": "历史备案与累计对象数",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据013",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置033",
+          "quote": "示例引文046",
+          "wordAnchor": {
+            "paragraph": 128,
+            "table": 1,
+            "row": 18,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段030"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置035",
+          "quote": "示例引文048",
+          "wordAnchor": {
+            "paragraph": 140,
+            "table": 1,
+            "row": 20,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 20,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段032"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "object_number"
+      ],
+      "checkKey": "filing_directory_approved_objects",
+      "scopeKey": "scope-006"
+    },
+    {
+      "id": "issue-012",
+      "domain": "other",
+      "domainLabel": "其他事项",
+      "title": "表六适用性和张数",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据012",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置034",
+          "quote": "示例引文047",
+          "wordAnchor": {
+            "paragraph": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段031",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置033",
+          "quote": "示例引文046",
+          "wordAnchor": {
+            "paragraph": 128,
+            "table": 1,
+            "row": 18,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段030",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置032",
+          "quote": "示例引文045",
+          "wordAnchor": {
+            "paragraph": 129,
+            "table": 1,
+            "row": 18,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段029",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置031",
+          "quote": "示例引文044",
+          "wordAnchor": {
+            "paragraph": 130,
+            "table": 1,
+            "row": 18,
+            "column": 4,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段028",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置030",
+          "quote": "示例引文043",
+          "wordAnchor": {
+            "paragraph": 131,
+            "table": 1,
+            "row": 18,
+            "column": 6,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 5
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段027",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置029",
+          "quote": "示例引文040",
+          "wordAnchor": {
+            "paragraph": 132,
+            "table": 1,
+            "row": 18,
+            "column": 8,
+            "tableIndex": 1,
+            "rawRow": 18,
+            "rawCol": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段024",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置028",
+          "quote": "示例引文042",
+          "wordAnchor": {
+            "paragraph": 135,
+            "table": 1,
+            "row": 19,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段026",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置027",
+          "quote": "示例引文040",
+          "wordAnchor": {
+            "paragraph": 136,
+            "table": 1,
+            "row": 19,
+            "column": 4,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 4
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段024",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置026",
+          "quote": "示例引文041",
+          "wordAnchor": {
+            "paragraph": 137,
+            "table": 1,
+            "row": 19,
+            "column": 6,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 5
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段025",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置025",
+          "quote": "示例引文040",
+          "wordAnchor": {
+            "paragraph": 138,
+            "table": 1,
+            "row": 19,
+            "column": 8,
+            "tableIndex": 1,
+            "rawRow": 19,
+            "rawCol": 6
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段024",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置024",
+          "quote": "示例引文039",
+          "wordAnchor": {
+            "paragraph": 258,
+            "table": 3,
+            "row": 12,
+            "column": 3,
+            "tableIndex": 3,
+            "rawRow": 12,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段023",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置021",
+          "quote": "示例引文036",
+          "wordAnchor": {
+            "paragraph": 409
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段020",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置023",
+          "quote": "示例引文038",
+          "wordAnchor": {
+            "paragraph": 410,
+            "table": 6,
+            "row": 1,
+            "column": 1,
+            "tableIndex": 6,
+            "rawRow": 1,
+            "rawCol": 1
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段022",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置022",
+          "quote": "示例引文037",
+          "wordAnchor": {
+            "paragraph": 122,
+            "table": 4,
+            "row": 2,
+            "column": 2,
+            "tableIndex": 4,
+            "rawRow": 2,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段021",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "object_number"
+      ],
+      "checkKey": "filing_table_6_count",
+      "scopeKey": "scope-005",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "document-002",
+            "fileName": "示例材料002.docx",
+            "location": "示例位置021",
+            "quote": "示例引文036",
+            "wordAnchor": {
+              "paragraph": 409
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "示例片段020",
+            "anchorRole": "source"
+          }
+        ]
+      }
+    },
+    {
+      "id": "issue-011",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "existing",
+      "previousConclusion": "attention",
+      "reason": "示例审核依据011",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置004",
+          "quote": "示例引文003",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 311,
+            "table": 4,
+            "row": 11,
+            "column": 3,
+            "tableIndex": 4,
+            "rawRow": 11,
+            "rawCol": 3
+          },
+          "highlightSnippet": "示例片段003"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "issue-010",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "existing",
+      "previousConclusion": "attention",
+      "reason": "示例审核依据010",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置003",
+          "quote": "示例引文002",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 405
+          },
+          "highlightSnippet": "示例片段002",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置002",
+          "quote": "示例引文002",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "highlightSnippet": "示例片段002",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "issue-009",
+      "domain": "other",
+      "domainLabel": "材料质量",
+      "title": "文字质量",
+      "conclusion": "attention",
+      "change": "changed",
+      "previousConclusion": "attention",
+      "reason": "示例审核依据009",
+      "evidence": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置001",
+          "quote": "示例引文001",
+          "kind": "text",
+          "wordAnchor": {
+            "paragraph": 33,
+            "table": 1,
+            "row": 4,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 4,
+            "rawCol": 3
+          },
+          "highlightSnippet": "示例片段001"
+        }
+      ],
+      "sources": [
+        "语义质量"
+      ],
+      "quality": true
+    },
+    {
+      "id": "issue-008",
+      "domain": "responsibility",
+      "domainLabel": "责任与签章",
+      "title": "R05-02",
+      "conclusion": "defect",
+      "change": "existing",
+      "previousConclusion": "defect",
+      "reason": "示例审核依据008",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置020",
+          "quote": "示例引文035",
+          "wordAnchor": {
+            "paragraph": 56,
+            "table": 1,
+            "row": 5,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 5,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段019",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置019",
+          "quote": "示例引文034",
+          "wordAnchor": {
+            "paragraph": 68,
+            "table": 1,
+            "row": 8,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 8,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段018",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置018",
+          "quote": "示例引文034",
+          "wordAnchor": {
+            "paragraph": 85,
+            "table": 1,
+            "row": 12,
+            "column": 3,
+            "tableIndex": 1,
+            "rawRow": 12,
+            "rawCol": 3
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段018",
+          "anchorRole": "source"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置014",
+          "quote": "示例引文033",
+          "wordAnchor": {
+            "paragraph": 50
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段017",
+          "anchorRole": "target"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "responsible_person"
+      ],
+      "checkKey": "responsibility_contact_name"
+    },
+    {
+      "id": "issue-007",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "定级时间",
+      "conclusion": "defect",
+      "change": "existing",
+      "previousConclusion": "defect",
+      "reason": "示例审核依据007",
+      "evidence": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置017",
+          "quote": "示例引文032",
+          "wordAnchor": {
+            "paragraph": 114
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段016"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "core_classification_date",
+      "scopeKey": "scope-004"
+    },
+    {
+      "id": "issue-006",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "物理部署环境与网络管理责任",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "changed",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据006",
+      "blocker": "manual",
+      "evidence": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置016",
+          "quote": "示例引文031",
+          "wordAnchor": {
+            "paragraph": 8
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段015"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置002",
+          "quote": "示例引文030",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段014"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置015",
+          "quote": "示例引文029",
+          "wordAnchor": {
+            "paragraph": 11
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段013"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置014",
+          "quote": "示例引文028",
+          "wordAnchor": {
+            "paragraph": 50
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段012"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "report_physical_environment",
+      "scopeKey": "scope-003"
+    },
+    {
+      "id": "issue-005",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "投入运行日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据005",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置013",
+          "quote": "示例引文027",
+          "wordAnchor": {
+            "paragraph": 197,
+            "table": 2,
+            "row": 10,
+            "column": 3,
+            "tableIndex": 2,
+            "rawRow": 10,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段011"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "",
+          "quote": "",
+          "label": "查阅定级报告"
+        }
+      ],
+      "sources": [
+        "覆盖回执",
+        "子项回执",
+        "覆盖缺口"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "core_commission_date",
+      "scopeKey": "scope-002"
+    },
+    {
+      "id": "issue-004",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "备案表定级时间与填表日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据004",
+      "blocker": "evidence",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置012",
+          "quote": "示例引文026",
+          "wordAnchor": {
+            "paragraph": 260,
+            "table": 3,
+            "row": 13,
+            "column": 3,
+            "tableIndex": 3,
+            "rawRow": 13,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段010"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置011",
+          "quote": "示例引文025",
+          "wordAnchor": {
+            "paragraph": 272,
+            "table": 3,
+            "row": 19,
+            "column": 4,
+            "tableIndex": 3,
+            "rawRow": 19,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段009"
+        }
+      ],
+      "sources": [
+        "子项回执"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "filing_form_dates"
+    },
+    {
+      "id": "issue-003",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "表与报告的定级时间",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据003",
+      "blocker": "other",
+      "reviewLocations": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置010",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 205
+          },
+          "previewText": "示例预览002",
+          "label": "核查备案表定级日期"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "",
+          "quote": "",
+          "label": "核查报告定级日期"
+        }
+      ],
+      "sources": [
+        "子项回执"
+      ],
+      "ruleIds": [
+        "classification_date"
+      ],
+      "checkKey": "form_report_classification_date"
+    },
+    {
+      "id": "issue-002",
+      "domain": "system",
+      "domainLabel": "系统信息与定级",
+      "title": "拓扑资产数量的核验范围",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "change": "changed",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据002",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置002",
+          "quote": "示例引文009",
+          "wordAnchor": {
+            "paragraph": 10
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段008"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置009",
+          "quote": "示例引文008",
+          "wordAnchor": {
+            "paragraph": 13
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段007"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置009",
+          "quote": "示例引文007",
+          "wordAnchor": {
+            "paragraph": 13
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段006"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文006",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文024",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文023",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文022",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文021",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文020",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文019",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文018",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文017",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文016",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文015",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文005",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文014",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文013",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文012",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文011",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置008",
+          "quote": "示例引文010",
+          "kind": "image",
+          "visualRegionId": "region-001",
+          "wordAnchor": {
+            "paragraph": 15
+          },
+          "verificationStatus": "not_checked"
+        }
+      ],
+      "sources": [
+        "子项回执",
+        "本地规则",
+        "覆盖回执",
+        "覆盖缺口",
+        "全面审核"
+      ],
+      "ruleIds": [
+        "assets"
+      ],
+      "checkKey": "topology_asset_count",
+      "citationPreview": {
+        "evidence": [
+          {
+            "attachmentId": "document-001",
+            "fileName": "示例材料001.docx",
+            "location": "示例位置002",
+            "quote": "示例引文009",
+            "wordAnchor": {
+              "paragraph": 10
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "示例片段008"
+          },
+          {
+            "attachmentId": "document-001",
+            "fileName": "示例材料001.docx",
+            "location": "示例位置009",
+            "quote": "示例引文008",
+            "wordAnchor": {
+              "paragraph": 13
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "示例片段007"
+          },
+          {
+            "attachmentId": "document-001",
+            "fileName": "示例材料001.docx",
+            "location": "示例位置009",
+            "quote": "示例引文007",
+            "wordAnchor": {
+              "paragraph": 13
+            },
+            "verificationStatus": "verified",
+            "highlightSnippet": "示例片段006"
+          },
+          {
+            "attachmentId": "document-001",
+            "fileName": "示例材料001.docx",
+            "location": "示例位置008",
+            "quote": "示例引文006",
+            "kind": "image",
+            "visualRegionId": "region-001",
+            "wordAnchor": {
+              "paragraph": 15
+            },
+            "verificationStatus": "not_checked"
+          }
+        ]
+      }
+    },
+    {
+      "id": "issue-001",
+      "domain": "unit",
+      "domainLabel": "单位信息",
+      "title": "单位名称与名录匹配",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "change": "existing",
+      "previousConclusion": "pending",
+      "reason": "示例审核依据001",
+      "blocker": "other",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置007",
+          "quote": "示例引文005",
+          "wordAnchor": {
+            "paragraph": 44,
+            "table": 1,
+            "row": 1,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 1,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段005"
+        },
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置006",
+          "quote": "示例引文004",
+          "wordAnchor": {
+            "paragraph": 46,
+            "table": 1,
+            "row": 2,
+            "column": 2,
+            "tableIndex": 1,
+            "rawRow": 2,
+            "rawCol": 2
+          },
+          "verificationStatus": "verified",
+          "highlightSnippet": "示例片段004"
+        }
+      ],
+      "reviewLocations": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置005",
+          "quote": "",
+          "wordAnchor": {
+            "paragraph": 42
+          },
+          "previewText": "示例预览001",
+          "label": "核查备案表一"
+        }
+      ],
+      "sources": [
+        "本地规则",
+        "子项回执",
+        "覆盖缺口",
+        "覆盖回执"
+      ],
+      "ruleIds": [
+        "unit_information"
+      ],
+      "checkKey": "filing_directory_credit",
+      "scopeKey": "scope-001"
+    }
+  ],
+  "qualityFindings": [
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "示例质量意见003",
+      "wrong": "示例错词003",
+      "correct": "示例订正003",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置004",
+          "quote": "示例引文003",
+          "kind": "text",
+          "highlightSnippet": "示例片段003"
+        }
+      ]
+    },
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "示例质量意见002",
+      "wrong": "示例错词002",
+      "correct": "示例订正002",
+      "evidence": [
+        {
+          "attachmentId": "document-002",
+          "fileName": "示例材料002.docx",
+          "location": "示例位置003",
+          "quote": "示例引文002",
+          "kind": "text",
+          "highlightSnippet": "示例片段002"
+        },
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置002",
+          "quote": "示例引文002",
+          "kind": "text",
+          "highlightSnippet": "示例片段002"
+        }
+      ]
+    },
+    {
+      "category": "text",
+      "type": "spelling_error",
+      "severity": "advisory",
+      "message": "示例质量意见001",
+      "wrong": "示例错词001",
+      "correct": "示例订正001",
+      "evidence": [
+        {
+          "attachmentId": "document-001",
+          "fileName": "示例材料001.docx",
+          "location": "示例位置001",
+          "quote": "示例引文001",
+          "kind": "text",
+          "highlightSnippet": "示例片段001"
+        }
+      ]
+    }
+  ]
+}

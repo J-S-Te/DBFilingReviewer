@@ -164,6 +164,11 @@ func personnelCitedAnotherCandidate(verified *evaluation, docs []Document, cited
 // 参数 out 为审核结论，docs 为本批备案原件，verified 为已验证引文和任命角色的报告姓名。
 // 返回值 无。任一候选栏目姓名与报告相同即通过；已填姓名均不同且没有读不出的栏目才判缺陷，其余待核实。
 func evaluateResponsibilityContact(out *evaluation, docs []Document, verified ...value) {
+	policy := ActiveAuditPolicy()
+	if !policy.ResponsibilityNameMatchRequired {
+		out.Notes = append(out.Notes, "按业务策略 "+policy.Version+"，不将主管人员姓名与表一联系人姓名不同判为缺陷")
+		return
+	}
 	readings, reportValues, formDoc, reportDoc := responsibilityReadings(docs)
 	if len(reportValues) == 0 && reportDoc != nil {
 		for _, fact := range verified {

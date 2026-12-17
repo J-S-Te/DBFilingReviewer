@@ -1,0 +1,142 @@
+{
+  "batchId": "sample-summary",
+  "source": "脱敏回放样本，仅保留审核结构与关联关系，引用文本均为合成。",
+  "expected": {
+    "defect": 2,
+    "attention": 3,
+    "pending": 11,
+    "pendingMaterial": 9,
+    "pendingExternal": 2,
+    "pendingTechnical": 0
+  },
+  "conclusions": [
+    {
+      "title": "表六内部流转与接收方归属",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_internal_data_flow",
+      "reason": "示例审核依据016"
+    },
+    {
+      "title": "表六与报告 R04 · 14 类数据的主存储位置",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_report_data_pair",
+      "reason": "示例审核依据015"
+    },
+    {
+      "title": "系统边界与服务对象",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "service_boundary",
+      "reason": "示例审核依据014"
+    },
+    {
+      "title": "历史备案与累计对象数",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "checkKey": "filing_directory_approved_objects",
+      "reason": "示例审核依据013"
+    },
+    {
+      "title": "表六适用性和张数",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_table_6_count",
+      "reason": "示例审核依据012"
+    },
+    {
+      "title": "文字质量",
+      "conclusion": "attention",
+      "quality": true,
+      "reason": "示例审核依据011"
+    },
+    {
+      "title": "文字质量",
+      "conclusion": "attention",
+      "quality": true,
+      "reason": "示例审核依据010",
+      "evidence": [
+        {
+          "location": "示例位置002",
+          "quote": "示例引文001"
+        },
+        {
+          "location": "示例位置001",
+          "quote": "示例引文001"
+        }
+      ]
+    },
+    {
+      "title": "文字质量",
+      "conclusion": "attention",
+      "quality": true,
+      "reason": "示例审核依据009"
+    },
+    {
+      "title": "R05-02",
+      "conclusion": "defect",
+      "checkKey": "responsibility_contact_name",
+      "reason": "示例审核依据008"
+    },
+    {
+      "title": "定级时间",
+      "conclusion": "defect",
+      "checkKey": "core_classification_date",
+      "reason": "示例审核依据007"
+    },
+    {
+      "title": "物理部署环境与网络管理责任",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "report_physical_environment",
+      "reason": "示例审核依据006"
+    },
+    {
+      "title": "投入运行日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "core_commission_date",
+      "reason": "示例审核依据005"
+    },
+    {
+      "title": "备案表定级时间与填表日期",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "filing_form_dates",
+      "reason": "示例审核依据004"
+    },
+    {
+      "title": "表与报告的定级时间",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "form_report_classification_date",
+      "reason": "示例审核依据003"
+    },
+    {
+      "title": "拓扑资产数量的核验范围",
+      "conclusion": "pending",
+      "reviewKind": "material",
+      "checkKey": "topology_asset_count",
+      "reason": "示例审核依据002"
+    },
+    {
+      "title": "单位名称与名录匹配",
+      "conclusion": "pending",
+      "reviewKind": "external",
+      "checkKey": "filing_directory_credit",
+      "reason": "示例审核依据001"
+    }
+  ],
+  "qualityFindings": [
+    {
+      "message": "示例质量意见003"
+    },
+    {
+      "message": "示例质量意见002"
+    },
+    {
+      "message": "示例质量意见001"
+    }
+  ]
+}

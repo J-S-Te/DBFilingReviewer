@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -21,11 +22,15 @@ func TestQualityAcrossWindowLimit(t *testing.T) {
 	}
 	windows := make([]qualityWindow, len(results))
 	review, err := collectQualityWindows(windows, results, nil)
-	if err != nil || review.Status != "complete" || len(review.Findings) != 124 || review.Dropped != 0 {
-		t.Fatalf("合并应保留 124 条独立意见，实际 %d，状态 %s，错误 %v", len(review.Findings), review.Status, err)
+	if err != nil || review.Status != "complete" || len(review.Findings) != 1 || len(review.Findings[0].Evidence) != 124 || review.Dropped != 0 {
+		t.Fatalf("同错字应归为一条并保留 124 处独立出处，实际 %d 条/%d 处，状态 %s，错误 %v",
+			len(review.Findings), len(review.Findings[0].Evidence), review.Status, err)
 	}
-	if review.Findings[123].ConclusionID() != results[2].findings[len(results[2].findings)-1].ConclusionID() {
-		t.Fatal("最后一项出处或顺序丢失")
+	last := results[2].findings[len(results[2].findings)-1]
+	if !slices.ContainsFunc(review.Findings[0].Evidence, func(ref Evidence) bool {
+		return sameConclusionEvidencePosition(ref, last.Evidence[0]) && ref.Quote == last.Evidence[0].Quote
+	}) {
+		t.Fatal("归并后最后一项出处或顺序丢失")
 	}
 }
 

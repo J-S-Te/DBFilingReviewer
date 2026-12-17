@@ -1,6 +1,7 @@
 package filingaudit
 
 import (
+	_ "embed"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -145,24 +146,23 @@ func compactSubsystemReceipt(spec checkpointRegistration, job semanticJob,
 	return semanticReceipt{spec: spec, result: semanticSubsystemReceipt(spec, result, facts, index)}
 }
 
-const compactSubsystemPrompt = `
-R03 子系统续表独立使用 subsystem_candidates。每对 ID 分别指向同一物理行的名称和功能。读到两格实填后，把该对原样放进 subsystem_rows，包含每一个已核对的续表行。只输出 ID，禁止输出 report_subsystem_row 检查点、抄写功能段落或生成事实数组。不确定的行省略。`
+//go:embed prompts/compact_subsystem_prompt.txt
+var compactSubsystemPrompt string
 
-const compactBusinessSummaryPrompt = `
-filing_business_description 同时联读备案表表二 04 实填业务描述、报告 R06 业务信息和 R10 系统服务。核对摘要是否覆盖主要业务、服务用途和对象，允许措辞和详略不同。三处实填相符时用 checks 返回 pass，并分别引用表二 04、R06、R10 的支撑原句；只报通过码无效。发现摘要偏离或事实相互矛盾时返回 manual，写明具体差异并引用相应双边原文。没有原文的一侧保留待核。`
+//go:embed prompts/compact_business_summary_prompt.txt
+var compactBusinessSummaryPrompt string
 
-const compactImpactPrompt = `
-R08-01 和 R08-03 联读 R06 的实际业务数据、R07 客体和客观表现、R08 所选侵害程度与具体后果，再对照 R09 矩阵实选等级格。R11-02 和 R12-02 联读 R10 的实际系统服务、R11 客体和客观表现、R12 所选侵害程度与具体后果，再对照 R13 同分项矩阵。两条依据独立审核。核对受损数据或服务、真实受影响主体、影响范围和程度是否对应；写明可定位的档案泄露、查档功能中断等具体表现即可。仅列候选项、抽象套话、或只有程度词时保留待核，有明确证据时在 checks 附实际论证。矩阵与跨表字段由 Go 复算和比对。`
+//go:embed prompts/compact_impact_prompt.txt
+var compactImpactPrompt string
 
-const compactTopologyTextPrompt = `
-R02-02 至 R02-06 只核正文。核对通过时在 checks 逐项附实际原句，按不同事实分别引用，同段可以引用多次。核实区域和设备名称是否前后一致。应用名称不能证明设备台数。资产数量、图中部署和连线另由视觉及本地规则核验，勿根据图题推断图中事实或缺图。
-R02-02 用 R02 实填正文核实实际部署地点，另核对负责网络管理的单位或部门。可直接引用明确的管理分工，也可联读同一对象 R01 的网络安全责任单位、主管部门和实际运维分工，以及 R05 落实日常网络安全工作的部门。各处职责相互印证、能明确管理归属时，分别引用原句即可通过，无需重复写出“网络管理”四字。仅有一般安全责任、主管头衔或单一运维说明，分工冲突、否定或缺证时保留待核，说明已知职责与具体疑点。其他对象的分工不可代用。表四角色及必填项由本地规则单独核验。`
+//go:embed prompts/compact_topology_text_prompt.txt
+var compactTopologyTextPrompt string
 
 const cloudCustomerScopePrompt = `
 本对象表四已核实仅为云服务客户。云平台基础设施地点和平台运维地点属于服务商分支，不适用。客户运维地点不等于实际物理部署地点。`
 
-const compactDataScopePrompt = `
-R04-01 按 R04 的实填数据类别与处理对象核对报告所指系统，R01/R05 明确关联本系统的数据范围也可作为依据。已说清数据归属时在 checks 返回 pass 和原文。R04-04 只能引用当前对象定级报告 R04、R01 或 R05，按 AI_EXTRACT 在 facts 提取实际承担数据管理或安全职责的部门，附明确职责的报告原句。备案表表六及其他材料不得用来证明报告已经载明该字段。只有定级责任单位的保护责任或一般网络安全分工时，缺少实际数据管理部门及分工，报告提取保留待核。表六能否补充证明责任部门及负责人由本地按同对象、同表分别核实。`
+//go:embed prompts/compact_data_scope_prompt.txt
+var compactDataScopePrompt string
 
 // compactSubsystemCandidates 用途 为每个原件实填续表行定位已发送的两栏候选 ID。
 // 参数 job 为同一对象范围的语义包，只使用本轮已经发出的来源索引。

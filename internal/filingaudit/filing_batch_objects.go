@@ -285,7 +285,8 @@ func filingBatchCountReceipt(inventory filingTableInventory, population filingDe
 
 var batchCategoryList = regexp.MustCompile(`^(?:(?:本|该)(?:定级对象|系统)(?:实际)?(?:承载的|处理的)?)?` +
 	`(?:承载数据|数据)?(?:数据分类最小单元(?:清单)?|数据类别|数据类型|类别|类型)\s*[:：]\s*(.+)$|` +
-	`^(?:(?:本|该)(?:定级对象|系统)(?:实际)?(?:承载的|处理的)?)?(?:承载的)?数据(?:主要)?(?:包括|包含|分为)\s*[:：]?\s*(.+)$`)
+	`^(?:(?:本|该)(?:定级对象|系统)(?:实际)?(?:承载的|处理的)?)?(?:承载的)?数据(?:主要)?(?:包括|包含|分为)\s*[:：]?\s*(.+)$|` +
+	`^[^，,；;。:：]{1,40}?数据(?:主要)?(?:包括|包含|分为)\s*[:：]?\s*(.+)$`)
 
 // batchReportCategories 用途 只聚合 R04 实际原文中的最小分类单元和可确认类别名称。
 // 参数 doc 为同对象定级报告。
@@ -305,10 +306,10 @@ func batchReportCategories(doc Document) []value {
 			continue
 		}
 		match := batchCategoryList.FindStringSubmatch(clause.text)
-		if len(match) != 3 {
+		if len(match) != 4 {
 			continue
 		}
-		for _, raw := range splitDataList(match[1]+match[2], "、，,") {
+		for _, raw := range splitDataList(match[1]+match[2]+match[3], "、，,") {
 			name := strings.Trim(strings.TrimSpace(raw), "“”\"")
 			if filingInventoryName(name) && strings.Contains(clause.ref.Quote, name) {
 				items = appendFilingDataNames(items, value{name, clause.ref})

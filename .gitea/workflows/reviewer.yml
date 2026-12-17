@@ -1,0 +1,67 @@
+name: 独立备案审核验证和内网发布
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 仅在 main 执行，verify 离线核验，model-check 计费合成推理，disable 停用，enable 恢复，rollback 回退上版
+        type: choice
+        options: [verify, model-check, disable, enable, rollback]
+        default: verify
+        required: true
+      expected:
+        description: 确认当前运行或停用版本的完整提交标识
+        type: string
+        required: true
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-vm
+    timeout-minutes: 120
+    if: >-
+      github.repository == 'admin/DBFilingReviewer' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
+    steps:
+      - name: 检查本次源码并按授权操作独立审核服务
+        shell: bash
+        env:
+          OPERATION: ${{ github.event.inputs.operation }}
+          EXPECTED: ${{ github.event.inputs.expected }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          repository="${GITHUB_SERVER_URL%/}/${GITHUB_REPOSITORY}.git"
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init -q "$work/source"
+          git -C "$work/source" fetch -q --depth=1 "$repository" "$GITHUB_SHA"
+          git -C "$work/source" checkout -q --detach FETCH_HEAD
+          cd "$work/source"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) action=test ;;
+            push) action=deploy ;;
+            workflow_dispatch)
+              [[ "$OPERATION" =~ ^(verify|model-check|disable|enable|rollback)$ ]]
+              [[ "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+              action=$OPERATION ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$action" == test || "$action" == deploy || "$action" == enable ]]; then
+            export GOPROXY=https://goproxy.cn,direct GOTOOLCHAIN=auto GOTELEMETRY=off
+            bash deploy/lan_checks.sh "$action"
+          fi
+          if [[ "$action" == test ]]; then exit 0; fi
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          command=(python3 -I deploy/lan_service.py "$action" "$GITHUB_SHA" "$EXPECTED" "$repository")
+          if (( EUID == 0 )); then
+            "${command[@]}"
+          else
+            sudo -n "${command[@]}"
+          fi

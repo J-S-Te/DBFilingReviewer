@@ -51,7 +51,7 @@ curl --fail-with-body http://127.0.0.1:18446/v1/audits \
 - 上传后可用 `POST /v1/prepare` 预读原件，失败不阻塞主审。历史对象取证走 `POST /v1/directory-history`。
 - `POST /v1/audits` 加 `Accept: application/x-ndjson` 时逐条返回进度、初审和调用信息。唯一的末条 `result` 才能发布。中断或 `error` 不能算通过。只有明确配置 `REVIEW_AUDIT_CALL_CONTENT=true` 才附带脱敏调用正文。已有脱敏记录可由 `POST /v1/trace-restore` 复原旧版调用摘要。
 - 同案同版用 `resumeKey` 续审，强制重跑换键。用 `prior` 文件段提交上次回执，最多 32 MiB。单图补审还须提交原批次精确缺口 `visualRecheck`、对应原件及双重授权。旧客户端仍可使用普通 JSON。
-- 平台只读回执类型、历史定位与复核助手由本仓库生成。在仓库根执行 `go run ./scripts/hostcontract > /tmp/filing-view.go`，检查生成成功后与平台 `grade-business/internal/filingcontract/view_gen.go` 比对。平台构建不依赖审核仓库源码。审核服务与平台独立发版时应先上线兼容旧客户端的审核服务。
+- 平台只读回执类型、历史定位与复核助手由本仓库生成。在仓库根执行 `go run ./scripts/hostcontract > /tmp/filing-view.go`，检查生成成功后与平台 `internal/filingcontract/view_gen.go` 比对。平台构建不依赖审核仓库源码。审核服务与平台独立发版时应先上线兼容旧客户端的审核服务。
 
 ### 接入独立服务
 
@@ -89,6 +89,11 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 ### 证据和待核的判读
 
 - 回执协议 v31 在 `coverage.comprehensive.materialNotice` 说明缺件或配对歧义，按原件范围保留对应的材料待核项。仅有备案表时报告文字复核为 `skipped`。有报告但关闭文字审核时为 `disabled`，须明确展示未启用。两种状态均不代表报告审核通过。使用 `coverage.resumeEligible` 判断同版技术补审，旧批次可缺省。本次镜像开启文字质量审核，启动和健康探针仍不发起推理。
+- 语义包返回格式无效等可恢复错误即使按检查点保留为待核，也会写入同版续审许可；平台在尝试上限内自动补审，达上限后仍可继续未完成的审核。已有检查点级模型缺口时不再追加无位置的泛化模型卡片。保护等级的四个语义缺口卡片分别以“业务信息侵害客体论证”“业务信息侵害程度”“系统服务侵害客体论证”“系统服务侵害程度”区分，不再共用“安全保护等级”标题。
+- 跨章复核回包先经统一 JSON 清洗（BOM、代码围栏、裸引号），解析失败时记录 invalid 与脱敏失败分类，并把该窗口全部关系登记为同轮可补审一次；重试提示明确只返回 reviews 数组的 JSON 对象。
+- 定级报告 R04 的数据清单支持系统名前缀。数据名可以包含“推广计划”，分级声明可以只写括号前的主类名。主存储位置缺证时，同一原因的待核项合并展示并保留原件位置。
+- [审核问题台账](docs/review-issue-ledger-20261216.md)按对象、检查点、原因和证据归并待核结论。只有覆盖缺口中存在对应的技术问题时，待核才会标为 `technical`。
+- 相同意见和引文的文字质量问题在 `mergeQualityFindings` 汇总时合并，保留所有位置。不同错词分别展示。发布时由 `presentReviewReason` 去除内部模型提示前缀。
 - 回执协议 v30 统一基础审核和跨章复核的引文定位。排版差异只在指定来源唯一命中时恢复原句，保留数字、否定词和勾选状态。跨章首轮优先，剩余预算内仅对未定位的关系补审一次，沿用每轮四次请求和十五秒上限。未取得有效引文仍记录具体原因并允许续审，已验收的业务存疑单独保留。
 - 回执协议 v29 区分人员接入、设备边界和系统间数据库互联。同一报告 R03 只说明互联时，可从完整窗口中回查 R02 其他段的访问路径，与 R10 服务人群并列展示。仅写“用户”不能证明所有人都可直接登录，角色未对齐时保留待核。
 - 回执协议 v28 对同一表二互联选项和同一报告的多处直接连接引文保留具名对端。名称无法对应时标记材料待核。计划、离线、无定位或跨报告的片段不能补成已完成的核验。
@@ -101,7 +106,7 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 - 回执协议 v26 按两侧材料、位置、格位和引文核对同一事实。同项有待核或缺陷时不再同时显示通过。仅由同一名称差异引起的归属提醒并入实值卡，其他材料和独立问题分开保留。未声明投运日期的可读报告单独判断日期适用性。
 - 跨章的客体与后果可取自同段独立原句。错引损害程度时，只有同窗同分项四项依据通过验收才允许补入后果，保留人工复核。拓扑图设备名称归并后保留原图回执，归属核对区分网络限定词、服务器编号和用途。
 
-- 主管人员姓名只按同一定级对象的原件比对。报告 R05 明确的负责人或主管人与表一 06 单位负责人、08 网络安全责任部门联系人、10 数据安全管理部门联系人任一人同名即通过。保留匹配姓名和报告原句的两处定位。已填姓名均明确不同时提示差异，姓名读不清、归属有歧义时待核。表一 06 无需另证分管职责，表六数据安全负责人不能代替这三栏。
+- 主管人员姓名只按同一定级对象的原件比对。该姓名匹配前提已改为可版本化的 AuditPolicy（默认职责口径不变；可用 FILING_AUDIT_POLICY_JSON 配置 responsibilityNameMatchRequired=false 关闭姓名不同判缺陷，需业务确认后再变更）。报告 R05 明确的负责人或主管人与表一 06 单位负责人、08 网络安全责任部门联系人、10 数据安全管理部门联系人任一人同名即通过。保留匹配姓名和报告原句的两处定位。已填姓名均明确不同时提示差异，姓名读不清、归属有歧义时待核。表一 06 无需另证分管职责，表六数据安全负责人不能代替这三栏。
 
 - 回执协议 v24 的文字质量意见按原件位置去重后完整保留。未完成的范围见 `coverage.quality.unfinishedRanges`。超长单句交由人工核对，可补审的技术中断标记 `retryable`。跨章按对象和窗口复用已验收的证据，章节缺失仍标记为部分完成。解析协议 v3 忽略 DOCX 当前修订已删除的行和单元格，同步适用于取证、图像及定位。
 - 独立服务需要续审时，由宿主为每案每版生成高熵随机 `manifest.resumeKey`，使用 32 至 128 个 URL 安全字符。同一实例收到相同原件、授权、名录和模型档案时复用已完成的核验。省略该字段保留独立审核行为，`previous` 仍仅用于比较。占用或同键异版返回 409，满载返回 429。单实例内存最多 8 案，每案 256 条且不超过 4 MiB，空闲 10 分钟后过期。重启、切换实例、超限或到期后可能重新请求并计费。客户端不会自动重发。
@@ -129,6 +134,8 @@ go run ./examples/host -level 2 备案表.doc 定级报告.docx
 
 ## 维护和回归
 
+[离线回放说明](docs/review-golden-replay-20261216.md)列出了四组脱敏样本及其验收条件。
+
 服务启动及健康探针均不发起模型推理。仅在明确授权外发和计费后，才可单独调用 `reviewer filing-model-smoke` 验证官方 DeepSeek 文本与视觉通道，或调用 `reviewer filing-topology-vision-smoke` 验证合成拓扑图和正文的对应关系。两条命令使用服务模型配置，完成后退出。
 
 ```sh
@@ -136,7 +143,10 @@ go test -race ./...
 go vet ./...
 go build ./...
 go run ./scripts/benchmark -suite "$SYNTHETIC_SUITE" -as-of 2026-12-14
+go run ./scripts/platformsync -platform "$PLATFORM_DIR"
 ```
+
+正式提示词和规则文本位于 `internal/filingaudit/prompts/`，经 `go:embed` 内嵌进二进制；修改后直接跑审核回归并重新生成平台只读契约。`scripts/platformsync` 核对两仓共享辅助实现：`wordtext`、`creditcode`、`geoarea`、`localwork` 必须归一模块路径后逐字节一致，`privacy`、`filingpolicy`、`reportextract` 只允许 `scripts/platformsync/main.go` 中已登记的已知分叉，新增分叉会失败。`PLATFORM_DIR` 指向 `DBReviewerWeb` 仓库根目录。CI 在公开主系统 main 上执行同一检查。
 
 评测目录的每个 case_* 需要备案表.docx、定级报告.docx、expected.json。默认离线评测，不会把未执行的模型项算作已通过。材料、密钥和评测输出留在私有工作目录。批量评测入口只允许显式授权的合成文本出站。
 
@@ -148,7 +158,7 @@ go run ./scripts/benchmark -suite "$SYNTHETIC_SUITE" -as-of 2026-12-14
 
 即时通知使用本仓库的 Actions 仓库密钥 `PLATFORM_CD_TOKEN`。使用仅选中 J-S-Te/DBReviewerWeb 的细粒度令牌，授予 Actions 读写和默认的 Metadata 只读权限。令牌缺失或失效时，通知作业会报错。平台仍在主平台发布成功后及每半小时检查两仓最新主线，补查不依赖此令牌。
 
-只有主平台已经发布后，DBReviewerWeb 才按审核仓通过 CI 的最新提交构建审核镜像，使用平台实际调用端验证合成文档，再按镜像摘要更新审核实例。阿里云 ACR 登录、镜像推送、服务器部署及相关凭据均由 DBReviewerWeb 管理。发布顺序、开关和回退说明见平台的 `grade-business/deploy/filing-reviewer.md`。
+只有主平台已经发布后，DBReviewerWeb 才按审核仓通过 CI 的最新提交构建审核镜像，使用平台实际调用端验证合成文档，再按镜像摘要更新审核实例。阿里云 ACR 登录、镜像推送、服务器部署及相关凭据均由 DBReviewerWeb 管理。发布顺序、开关和回退说明见平台的 `docs/deployment/filing-reviewer.md`。
 
 `GET /version` 返回服务名、API 版本与构建提交。直接运行 Go 时版本为 development。镜像启动时默认在容器内监听 18446，宿主只应映射回环端口。生产调用者可发送 `X-Reviewer-Revision` 锁定请求版本。版本不一致时服务在读取材料前返回 409，宿主应重新读取路由及任务状态，避免自动重放产生重复计费。审核响应通过同名头标明实际版本，industryType 用于平台行业回填。
 

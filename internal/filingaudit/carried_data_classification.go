@@ -155,8 +155,7 @@ func reportCarriedGradeReadings(doc Document) []carriedGradeReading {
 // 参数 doc、line 为原件与段落，clause 为其可连续引用的实填分句。
 // 返回值 数据分级及坐标，缺少实际分级时为假。
 func reportCarriedGradeClause(doc Document, line Line, clause string) (carriedGradeReading, bool) {
-	if nonActualProtectionText.MatchString(clause) || nonCurrentCarriedGrade.MatchString(clause) ||
-		batchSpeculation.MatchString(clause) {
+	if nonActualProtectionText.MatchString(clause) || nonCurrentCarriedGrade.MatchString(clause) {
 		return carriedGradeReading{}, false
 	}
 	var name, label string
@@ -170,8 +169,59 @@ func reportCarriedGradeClause(doc Document, line Line, clause string) (carriedGr
 	if class == 0 {
 		return carriedGradeReading{}, false
 	}
+	// 数据名称本身可含“计划”等词；只有同一名单已在本报告 R04 明确列明时，
+	// 才把这种命中视作名称而非推测语气，仍拒绝“计划将……划分”等未落地的声明。
+	// 报告也可只写括号前的主类名（如“推广人员信息”），对齐到 R04 已明确列出的完整类别。
+	if normalized, declared := reportDeclaredCategoryGrade(doc, name); declared {
+		name = normalized
+	} else if batchSpeculation.MatchString(clause) {
+		return carriedGradeReading{}, false
+	}
 	ref, ok := semanticOriginalAnchor(doc, doc.evidenceAt(line.Location, evidenceQuote(maskPersonalData(clause))))
 	return carriedGradeReading{name, class, ref}, ok
+}
+
+// reportDeclaredCategoryGrade 用途 将具名分级主语对齐到本报告 R04 已明确列出的数据类别并确认范围。
+// 参数 doc 为定级报告，name 为规范化后的类别名单。
+// 返回值 对齐括号明细的完整类别名单，以及每一项都有本报告明确的类别声明时为真。
+func reportDeclaredCategoryGrade(doc Document, name string) (string, bool) {
+	if name == "" {
+		return "", false
+	}
+	declared := make(map[string]bool)
+	byBase := make(map[string]string)
+	for _, item := range batchReportCategories(doc) {
+		for _, part := range splitDataList(carriedGradeScope(item.text), "、") {
+			if part == "" || declared[part] {
+				continue
+			}
+			declared[part] = true
+			if base, _, detailed := strings.Cut(part, "（"); detailed {
+				if prior, exists := byBase[base]; exists && prior != part {
+					byBase[base] = ""
+					continue
+				}
+				byBase[base] = part
+			}
+		}
+	}
+	names := splitDataList(name, "、")
+	if len(names) == 0 || len(declared) == 0 {
+		return "", false
+	}
+	normalized := make([]string, 0, len(names))
+	for _, part := range names {
+		if declared[part] {
+			normalized = append(normalized, part)
+			continue
+		}
+		if full := byBase[part]; full != "" {
+			normalized = append(normalized, full)
+			continue
+		}
+		return "", false
+	}
+	return strings.Join(normalized, "、"), true
 }
 
 // formCarriedGradeReadings 用途 读取各张物理表六已实际选定或明确实填的拟定数据级别。

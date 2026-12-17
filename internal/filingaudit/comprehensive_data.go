@@ -353,8 +353,10 @@ func compareDetailedData(subject string, left, right detailedDataReading) Compre
 		row.storageGapOnly = left.place != "" && right.place == "" && len(right.otherSites) == 0
 
 		// 共同地点待核时，两侧清单和地点优先，报告分级原句包含名单时可同时举证。
+		// 报告只写括号前主类名时（如“推广人员信息”），分级原句仍对应该括号明细类别。
 		reportName := right.name
-		if strings.Contains(right.grade.Quote, subject) {
+		base, _, _ := strings.Cut(subject, "（")
+		if strings.Contains(right.grade.Quote, subject) || base != "" && strings.Contains(right.grade.Quote, base) {
 			reportName = right.grade
 		}
 		refs = []Evidence{left.name, reportName, left.storage, right.storage, left.grade, right.grade}

@@ -58,6 +58,16 @@ var auditConclusionQualityTitles = map[string]string{
 	"text": "文字质量", "business_description": "业务描述", "system_description": "系统描述", "classification": "定级准确性",
 }
 
+// auditConclusionCheckpointTitles 用途 给共用规则标题的保护等级检查点补充可在界面区分的名称。
+// 参数 无。
+// 返回值 以检查点标识为键的显示名称，仅覆盖共享标题会混淆的检查点。
+var auditConclusionCheckpointTitles = map[string]string{
+	"business_impact_subject": "业务信息侵害客体论证",
+	"business_degree":         "业务信息侵害程度",
+	"service_impact_subject":  "系统服务侵害客体论证",
+	"service_degree":          "系统服务侵害程度",
+}
+
 // BuildAuditConclusions 用途 把已发布问题、子项回执、覆盖缺口和质量意见归并为统一结论。
 // 参数 coverage 为覆盖结果，issues 为已发布问题，docs 为本次审核的完整原件。
 // 返回值 去重并按审核域排序的只读结论。
@@ -232,6 +242,9 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 		if checkKey == topologyVisualWordingField {
 			title = "拓扑图与 R02 图文差异"
 		}
+		if checkpointTitle := auditConclusionCheckpointTitles[checkKey]; checkpointTitle != "" {
+			title += " · " + checkpointTitle
+		}
 		item := AuditConclusion{ID: "issue:" + issue.ID, Domain: domain, DomainLabel: label, Title: title,
 			Conclusion: conclusion, Reason: issue.Message, Evidence: anchors.bindEvidence(issue.Evidence),
 			ReviewLocations: anchors.bindLocations(issue.ReviewLocations),
@@ -343,6 +356,7 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	result = suppressDefectShadowedPending(result, len(forms) > 1 || len(reports) > 1 ||
 		hasAmbiguousObjectNumbers(docs))
 	result = deduplicateConclusionsByCheckKey(result)
+	result = consolidatePlaceholderPending(result)
 	result = deduplicateConclusionsByFact(result)
 	result = deduplicateConclusionsByCanonicalFingerprint(result)
 	result = consolidateDataFlowCards(result)
@@ -354,8 +368,12 @@ func buildAuditConclusions(coverage *Coverage, issues []Issue, checks []Result, 
 	result = reconcileAssetScopeCards(result, coverage)
 	result = consolidateDataSheetCards(result, anchors)
 	result = coverage.Comprehensive.publishComprehensive(result, anchors)
+	ledger := newReviewIssueLedger(result)
+	ledger.consolidateRepeated()
+	result = ledger.items
 	for i := range result {
 		item := &result[i]
+		item.Reason = presentReviewReason(item.Reason)
 		item.Evidence = roles.markBilateral(item.Evidence)
 		if label := anchors.dataSheetLabel(item.Evidence); label != "" && !strings.HasPrefix(item.Reason, "[表六") {
 			item.Reason = label + item.Reason

@@ -15,7 +15,7 @@ const (
 	SummarizingReview  = "deepseek_summary"
 )
 
-const documentReviewPrompt = `
+var documentReviewPrompt = `
 
 【逐份审核】
 ` + sealScopePrompt + `
@@ -39,7 +39,7 @@ textExcerptTruncated 为 true 时，按实际可见范围审查并指出未覆�
 来源 certificateImageFor 为 cloud 或 bigdata 时，表示对应证明栏的原件内嵌图位置。含文字的该类来源只证明图片存在；带图像的来源可继续核对内容。
 仅当本件原文足以判断云计算和大数据均未采用时，备案证明规则才可给 not_applicable。`
 
-const summaryReviewPrompt = `
+var summaryReviewPrompt = `
 ` + sealScopePrompt + `
 本轮终审汇总定级报告和备案表，按 rules 输出列明的结论。fileReviews 是单件和跨材料核对结果，sources 是本轮可引用的已脱敏摘录及结构证据。
 kind=image 是经过批准的图像区域的可见观察，只能用于其 ruleId 对应的核对，图像真实性继续交人工确认。
