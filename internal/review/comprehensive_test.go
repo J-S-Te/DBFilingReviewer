@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	v1 "dbfilingreviewer/api/v1"
 	"dbfilingreviewer/internal/material"
 )
 
@@ -43,6 +45,23 @@ func TestComprehensiveAPI(t *testing.T) {
 		}
 		if out.Coverage == nil || !reflect.DeepEqual(out.Comprehensive, out.Coverage.Comprehensive) {
 			t.Fatal("全面审核回执与终审快照不一致")
+		}
+		var snapshot v1.Snapshot
+		if err := json.Unmarshal(res.Body.Bytes(), &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		summary := snapshot.Coverage.ExecutiveSummary
+		if summary == nil || summary.RiskLevel != "high_risk" || len(summary.TopFocus) == 0 {
+			t.Fatalf("包含定级时间缺陷的回包缺少高风险摘要和重点，审核模式 %q", tc.extra)
+		}
+		first := summary.TopFocus[0]
+		if first.EvidenceRef == nil || !slices.ContainsFunc(snapshot.Coverage.Conclusions, func(c v1.Conclusion) bool {
+			return c.ID == first.ConclusionID && c.Conclusion == "defect" &&
+				slices.ContainsFunc(c.Evidence, func(ref v1.Evidence) bool {
+					return ref.AttachmentID == first.EvidenceRef.AttachmentID && ref.Location == first.EvidenceRef.Location
+				})
+		}) {
+			t.Fatalf("审核重点没有指向同批缺陷及出处，审核模式 %q", tc.extra)
 		}
 		if tc.extra == "" && out.Comprehensive != nil {
 			t.Fatal("默认审核意外增加模型范围")

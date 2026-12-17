@@ -130,9 +130,26 @@ type Coverage struct {
 	Status           string               `json:"status"`
 	Gaps             []json.RawMessage    `json:"gaps"`
 	Conclusions      []Conclusion         `json:"conclusions"`
+	ExecutiveSummary *ExecutiveSummary    `json:"executiveSummary,omitempty"`
 	FixedConclusions []Conclusion         `json:"fixedConclusions"`
 	ConclusionDiff   json.RawMessage      `json:"conclusionDiff"`
 	VisionSkipReason string               `json:"visionSkipReason"`
+}
+
+// ExecutiveSummary 汇总当前终审结论及覆盖限制，不代表人工审批结果。
+type ExecutiveSummary struct {
+	RiskLevel          string             `json:"riskLevel"`
+	Headline           string             `json:"headline"`
+	TopFocus           []SummaryFocusItem `json:"topFocus"`
+	RoutineManualCount int                `json:"routineManualCount"`
+}
+
+// SummaryFocusItem 通过终审结论标识和可选原件出处定位需要优先核对的问题。
+type SummaryFocusItem struct {
+	Title        string    `json:"title"`
+	Description  string    `json:"description"`
+	ConclusionID string    `json:"conclusionId"`
+	EvidenceRef  *Evidence `json:"evidenceRef,omitempty"`
 }
 
 // CitationPreview 仅保留卡片展示所需的代表性出处，完整证据仍由结论提供。
@@ -149,6 +166,7 @@ type ReviewLocation struct {
 
 type Conclusion struct {
 	ReviewKind      string           `json:"reviewKind,omitempty"`
+	ReviewCategory  string           `json:"reviewCategory,omitempty"`
 	CitationPreview *CitationPreview `json:"citationPreview,omitempty"`
 	ReviewLocations []ReviewLocation `json:"reviewLocations,omitempty"`
 	ID              string           `json:"id"`

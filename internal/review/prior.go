@@ -80,6 +80,12 @@ func (p *priorReview) recheck(ctx context.Context, in Input, docs []filingaudit.
 		Coverage: p.Coverage, Comprehensive: p.Coverage.Comprehensive,
 	}
 	target := filingaudit.VisualRecheckTarget(*in.VisualRecheck)
+	// 未核准或未取得图像观察时也要按旧回执的实际缺口提示风险。
+	defer func() {
+		if !out.VisualResolved {
+			out.Coverage.RefreshExecutiveSummary()
+		}
+	}()
 	if !filingaudit.HasApprovedVisualRecheckTarget(docs, target) {
 		return out
 	}

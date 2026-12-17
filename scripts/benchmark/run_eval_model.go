@@ -298,6 +298,7 @@ func runTextOnlyCase(ctx context.Context, client *filingaudit.ModelClient, sampl
 	coverage, conclusions := published.Coverage, published.Coverage.Conclusions
 	usage.QualityBeforeReview = qualityAdvisoryCount(batch.Quality)
 	usage.QualityAfterReview = qualityAdvisoryCount(coverage.Quality)
+	sample.labels.verifyExclusions(coverage)
 	result := scoreCaseWithModel(sample.id, sample.labels, conclusions, usage.phaseReceipt)
 	if (!finished || usage.Quality != "complete") && result.Verdict == "passed" {
 		result.Verdict = "partial"
