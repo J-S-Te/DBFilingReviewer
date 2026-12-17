@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-const maxConclusionCardCitations = 4
-
 // AuditConclusionCitationPreview 保存最终卡片可直接查阅的代表性原件出处。
 type AuditConclusionCitationPreview struct {
 	Evidence        []Evidence            `json:"evidence,omitempty"`
@@ -24,7 +22,8 @@ type conclusionCardCitation struct {
 // 参数 item 为保留完整证据的发布结论，source 为原件与物理表六的索引。
 // 返回值 共用最多四个入口的预览，原件出处已足够简洁时为空。
 func buildConclusionCitationPreview(item AuditConclusion, source conclusionSourceIndex) *AuditConclusionCitationPreview {
-	if len(item.Evidence)+len(item.ReviewLocations) <= maxConclusionCardCitations {
+	limit := ActiveRulesDict().Thresholds.MaxCitationsPerCard
+	if len(item.Evidence)+len(item.ReviewLocations) <= limit {
 		return nil
 	}
 	var candidates []conclusionCardCitation
@@ -50,7 +49,7 @@ func buildConclusionCitationPreview(item AuditConclusion, source conclusionSourc
 	keepEvidence := make([]bool, len(item.Evidence))
 	keepReviews := make([]bool, len(item.ReviewLocations))
 	var selected []conclusionCardCitation
-	for len(candidates) > 0 && len(selected) < maxConclusionCardCitations {
+	for len(candidates) > 0 && len(selected) < limit {
 		best, bestRank := 0, -1
 		for i, candidate := range candidates {
 			rank := candidate.rank(selected, source)

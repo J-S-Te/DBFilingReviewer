@@ -50,8 +50,9 @@ func TestLANServiceBoundary(t *testing.T) {
 		t.Fatal("服务密钥必须显式注入，默认关闭调用内容")
 	}
 	if env["REVIEW_MAX_CONCURRENCY"] != "${REVIEW_MAX_CONCURRENCY:-4}" ||
-		env["REVIEW_REDIS_URL"] != "${REVIEW_REDIS_URL:-}" {
-		t.Fatal("并发上限默认 4 且 Redis 保持可选，未设置时不得引入外部依赖")
+		env["REVIEW_REDIS_URL"] != "${REVIEW_REDIS_URL:-}" ||
+		env["REVIEW_RULES_DICT_PATH"] != "${REVIEW_RULES_DICT_PATH:-}" {
+		t.Fatal("并发上限默认 4 且 Redis/规则词典保持可选，未设置时不得引入外部依赖")
 	}
 	if !slices.Contains(s.Healthcheck.Test, "http://127.0.0.1:18446/readyz") {
 		t.Fatal("容器应检查本实例就绪状态，不触发模型")

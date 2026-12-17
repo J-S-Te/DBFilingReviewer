@@ -21,10 +21,17 @@ go run ./cmd/reviewer
 | `REVIEW_CACHE_DIR` | 服务独占的私有目录，启用 DOC 转换缓存和加密续审检查点，分别按 30 天和 24 小时清理。文件锁 flock、临时文件加同目录 os.Rename 原子替换，可供多实例挂载共享卷。默认只在内存中短期续审 |
 | `REVIEW_MAX_CONCURRENCY` | HTTP 审核请求准入上限，默认 4、范围 1–16，非法值启动失败；满载返回 429 和 Retry-After。LibreOffice 转换、Poppler 与 Tesseract 另有独立的 3 个本机重型子进程槽位，纯 DOCX 文本审核不等待这些槽位 |
 | `REVIEW_REDIS_URL` | 可选 Redis URL（`redis://` 或 `rediss://`）；设置后自动启用 AES-256-GCM 加密、`SET NX` 占用锁、异版 409 和 TTL 的分布式 ResumeStore。未设置时不连接任何外部服务，保持内存或共享目录模式 |
+| `REVIEW_RULES_DICT_PATH` | 可选外部规则词典 YAML；在内置词典上覆盖同义词、异写词、技术缩写错字、模板说明前缀与业务阈值。YAML/字段/阈值非法时启动失败；词典 SHA-256 摘要进入规则/模型配置指纹和同版续审范围 |
 | `REVIEW_MODEL_CONFIG` | 部署端 JSON 文件路径。不设置时仅运行本地规则 |
 | `REVIEW_TEXT_API_KEY`、`REVIEW_VISION_API_KEY` | 新配置中两个独立通道各自的 Bearer 凭据，即使使用相同网关也要分别注入 |
 
 `GET /readyz` 检查进程可响应，不探测付费模型。缺少服务密钥或显式模型配置无效时启动失败。每个实例的 HTTP 审核请求准入上限由 `REVIEW_MAX_CONCURRENCY` 控制：默认 4、范围 1–16，超限返回 429 和 Retry-After。重型外部子进程（LibreOffice 转换、Poppler、Tesseract）另用独立于 HTTP 准入的 3 个本机槽位；纯 DOCX 文本审核不等待重型槽位。上传总量上限 80 MiB，每份非 ZIP 文档不超过 20 MiB，每批最多 32 件，受压缩包成员和解压预算额外约束。
+
+### 规则词典
+
+默认词典内嵌在 [policy/default_rules_dict.yaml](internal/filingaudit/policy/default_rules_dict.yaml)，无需外部文件即可启动。它包含拓扑设备同义组（如 WAF / Web应用防护 / 漏洞防护、堡垒机 / 运维堡垒机）、区域与术语异写组（如 公众服务区 / 公共服务区）、常见技术缩写错字（如 laaS → IaaS）、模板填表说明过滤前缀，以及发布卡片引用上限、文本预筛阈值和引文回查阈值。加载时预编译忽略大小写、全半角、空白与兼容符号的 `aliasToCanonical` 反查索引，运行期查询不扫描列表，也不需为新行业设备名改 Go 代码。
+
+设置 `REVIEW_RULES_DICT_PATH` 时在默认词典上叠加外部 YAML：未给字段继承内置值；同义词、异写组按规范名替换或追加；技术错字映射与模板说明前缀追加（同名覆盖）；阈值逐项覆盖。`thresholds.max_citations_per_card` 允许 `1–20`，`text_prefilter_threshold` 与 `citation_lookup_threshold` 允许 `(0, 1]`。非法 YAML、未知字段、空别名或越界阈值会直接阻止启动。词典内容的 SHA-256 摘要进入 `RuleProfile()`、模型 `Profile()` 与 `resumeScope`，修改词典后同一 `resumeKey` 不会误用旧回执。
 
 ## 宿主调用
 

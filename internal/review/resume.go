@@ -56,7 +56,7 @@ func resumeScope(r *http.Request, in Input, profile string) ([32]byte, error) {
 	// 宿主可能仅重排附件，摘要按唯一身份排序，真实主审仍按原清单处理。
 	in.Attachments = slices.Clone(in.Attachments)
 	slices.SortFunc(in.Attachments, func(a, b v1.Attachment) int { return strings.Compare(a.ID, b.ID) })
-	if err := enc.Encode([]any{revision, profile, in}); err != nil {
+	if err := enc.Encode([]any{revision, profile, filingaudit.RulesDictDigest(), in}); err != nil {
 		return [32]byte{}, err
 	}
 	for _, item := range in.Attachments {

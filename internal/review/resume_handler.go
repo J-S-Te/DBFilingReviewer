@@ -19,6 +19,9 @@ import (
 func HandlerWithStorage(ctx context.Context, token string, reader *material.Service,
 	client *filingaudit.ModelClient, dir string,
 ) (http.Handler, error) {
+	if err := filingaudit.ApplyRulesDictFromEnvIfConfigured(); err != nil {
+		return nil, err
+	}
 	maxConcurrency, err := reviewConcurrencyFromEnv()
 	if err != nil {
 		return nil, err

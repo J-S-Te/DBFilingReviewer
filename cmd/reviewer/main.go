@@ -23,6 +23,9 @@ func main() {
 	if err := filingaudit.ApplyAuditPolicyFromEnv(); err != nil {
 		log.Fatal(err)
 	}
+	if err := filingaudit.ApplyRulesDictFromEnv(); err != nil {
+		log.Fatal(err)
+	}
 	var client *filingaudit.ModelClient
 	var err error
 	if name := os.Getenv("REVIEW_MODEL_CONFIG"); name != "" {

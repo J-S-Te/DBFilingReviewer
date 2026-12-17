@@ -360,9 +360,10 @@ func validReasoningEffort(effort string) bool {
 
 // reviewProfileInput 汇总会改变审核判断的配置、规则目录和正式提示文本。
 type reviewProfileInput struct {
-	Config  DeepSeekConfig `json:"config"`
-	Rules   []Rule         `json:"rules"`
-	Prompts string         `json:"prompts"`
+	Config    DeepSeekConfig `json:"config"`
+	Rules     []Rule         `json:"rules"`
+	Prompts   string         `json:"prompts"`
+	RulesDict string         `json:"rulesDict"`
 }
 
 // reviewPromptMaterial 汇集会改变判断结果的正式提示文本。
@@ -408,7 +409,7 @@ func (d *DeepSeek) profileWithRules(rules []Rule) string {
 	if config.SemanticQuality {
 		prompts += "\x00" + qualityWindowPrompt + "\x00" + qualityDefaultReasoningEffort
 	}
-	raw, _ := json.Marshal(reviewProfileInput{Config: config, Rules: rules, Prompts: prompts})
+	raw, _ := json.Marshal(reviewProfileInput{Config: config, Rules: rules, Prompts: prompts, RulesDict: RulesDictDigest()})
 	if d.imageTextVersion != "" {
 		raw = append(raw, '\n')
 		raw = append(raw, originalImageTextProtocol...)

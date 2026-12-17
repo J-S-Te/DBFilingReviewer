@@ -493,18 +493,11 @@ func matchProtectionSubjects(text string, line int) []levelCriterion {
 	return found
 }
 
-var protectionSubjectAliases = strings.NewReplacer(
-	"公众利益", "公共利益",
-	"社会秩序和公众利益", "社会秩序公共利益",
-	"社会秩序和公共利益", "社会秩序公共利益",
-	"国家安全或地区安全和国计民生", "国家安全或地区安全国计民生",
-)
-
 // normalizeProtectionSubject 用途 统一模板客体名称的版式和等义连词。
 // 参数 text 为文书中的实际客体或论证原文。
 // 返回值 保留原有实际字义并统一约定等义词的匹配文本。
 func normalizeProtectionSubject(text string) string {
-	return protectionSubjectAliases.Replace(comparable(text))
+	return ActiveRulesDict().CanonicalTerm(comparable(text))
 }
 
 // protectionSubjectIndex 用途 从一个独立模板值格识别完整的侵害客体。
