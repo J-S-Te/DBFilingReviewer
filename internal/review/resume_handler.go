@@ -19,22 +19,40 @@ import (
 func HandlerWithStorage(ctx context.Context, token string, reader *material.Service,
 	client *filingaudit.ModelClient, dir string,
 ) (http.Handler, error) {
-	if dir == "" {
-		return Handler(token, reader, client)
-	}
-	cache, err := newPersistentResumeCache(dir, token)
+	maxConcurrency, err := reviewConcurrencyFromEnv()
 	if err != nil {
 		return nil, err
 	}
-	handler, err := handlerWithResumes(token, reader, client, cache)
+	store, err := newResumeStore(ctx, dir, token)
 	if err != nil {
 		return nil, err
 	}
-	if err := cache.disk.collect(); err != nil {
+	handler, err := handlerWithResumes(token, reader, client, store, maxConcurrency)
+	if err != nil {
+		return nil, err
+	}
+	if err := store.Cleanup(ctx); err != nil {
 		return nil, errResumeStorage
 	}
-	go cache.disk.runCleanup(ctx)
+	go runResumeCleanup(ctx, store)
 	return handler, nil
+}
+
+// runResumeCleanup 用途 由服务生命周期每 15 分钟调用当前后端的 TTL 清理。
+// 参数 ctx 为服务生命周期，store 为内存/共享目录/Redis 实现；内存/Redis 自动过期时为空操作。
+func runResumeCleanup(ctx context.Context, store ResumeStore) {
+	ticker := time.NewTicker(15 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := store.Cleanup(ctx); err != nil {
+				log.Print("续审检查点清理失败，请检查服务私有卷")
+			}
+		}
+	}
 }
 
 // runCleanup 用途 服务长时间空闲时也清除过期检查点，日志不含目录或案件内容。

@@ -34,6 +34,8 @@ type resumeCase struct {
 	idle      *time.Timer
 	receipts  auditReceipts
 	lock      *os.File
+	lease     string
+	redis     *redisResumeStore
 }
 
 // newResumeCache 用途 为单个已认证服务入口分配独立的短期续审空间。

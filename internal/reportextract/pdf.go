@@ -190,6 +190,17 @@ func runPDFTool(ctx context.Context, name string, input io.Reader, limit int,
 			return nil, err
 		}
 	}
+	release, err := localwork.AcquireHeavy(ctx)
+	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, errPDFTimeout
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, err
+	}
+	defer release()
 	output := &pdfOutput{remaining: limit}
 	cmd := localwork.CommandContext(ctx, path, args...)
 	cmd.Stdin, cmd.Stdout = input, output

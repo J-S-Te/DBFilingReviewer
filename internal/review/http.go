@@ -29,17 +29,25 @@ const maxBytes = v1.MaxBytes
 // 参数 token 为服务间密钥，reader 为材料处理器，client 为空时仅允许本地规则。
 // 返回值 路由处理器，配置不安全时拒绝启动。
 func Handler(token string, reader *material.Service, client *filingaudit.ModelClient) (http.Handler, error) {
-	return handlerWithResumes(token, reader, client, newResumeCache())
+	maxConcurrency, err := reviewConcurrencyFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	store, err := newResumeStore(context.Background(), "", token)
+	if err != nil {
+		return nil, err
+	}
+	return handlerWithResumes(token, reader, client, store, maxConcurrency)
 }
 
 // handlerWithResumes 用途 将审核流程与当前实例选用的回执存储绑定。
 // 参数 token 为认证密钥，reader 为原件处理器，client 为可选模型，resumes 为回执存储。
 // 返回值 处理器或初始化失败原因。
-func handlerWithResumes(token string, reader *material.Service, client *filingaudit.ModelClient, resumes *resumeCache) (http.Handler, error) {
+func handlerWithResumes(token string, reader *material.Service, client *filingaudit.ModelClient, resumes ResumeStore, maxConcurrency int) (http.Handler, error) {
 	if len(strings.TrimSpace(token)) < 32 || reader == nil {
 		return nil, errors.New("请提供至少 32 字符的服务密钥及材料处理器")
 	}
-	slots := make(chan struct{}, 2)
+	slots := make(chan struct{}, maxConcurrency)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -95,7 +103,7 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 				http.Error(w, "附件摘要读取失败", http.StatusBadRequest)
 				return
 			}
-			entry, status := resumes.acquire(input.ResumeKey, scope)
+			entry, status := resumes.Acquire(r.Context(), input.ResumeKey, scope)
 			if status == http.StatusServiceUnavailable {
 				http.Error(w, storageUnavailable, status)
 				return
@@ -107,7 +115,7 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 				http.Error(w, "续审标识正在使用、审核范围变化或续审容量已满", status)
 				return
 			}
-			defer resumes.release(entry)
+			defer resumes.Release(context.WithoutCancel(r.Context()), entry)
 			receipts = &entry.receipts
 		}
 		serveAudit(w, r, input, client, reader, receipts, prior, includeContent)
