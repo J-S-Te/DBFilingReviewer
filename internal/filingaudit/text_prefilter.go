@@ -7,8 +7,12 @@ import (
 	"unicode"
 )
 
-// DefaultPrefilterThreshold 是字面高相似度免模型阈值。
-const DefaultPrefilterThreshold = 0.85
+// DefaultPrefilterThreshold 用途 返回当前规则词典配置的字面高相似度免模型阈值。
+// 参数 无，随 REVIEW_RULES_DICT_PATH 加载的词典变化。
+// 返回值 阈值副本，供调用方显式传递或审计当前口径。
+func DefaultPrefilterThreshold() float64 {
+	return ActiveRulesDict().Thresholds.TextPrefilterThreshold
+}
 
 // TextSentence 是一句带来源和物理坐标的待比对文本。
 type TextSentence struct {
@@ -139,11 +143,11 @@ func SentenceSimilarity(left, right string) float64 {
 }
 
 // PrefilterSentences 计算 p×q 字面相似度矩阵并执行灰区路由。
-// 参数 left、right 为两侧句子，threshold 为本地结清阈值；不大于 0 时使用 0.85。
+// 参数 left、right 为两侧句子，threshold 为本地结清阈值；不大于 0 时使用规则词典默认值。
 // 返回值的 Gray 是唯一需要送模型的句对；LocalPass 为真时不需要 HTTP 调用。
 func PrefilterSentences(left, right []TextSentence, threshold float64) TextPrefilterResult {
 	if threshold <= 0 {
-		threshold = DefaultPrefilterThreshold
+		threshold = DefaultPrefilterThreshold()
 	}
 	result := TextPrefilterResult{}
 	matchedRight := make([]bool, len(right))

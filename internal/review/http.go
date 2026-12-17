@@ -29,6 +29,9 @@ const maxBytes = v1.MaxBytes
 // 参数 token 为服务间密钥，reader 为材料处理器，client 为空时仅允许本地规则。
 // 返回值 路由处理器，配置不安全时拒绝启动。
 func Handler(token string, reader *material.Service, client *filingaudit.ModelClient) (http.Handler, error) {
+	if err := filingaudit.ApplyRulesDictFromEnvIfConfigured(); err != nil {
+		return nil, err
+	}
 	maxConcurrency, err := reviewConcurrencyFromEnv()
 	if err != nil {
 		return nil, err

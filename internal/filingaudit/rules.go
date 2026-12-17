@@ -104,7 +104,9 @@ func ruleProfile(rules []Rule) string {
 	if err != nil {
 		return ""
 	}
-	digest := sha256.Sum256(append(raw, "\x00comprehensive-v1"...))
+	raw = append(raw, "\x00comprehensive-v1"...)
+	raw = append(raw, "\x00rules-dict:"+RulesDictDigest()...)
+	digest := sha256.Sum256(raw)
 	return "rules-" + hex.EncodeToString(digest[:])
 }
 

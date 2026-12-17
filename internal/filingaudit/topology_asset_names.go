@@ -10,15 +10,6 @@ import (
 	"golang.org/x/text/width"
 )
 
-var topologyAssetNameSynonyms = [][]string{
-	{"防火墙", "下一代防火墙", "边界防火墙"},
-	{"堡垒机", "运维堡垒机"},
-	{"日志审计", "日志审计系统"},
-	{"Web应用防护", "WAF", "漏洞防护", "Web应用防火墙", "Web防火墙"},
-	{"态势感知", "态势感知平台"},
-	{"坐席", "坐席设备", "座席", "座席设备"},
-}
-
 var topologyServerOrdinal = regexp.MustCompile(`(服务器|server)(?:[-_#－—]?([0-9]{1,8})号?|\(([0-9]{1,8})\))$`)
 
 var topologyDeviceNameBefore = regexp.MustCompile(`(?:部署(?:了|有)?|配置(?:了|有)?|设置(?:了|有)?|` +
@@ -76,12 +67,7 @@ func topologyServerNumber(name string) string {
 // 参数 key 为已归一排版和大小写的完整设备名。
 // 返回值 同义词原写法，未登记时返回空。
 func topologyNameSynonyms(key string) []string {
-	for _, aliases := range topologyAssetNameSynonyms {
-		if slices.ContainsFunc(aliases, func(alias string) bool { return topologyLabelKey(alias) == key }) {
-			return aliases
-		}
-	}
-	return nil
+	return ActiveRulesDict().TopologySynonymsFor(key)
 }
 
 // topologyLabelQuote 用途 从正文或视觉引文定位完整设备标签，字面优先于已登记的别名。

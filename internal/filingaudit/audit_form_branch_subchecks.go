@@ -687,7 +687,7 @@ func branchSelectedOptions(text, options string) []string {
 // 参数 text 为两个勾选符号之间的选项原文。
 // 返回值 不含可识别的模板印刷说明、适合精确比对的选项名称。
 func normalizedBranchChoice(text string) string {
-	choice := comparable(text)
+	choice := comparable(ActiveRulesDict().CorrectTechnicalTypos(text))
 	if choice == "无如选择有请填下两项" {
 		return "无"
 	}

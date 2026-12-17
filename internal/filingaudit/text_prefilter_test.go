@@ -8,7 +8,7 @@ import (
 func TestTextPrefilterIdenticalAndStopwordOnlyIsLocal(t *testing.T) {
 	left := SplitTextSentences("form", "本系统严格按照网络安全等级保护基本要求，提供医保线上结算服务。")
 	right := SplitTextSentences("report", "提供医保线上结算服务。")
-	result := PrefilterSentences(left, right, DefaultPrefilterThreshold)
+	result := PrefilterSentences(left, right, DefaultPrefilterThreshold())
 	if !result.LocalPass || len(result.Gray) != 0 || len(result.Matched) != 1 {
 		t.Fatalf("完全一致或仅含套话差异应本地拦截：%+v", result)
 	}
@@ -23,7 +23,7 @@ func TestTextPrefilterIdenticalAndStopwordOnlyIsLocal(t *testing.T) {
 func TestTextPrefilterShortFormMatchesLongReportExpansion(t *testing.T) {
 	left := SplitTextSentences("form", "提供医保线上结算服务。")
 	right := SplitTextSentences("report", "本系统为参保人员提供医保线上结算服务，支持住院、门诊和药店购药等场景。")
-	result := PrefilterSentences(left, right, DefaultPrefilterThreshold)
+	result := PrefilterSentences(left, right, DefaultPrefilterThreshold())
 	if len(result.Gray) != 1 {
 		t.Fatalf("短句与长段扩写应形成一条灰区句对：%+v", result)
 	}
@@ -43,7 +43,7 @@ func TestTextPrefilterShortFormMatchesLongReportExpansion(t *testing.T) {
 func TestTextPrefilterNewBusinessGoesToGray(t *testing.T) {
 	left := SplitTextSentences("form", "提供医保线上结算服务。")
 	right := SplitTextSentences("report", "提供医保线上结算服务。\n新增对外互联网招聘门户，面向社会发布岗位。")
-	result := PrefilterSentences(left, right, DefaultPrefilterThreshold)
+	result := PrefilterSentences(left, right, DefaultPrefilterThreshold())
 	if result.LocalPass || len(result.Gray) == 0 {
 		t.Fatalf("报告新增未申报业务必须进入灰区：%+v", result)
 	}

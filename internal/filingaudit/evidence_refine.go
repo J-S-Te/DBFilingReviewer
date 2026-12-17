@@ -296,7 +296,7 @@ func (locator *evidenceLocator) rollAndFallback(ref Evidence) (Evidence, bool) {
 			best, bestScore = line.location, score
 		}
 	}
-	if best == "" || bestScore < 0.90 || best == ref.Location {
+	if best == "" || bestScore < ActiveRulesDict().Thresholds.CitationLookupThreshold || best == ref.Location {
 		return ref, false
 	}
 	ref.Location = best

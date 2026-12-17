@@ -100,6 +100,10 @@ type report struct {
 // 参数 无，输入从命令行读取。
 // 返回值 无，异常退出码为 1，严格校验未达标为 2。
 func main() {
+	if err := filingaudit.ApplyRulesDictFromEnv(); err != nil {
+		fmt.Fprintln(os.Stderr, "加载规则词典失败:", err)
+		os.Exit(1)
+	}
 	suite := flag.String("suite", "../test", "包含 case_* 子目录的样本根目录")
 	out := flag.String("out", "-", "输出 JSON 文件路径，- 表示标准输出")
 	asOf := flag.String("as-of", "", "业务核对日期（YYYY-MM-DD），省略时使用北京时间当日")

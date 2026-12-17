@@ -25,7 +25,7 @@ func prefilterBusinessText(docs []Document) (localPass bool, saved int) {
 	if len(left) == 0 || len(right) == 0 {
 		return false, 0
 	}
-	result := PrefilterSentences(left, right, DefaultPrefilterThreshold)
+	result := PrefilterSentences(left, right, DefaultPrefilterThreshold())
 	return result.LocalPass, result.SavedTokensEst
 }
 

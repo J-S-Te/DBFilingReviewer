@@ -10,6 +10,10 @@ import (
 )
 
 func main() {
+	if err := filingaudit.ApplyRulesDictFromEnv(); err != nil {
+		fmt.Fprintln(os.Stderr, "加载规则词典失败:", err)
+		os.Exit(1)
+	}
 	expectedPath := flag.String("expected", "", "人工标注结论 JSON 文件")
 	actualPath := flag.String("actual", "", "实际审核结论 JSON 文件")
 	reviewsPath := flag.String("reviews", "", "可选的人工复核 JSON 文件")

@@ -153,7 +153,7 @@ func checkReportZoneNames(job semanticJob, result *Result) {
 		}
 		for _, label := range reportServiceZone.FindAllString(src.Prompt.Text, -1) {
 			name := reportZonePrefix.ReplaceAllString(label, "")
-			key := zoneKey{src.Ref.materialKey(), strings.Replace(name, "公共服务区", "公众服务区", 1)}
+			key := zoneKey{src.Ref.materialKey(), ActiveRulesDict().CanonicalTerm(name)}
 			ref := src.Ref
 			ref.Quote = name
 			if other, ok := seen[key]; ok && other.Quote != name {
