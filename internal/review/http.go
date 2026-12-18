@@ -79,6 +79,7 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 		})
 	})
 	mux.HandleFunc("POST "+v1.PreparePath, prepareHandler(token, reader, slots))
+	mux.HandleFunc("POST "+v1.ExtractionPath, extractionsHandler(token, slots))
 	mux.HandleFunc("POST /v1/trace-restore", traceRestoreHandler(token, slots))
 	mux.HandleFunc("POST "+v1.HistoryPath, historyHandler(token, reader, slots))
 	mux.HandleFunc("POST "+v1.AuditPath, guardedHandler(token, slots, func(w http.ResponseWriter, r *http.Request, input Input) {
