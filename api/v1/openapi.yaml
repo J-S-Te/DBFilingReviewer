@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DBFilingReviewer 备案材料审核
-  version: 1.1.0
+  version: 1.2.0
   description: 宿主后端同步提交一个材料版本。服务不负责用户鉴权、案件库、任务队列和人工裁决。
 paths:
   /version:
@@ -82,6 +82,52 @@ paths:
         '409': {description: 审核构建版本不符}
         '429': {description: 并发任务已满}
         '504': {description: 读取已中止或超时}
+  /v1/extractions:
+    post:
+      operationId: extractDocumentFacts
+      summary: 只读取证清晰 2025 DOCX 的明确填写内容，不执行审核
+      description: |
+        仅平台服务令牌可用。multipart/form-data 只接受一个 JSON 文本字段 request 和一个文件字段 original。
+        request 严格按 extraction.v1 解码，最多 16 KiB；不得附带模型授权、历史结论、续审标识或其他字段。
+        original 的首批 formatScope 仅为 docx_2025，扩展名必须为 .docx，单件最多 20 MiB，整个表单最多 21 MiB。
+        只读取正文可见段落、表格单元格、勾选符号和标题文本；不执行宏、外链或内嵌对象，不调用模型、不写库、不创建审核或预审记录。
+        成功响应的 status 可能是 failed、unsupported 或 partial，调用方必须查看逐项 status、unsupportedReasons 和 evidence.precision。
+        normalizedCandidate 仅为规范化建议，仍须助手按填写目录验证并由用户确认；objectHintRef 只回显调用方线索，不建立平台标识。
+      security: [{serviceBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request, original]
+              properties:
+                request:
+                  type: string
+                  description: 最多 16 KiB 的 extraction.v1 JSON 文本
+                  x-json-schema:
+                    $ref: '#/components/schemas/ExtractionRequest'
+                original:
+                  type: string
+                  format: binary
+                  description: 仅 .docx；单件最多 20 MiB，仅解析受支持的 word/document.xml
+      responses:
+        '200':
+          description: 版本化事实候选；文档级解析失败或范围不支持仍以结构化结果返回，不包含审核结论
+          headers:
+            X-Reviewer-Revision:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExtractionResponse'}
+        '400': {description: 非 multipart、参数或原件不合规、未知字段、超限、扩展名或媒体类型不支持}
+        '401': {description: 宿主服务鉴权失败}
+        '409': {description: 审核构建版本不符}
+        '429': {description: 共享处理槽已满}
+        '504': {description: 取证读取已中止或超时}
   /v1/directory-history:
     post:
       operationId: directoryHistory
@@ -509,3 +555,82 @@ components:
             page: {type: integer}
             bbox: {type: array, items: {type: number}, minItems: 4, maxItems: 4}
             normalized: {type: object, description: page_num 与左上角归一化 bbox}
+    ExtractionRequest:
+      type: object
+      additionalProperties: false
+      required: [contractVersion, materialKind, formatScope]
+      properties:
+        contractVersion: {type: string, enum: [extraction.v1]}
+        materialKind: {type: string, enum: [filing_form, classification_report], description: 原件类别，服务端核对文档标题，不猜测}
+        formatScope: {type: string, enum: [docx_2025], description: 首批仅支持结构清晰的 2025 DOCX}
+        objectHints:
+          type: array
+          maxItems: 32
+          description: 仅作匹配线索，不当作已提取事实；名称与唯一对象名称完全一致时才回显引用
+          items: {$ref: '#/components/schemas/ExtractionObjectHint'}
+    ExtractionObjectHint:
+      type: object
+      additionalProperties: false
+      required: [ref]
+      properties:
+        ref: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$', description: 调用方不透明引用}
+        name: {type: string, maxLength: 200, description: 可选对象名称线索，须已去除首尾空白且不含控制字符}
+    ExtractionResponse:
+      type: object
+      additionalProperties: false
+      required: [contractVersion, materialKind, formatScope, status, items]
+      properties:
+        contractVersion: {type: string, enum: [extraction.v1]}
+        materialKind: {type: string, enum: [filing_form, classification_report]}
+        formatScope: {type: string, enum: [docx_2025]}
+        status: {type: string, enum: [extracted, partial, unsupported, failed], description: 文档级状态；只有 extracted 且无未完成原因才表示请求范围内全部读取成功，不代表审核通过}
+        items: {type: array, items: {$ref: '#/components/schemas/ExtractionItem'}}
+        unsupportedReasons:
+          type: array
+          items: {type: string}
+          description: 文档级或汇总原因，如 document_unreadable、material_kind_mismatch、unsupported_document_profile、no_supported_items、blank_value、no_selected_option、value_contains_placeholder、value_contains_selection_markers、selection_contains_blank_fill、structured_value_requires_mapping
+    ExtractionItem:
+      type: object
+      additionalProperties: false
+      required: [itemId, source, rawValue, status, evidence, ownership]
+      properties:
+        itemId: {type: string, description: 本次响应内顺序标识，不是可持久化的平台字段 ID}
+        source: {$ref: '#/components/schemas/ExtractionSource'}
+        rawValue: {type: string, description: 原件可见原文或选中项原文，保留原始数字、单位及勾选符号；空栏为空字符串}
+        normalizedCandidate: {type: string, description: 仅在可保守规范化时提供；复杂容量、空白占位符和未确定选项不作猜测}
+        status: {type: string, enum: [extracted, ambiguous, unsupported, failed], description: extracted 只表示原文读取成功；ambiguous 表示需人工或映射确认；unsupported 表示当前未读取或空值，不是合规结论}
+        evidence: {type: array, minItems: 1, items: {$ref: '#/components/schemas/ExtractionEvidence'}, description: 逐项原件位置；无法定位时定位精度为空字符串而非猜测位置}
+        ownership: {$ref: '#/components/schemas/ExtractionOwnership'}
+        unsupportedReasons:
+          type: array
+          items: {type: string}
+          description: 该项为未提取或待确认的原因
+    ExtractionSource:
+      type: object
+      additionalProperties: false
+      required: [semantic, label]
+      properties:
+        semantic:
+          type: string
+          enum: [unit_name, object_name, business_description, service_audience, technology_selection, data_item_name, data_personal_information, data_category, data_total_volume, data_growth, data_source, data_storage_location]
+          description: extraction.v1 语义词表；单位、对象、业务、服务对象、技术选项及可定位表六数据项
+        label: {type: string, description: 原件印刷栏名，不包含平台内部字段编号}
+    ExtractionOwnership:
+      type: object
+      additionalProperties: false
+      required: [scope]
+      properties:
+        scope: {type: string, enum: [unit, object, data_item]}
+        objectHintRef: {type: string, description: 只有对象名称唯一匹配某一线索时回显；不分配稳定对象或表六 ID}
+    ExtractionEvidence:
+      type: object
+      additionalProperties: false
+      required: [precision]
+      properties:
+        precision: {type: string, enum: [cell, paragraph, section, ''], description: cell 含表行列和段落；paragraph 含段号；section 含章节；无法可靠定位时为空字符串}
+        paragraph: {type: integer, minimum: 1, description: 本文档可见段落从一开始的全局序号，单元格内段落亦沿用同一序号}
+        table: {type: integer, minimum: 1, description: 本文档从一计的顶层表格序号}
+        row: {type: integer, minimum: 1}
+        column: {type: integer, minimum: 1, description: 按 gridSpan 展开的物理起始列从一开始计}
+        section: {type: string, description: 明确标题或 R03 标题原文}
+        quote: {type: string, description: 所在段或单元格的可见原文摘录，不含隐藏文本、内部域代码或审核字段}

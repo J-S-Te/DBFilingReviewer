@@ -3,24 +3,38 @@ package v1
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"regexp"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
-	MaxPriorBytes           = 32 << 20
-	ProfilePath             = "/v1/profile"
-	PreparePath             = "/v1/prepare"
-	HistoryPath             = "/v1/directory-history"
-	StreamType              = "application/x-ndjson"
-	ReadyPath               = "/readyz"
-	AuditPath               = "/v1/audits"
-	Comprehensive           = "comprehensive"
-	MaxAttachments          = 32
-	MaxBytes                = 80 << 20
-	MaxDocumentBytes        = 20 << 20
-	MaxPlatformPackageBytes = 200 << 20
-	MaxManifestBytes        = 256 << 10
+	MaxPriorBytes            = 32 << 20
+	ProfilePath              = "/v1/profile"
+	PreparePath              = "/v1/prepare"
+	HistoryPath              = "/v1/directory-history"
+	StreamType               = "application/x-ndjson"
+	ReadyPath                = "/readyz"
+	AuditPath                = "/v1/audits"
+	Comprehensive            = "comprehensive"
+	MaxAttachments           = 32
+	MaxBytes                 = 80 << 20
+	MaxDocumentBytes         = 20 << 20
+	MaxPlatformPackageBytes  = 200 << 20
+	MaxManifestBytes         = 256 << 10
+	ExtractionPath           = "/v1/extractions"
+	ExtractionContract       = "extraction.v1"
+	ExtractionFormatDOCX2025 = "docx_2025"
+	MaxExtractionParamsBytes = 16 << 10
+	MaxExtractionHints       = 32
+	ExtractionExtracted      = "extracted"
+	ExtractionAmbiguous      = "ambiguous"
+	ExtractionUnsupported    = "unsupported"
+	ExtractionFailed         = "failed"
+	ExtractionPartial        = "partial"
 )
 
 // Manifest 中的历史结论由宿主原样透传，服务端按完整发布类型严格解码。
@@ -225,4 +239,103 @@ func (s *Snapshot) Previous() []json.RawMessage {
 		return []json.RawMessage{}
 	}
 	return original.Coverage.Conclusions
+}
+
+// ExtractionRequest 是只读取证请求的 JSON 参数。formatScope 决定模板范围，
+// objectHints 仅是可回显的宿主线索，不被视为已核实事实。
+type ExtractionRequest struct {
+	ContractVersion string                 `json:"contractVersion"`
+	MaterialKind    string                 `json:"materialKind"`
+	FormatScope     string                 `json:"formatScope"`
+	ObjectHints     []ExtractionObjectHint `json:"objectHints,omitempty"`
+}
+
+// ExtractionObjectHint 将调用方不透明引用与可选对象名称关联。
+type ExtractionObjectHint struct {
+	Ref  string `json:"ref"`
+	Name string `json:"name,omitempty"`
+}
+
+// ExtractionResponse 只包含原件事实、定位和未完成原因，不含审核结论。
+type ExtractionResponse struct {
+	ContractVersion    string           `json:"contractVersion"`
+	MaterialKind       string           `json:"materialKind"`
+	FormatScope        string           `json:"formatScope"`
+	Status             string           `json:"status"`
+	Items              []ExtractionItem `json:"items"`
+	UnsupportedReasons []string         `json:"unsupportedReasons,omitempty"`
+}
+
+// ExtractionItem 是逐项读取结果。字段语义由 extraction.v1 词表定义，
+// normalizedCandidate 仅作建议，未确认内容不构成平台正式值。
+type ExtractionItem struct {
+	ItemID              string               `json:"itemId"`
+	Source              ExtractionSource     `json:"source"`
+	RawValue            string               `json:"rawValue"`
+	NormalizedCandidate string               `json:"normalizedCandidate,omitempty"`
+	Status              string               `json:"status"`
+	Evidence            []ExtractionEvidence `json:"evidence"`
+	Ownership           ExtractionOwnership  `json:"ownership"`
+	UnsupportedReasons  []string             `json:"unsupportedReasons,omitempty"`
+}
+
+// ExtractionSource 保存版本化语义和原件印刷栏名。
+type ExtractionSource struct {
+	Semantic string `json:"semantic"`
+	Label    string `json:"label"`
+}
+
+// ExtractionOwnership 只声明单位、对象或数据项范围，不分配平台稳定标识。
+type ExtractionOwnership struct {
+	Scope         string `json:"scope"`
+	ObjectHintRef string `json:"objectHintRef,omitempty"`
+}
+
+// ExtractionEvidence 的精度为 cell、paragraph、section 之一；
+// 无法可靠定位时 precision 为空字符串，其余定位字段省略。
+type ExtractionEvidence struct {
+	Precision string `json:"precision"`
+	Paragraph int    `json:"paragraph,omitempty"`
+	Table     int    `json:"table,omitempty"`
+	Row       int    `json:"row,omitempty"`
+	Column    int    `json:"column,omitempty"`
+	Section   string `json:"section,omitempty"`
+	Quote     string `json:"quote,omitempty"`
+}
+
+var extractionRefPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
+
+// ValidateExtractionRequest 用途 在读取原件前核对版本、范围与对象线索。
+// 参数 in 为严格解码后的请求参数。
+// 返回值 不符合 extraction.v1 时为可公开的校验错误。
+func ValidateExtractionRequest(in ExtractionRequest) error {
+	if in.ContractVersion != ExtractionContract || in.FormatScope != ExtractionFormatDOCX2025 ||
+		(in.MaterialKind != "filing_form" && in.MaterialKind != "classification_report") {
+		return errors.New("请核对取证协议版本、材料类别和格式范围")
+	}
+	if len(in.ObjectHints) > MaxExtractionHints {
+		return errors.New("对象线索超过数量上限")
+	}
+	seen := make(map[string]bool, len(in.ObjectHints))
+	for _, hint := range in.ObjectHints {
+		if !extractionRefPattern.MatchString(hint.Ref) || seen[hint.Ref] ||
+			!validExtractionText(hint.Name, 200) || hint.Name != strings.TrimSpace(hint.Name) {
+			return errors.New("对象线索无效或重复")
+		}
+		seen[hint.Ref] = true
+	}
+	return nil
+}
+
+// validExtractionText 限定可选文本的编码、标量与字符数，拒绝控制字符。
+func validExtractionText(value string, limit int) bool {
+	if !utf8.ValidString(value) || utf8.RuneCountInString(value) > limit {
+		return false
+	}
+	for _, r := range value {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
 }
