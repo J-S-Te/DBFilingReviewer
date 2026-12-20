@@ -141,7 +141,7 @@ func compareRounds(ctx context.Context, client *filingaudit.ModelClient, in Inpu
 		gaps = append(gaps, "文本模型未启用，仅完成本地核对。")
 	}
 	items, mode, warnings := filingaudit.ReviewCorrectionRequirements(ctx, client, prior.Requirements, rows)
-	findings, extra := filingaudit.ReviewCorrectionFindings(ctx, client, rows, old, current.Issues, current.Coverage)
+	findings, extra := filingaudit.ReviewCorrectionFindings(ctx, client, rows, old, current.Issues, current.Coverage, items)
 	warnings = append(warnings, extra...)
 	if len(extra) > 0 && mode == "ai" {
 		mode = "partial"
