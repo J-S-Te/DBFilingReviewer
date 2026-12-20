@@ -78,6 +78,7 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 			"textEnabled": client != nil, "imagesEnabled": client.FilingVisionEnabled(),
 		})
 	})
+	mux.HandleFunc("POST "+v1.CorrectionPath, correctionHandler(token, reader, client, slots))
 	mux.HandleFunc("POST "+v1.PreparePath, prepareHandler(token, reader, slots))
 	mux.HandleFunc("POST "+v1.ExtractionPath, extractionsHandler(token, slots))
 	mux.HandleFunc("POST /v1/trace-restore", traceRestoreHandler(token, slots))
@@ -171,7 +172,10 @@ func guardedHandler(token string, slots chan struct{}, handle func(http.Response
 			// 仅容纳已验证备案 ZIP 的原件传输。清单另限普通文档，读取预算仍为 80 MiB。
 			limit = v1.MaxPlatformPackageBytes + (1 << 20)
 		}
-		if r.URL.Path == v1.AuditPath {
+		if r.URL.Path == v1.CorrectionPath {
+			limit *= 2
+		}
+		if r.URL.Path == v1.AuditPath || r.URL.Path == v1.CorrectionPath {
 			limit += v1.MaxPriorBytes
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -189,15 +193,15 @@ func guardedHandler(token string, slots chan struct{}, handle func(http.Response
 	}
 }
 
-// platformUpload 用途 仅在已通过服务凭据校验的三条平台材料入口协商兼容格式。
+// platformUpload 用途 仅在已通过服务凭据校验的平台材料入口协商兼容格式。
 // 参数 r 为宿主上传请求，审核入口还须明确请求事件流。
 // 返回值 是否按平台版本读取旧工作簿和备案包，不能替代鉴权或外送许可。
 func platformUpload(r *http.Request) bool {
 	return r.Header.Get("X-Reviewer-Platform") == "v1" &&
-		(streamRequested(r) || r.URL.Path == v1.HistoryPath || r.URL.Path == v1.PreparePath)
+		(streamRequested(r) || r.URL.Path == v1.CorrectionPath || r.URL.Path == v1.HistoryPath || r.URL.Path == v1.PreparePath)
 }
 
-// manifest 用途 严格校验附件身份、续审标识、授权范围和宿主提交的元数据。
+// manifest 用途 严格校验附件身份、续审标识和授权范围，双轮复审再单独核对各版限额。
 // 参数 r 为已通过服务认证的请求。
 // 返回值 本次审核输入或可公开的参数错误。
 func manifest(r *http.Request) (Input, error) {
@@ -219,11 +223,15 @@ func manifest(r *http.Request) (Input, error) {
 		return in, errors.New("审核策略仅支持 comprehensive 或省略")
 	}
 	fileCount := len(r.MultipartForm.File)
-	if r.URL.Path == v1.AuditPath && len(r.MultipartForm.File["prior"]) != 0 {
+	copies := 1
+	if r.URL.Path == v1.CorrectionPath {
+		copies = 2
+	}
+	if (r.URL.Path == v1.AuditPath || r.URL.Path == v1.CorrectionPath) && len(r.MultipartForm.File["prior"]) != 0 {
 		fileCount--
 	}
 	if in.Attachments == nil || len(in.Attachments) == 0 && !streamRequested(r) ||
-		len(in.Attachments) > maxFiles || fileCount != len(in.Attachments) {
+		len(in.Attachments) > maxFiles*copies || fileCount != len(in.Attachments) {
 		return in, invalid
 	}
 	seen := map[string]bool{"manifest": true, "prior": true}
@@ -237,7 +245,7 @@ func manifest(r *http.Request) (Input, error) {
 		seen[item.ID] = true
 		file := files[0]
 		size += file.Size
-		if file.Size <= 0 || size > v1.MaxPlatformPackageBytes || !platform && size > maxBytes {
+		if file.Size <= 0 || size > int64(copies)*v1.MaxPlatformPackageBytes || !platform && size > int64(copies)*maxBytes {
 			return in, invalid
 		}
 		ext := strings.ToLower(filepath.Ext(file.Filename))
@@ -249,7 +257,7 @@ func manifest(r *http.Request) (Input, error) {
 		case "supporting", "filing_form", "classification_report", filingpolicy.DirectDocumentKind, filingaudit.ExpertOpinion, filingaudit.AuthorizationLetter:
 			documents += file.Size
 			workbook := platform && ext == ".xlsx" && item.Kind != filingpolicy.DirectDocumentKind
-			if documents > maxBytes || file.Size > v1.MaxDocumentBytes ||
+			if documents > int64(copies)*maxBytes || file.Size > v1.MaxDocumentBytes ||
 				(!workbook && ext != ".doc" && ext != ".docx" && ext != ".pdf") {
 				return in, invalid
 			}
@@ -305,7 +313,7 @@ func readFiles(ctx context.Context, r *http.Request, in Input, reader auditReade
 		var parts []filingaudit.Document
 		func() {
 			defer stream.Close()
-			if r.URL.Path == v1.HistoryPath || r.URL.Path == v1.PreparePath {
+			if r.URL.Path == v1.HistoryPath || r.URL.Path == v1.PreparePath || r.URL.Path == v1.CorrectionPath {
 				parts = reader.ReadText(ctx, item, stream, maxFiles-len(docs), &budget)
 			} else {
 				parts = reader.Read(ctx, item, stream, model, maxFiles-len(docs), &budget)
