@@ -57,7 +57,7 @@ func TestCorrectionPriorHuman(t *testing.T) {
 		if many {
 			rows = append(rows, correctionSemanticField("联系单位", "旧单位", "新单位"))
 		}
-		items, gaps := ReviewCorrectionFindings(ctx, client, rows, []Issue{prev}, nil, nil)
+		items, gaps := ReviewCorrectionFindings(ctx, client, rows, []Issue{prev}, nil, nil, nil)
 		if len(gaps) > 0 || len(items) != 1 {
 			t.Fatal(items, gaps)
 		}

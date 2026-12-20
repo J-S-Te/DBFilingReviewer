@@ -23,17 +23,24 @@ func ReviewCorrectionRequirements(ctx context.Context, client *ModelClient,
 	var warnings []string
 	reviewed := 0
 	for i, requirement := range requirements {
-		candidates := correctionCandidates(requirement, rows)
+		candidates, gap := correctionCandidates(requirement, rows)
 		item, eligible := localCorrectionReview(requirement, candidates)
+		if gap != "" {
+			item.ReviewKind = gap
+		}
 		if client != nil && eligible {
 			result, err := client.reviewCorrection(ctx, requirement, candidates, item)
 			if err != nil {
+				if item.Status == "unverified" {
+					item.ReviewKind = "technical"
+				}
 				warnings = append(warnings, fmt.Sprintf("第 %d 条未完成 AI 复核，%s。保留本地核对结果。", i+1, err))
 			} else {
 				item = result
 				reviewed++
 			}
 		}
+		describeCorrection(&item, requirement.Requirement)
 		items[i] = item
 	}
 	mode := "local"
@@ -93,12 +100,12 @@ func correctionTargetMatches(row CorrectionRow, target, content, location, table
 
 // correctionCandidates 用途 限定同一对真实材料内、与目标直接相关的有界行集。
 // 参数 request 为单条退回意见，rows 为所有新旧对齐行。
-// 返回值 可核验的候选行，跨材料歧义、单侧缺证或候选过多时为空。
-func correctionCandidates(request CorrectionRequirement, rows []CorrectionRow) []CorrectionRow {
+// 返回值 可核验的候选行和无法唯一定位时的分类。
+func correctionCandidates(request CorrectionRequirement, rows []CorrectionRow) ([]CorrectionRow, string) {
 	target := strings.Join(strings.Fields(request.Target), "")
 	content := strings.TrimSpace(request.Requirement)
 	if content == "" {
-		return nil
+		return nil, "missing_evidence"
 	}
 	if target == "退回意见" || target == "补正要求" {
 		target = ""
@@ -113,13 +120,16 @@ func correctionCandidates(request CorrectionRequirement, rows []CorrectionRow) [
 		if !correctionTargetMatches(row, target, content, location, table) {
 			continue
 		}
-		if len(candidates) >= 8 || !correctionEvidencePair(row) {
-			return nil
+		if !correctionEvidencePair(row) {
+			return nil, "missing_evidence"
+		}
+		if len(candidates) >= 8 {
+			return nil, "ambiguous"
 		}
 		if row.Kind == "field" {
 			label := correctionFieldName(row.Label)
 			if fields[label] {
-				return nil
+				return nil, "ambiguous"
 			}
 			fields[label] = true
 		}
@@ -128,12 +138,15 @@ func correctionCandidates(request CorrectionRequirement, rows []CorrectionRow) [
 			if first.Before.AttachmentID != row.Before.AttachmentID ||
 				first.After.AttachmentID != row.After.AttachmentID ||
 				first.Before.FileName != row.Before.FileName || first.After.FileName != row.After.FileName {
-				return nil
+				return nil, "ambiguous"
 			}
 		}
 		candidates = append(candidates, row)
 	}
-	return candidates
+	if len(candidates) == 0 {
+		return nil, "missing_evidence"
+	}
+	return candidates, ""
 }
 
 // correctionEvidencePair 用途 检查原文及定位完整性和变更标记的一致性。
@@ -170,7 +183,8 @@ func localCorrectionReview(requirement CorrectionRequirement, rows []CorrectionR
 	}
 	if correctionVague.MatchString(strings.TrimSpace(requirement.Requirement)) ||
 		correctionInstruction.MatchString(title) {
-		item.Reason = "缺少具体且可核实的修改要求，请人工核对。"
+		item.Reason = "补正意见未提供可核验的具体修改目标。"
+		item.ReviewKind = "pending"
 		return item, false
 	}
 	if len(rows) > 1 {
@@ -180,18 +194,34 @@ func localCorrectionReview(requirement CorrectionRequirement, rows []CorrectionR
 	row := rows[0]
 	item.Reason = "已定位前后原文，仅凭文字变化无法确认是否满足要求。"
 	if row.Change == "unchanged" {
+		if row.Kind == "field" {
+			status, reason, eligible := correctionReplacement(requirement.Requirement, row, item.Reason)
+			if !eligible {
+				item.Reason = reason
+				item.ReviewKind = "pending"
+				return item, false
+			}
+			if status == "resolved" {
+				item.Reason = "上轮原文已是目标值，本次没有对应修改。"
+				item.ReviewKind = "pending"
+				return item, false
+			}
+		}
 		item.Status = "unresolved"
 		item.Reason = "对应原文未变化，未见要求的修改。"
 	} else if row.Kind == "field" {
 		var eligible bool
 		item.Status, item.Reason, eligible = correctionReplacement(requirement.Requirement, row, item.Reason)
+		if !eligible {
+			item.ReviewKind = "pending"
+		}
 		return item, eligible
 	}
 	return item, true
 }
 
 // correctionReplacement 用途 仅对单个明确替换指令做完整字段值比较。
-// 参数 text 为要求，row 为已变更字段，fallback 为非替换类意见的说明。
+// 参数 text 为要求，row 为对齐字段，fallback 为非替换类意见的说明。
 // 返回值 本地状态、核对依据及是否可提交模型复核。
 func correctionReplacement(text string, row CorrectionRow, fallback string) (string, string, bool) {
 	text = strings.TrimSuffix(strings.TrimSpace(text), "。")
@@ -212,7 +242,7 @@ func correctionReplacement(text string, row CorrectionRow, fallback string) (str
 	old = strings.Trim(old, " “”\"‘’")
 	expected := strings.Trim(match[2], " “”\"‘’")
 	if expected == "" || (old != "" && old != value(row.Before.Quote)) {
-		return "unverified", "指定原值与前版原文不能准确对应，请核实。", false
+		return "unverified", "要求中指定的原值与上轮字段原文不符。", false
 	}
 	if expected != value(row.After.Quote) {
 		return "unresolved", "修改后的字段值与要求的目标值不完全一致。", true
