@@ -55,6 +55,42 @@ paths:
                   imagesEnabled: {type: boolean}
         '401': {description: 宿主服务鉴权失败}
         '409': {description: 审核构建版本不符}
+  /v1/corrections:
+    post:
+      operationId: compareCorrectionRounds
+      summary: 根据同案退回前后的原件核验逐条要求和差异
+      description: |
+        manifest 包含去重附件、可选单位和等级，authorizeText 默认关闭，禁止图片授权和续审。
+        prior 文件为 JSON。beforeIds 和 afterIds 分别列出每轮 1 至 32 个不重复原件标识，
+        两组可重用附件，合集必须与附件清单完全相等。requirements 为 1 至 20 个 target 和
+        requirement 对象。previousReviewed 为真时 priorIssues 可携带最多 2000 个有效旧问题。
+        单轮文件大小限制同审核接口。原件用各自标识作文件字段名，沿用件只上传一次。
+      security: [{serviceBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Platform'}
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [manifest, prior]
+              properties:
+                manifest: {type: string}
+                prior: {type: string, format: binary}
+              additionalProperties: {type: string, format: binary}
+      responses:
+        '200':
+          description: 两轮原文和逐项核验结果，证据不足保留 unverified
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CorrectionReport'}
+        '400': {description: 双轮清单不匹配或原件不可读}
+        '401': {description: 服务凭据错误}
+        '409': {description: 服务版本已切换}
+        '429': {description: 并发任务已满}
+        '504': {description: 任务中止或超时}
   /v1/prepare:
     post:
       operationId: prepareMaterials
@@ -284,6 +320,44 @@ components:
       scheme: bearer
       description: 仅供宿主后端使用的服务令牌，至少 32 字节。不得填写模型密钥。
   schemas:
+    CorrectionQuote:
+      type: object
+      required: [attachmentId, fileName, location, quote]
+      properties:
+        attachmentId: {type: string}
+        fileName: {type: string}
+        location: {type: string}
+        quote: {type: string}
+    CorrectionReport:
+      type: object
+      properties:
+        mode: {type: string, enum: [local, ai, partial]}
+        calls: {type: integer, format: int64}
+        tokens: {type: integer, format: int64}
+        warnings: {type: array, items: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [source, title, status, reason]
+            properties:
+              source: {type: string, enum: [requirement, issue]}
+              title: {type: string}
+              status: {type: string, enum: [resolved, partial, unresolved, introduced, unverified]}
+              reason: {type: string}
+              before: {type: array, items: {$ref: '#/components/schemas/CorrectionQuote'}}
+              after: {type: array, items: {$ref: '#/components/schemas/CorrectionQuote'}}
+        changes:
+          type: array
+          items:
+            type: object
+            required: [kind, change, label]
+            properties:
+              kind: {type: string, enum: [field, paragraph]}
+              change: {type: string, enum: [modified, added, removed]}
+              label: {type: string}
+              before: {$ref: '#/components/schemas/CorrectionQuote'}
+              after: {$ref: '#/components/schemas/CorrectionQuote'}
     AuditEvent:
       type: object
       required: [version, type]

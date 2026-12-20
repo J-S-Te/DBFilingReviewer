@@ -22,6 +22,7 @@ import (
 
 // 仅显式开放页面和业务库所需的回执、历史适配、导航与审批意见匹配。
 const roots = `
+ CorrectionRequest CorrectionReport
  AuditConclusion AuditSubcheck BatchProgress CatalogFailure ComprehensiveItem ComprehensiveReview ComprehensiveReview.NeedsPublication Usage.UnsentCatalogFailure
  Coverage CoverageGap Coverage.Add Coverage.CheckpointVerified DirectoryAuditRecord Document Evidence Issue IssueReviewLocation
  GapKindBudgetSkipped GapKindUnreadable GapKindVisualUnverified MaterialReview ModelCallContent

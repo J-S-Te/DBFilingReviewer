@@ -13,6 +13,7 @@ import (
 
 const (
 	MaxPriorBytes            = 32 << 20
+	CorrectionPath           = "/v1/corrections"
 	ProfilePath              = "/v1/profile"
 	PreparePath              = "/v1/prepare"
 	HistoryPath              = "/v1/directory-history"
