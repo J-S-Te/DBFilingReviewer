@@ -19,7 +19,7 @@ on:
 
 jobs:
   verify-release:
-    runs-on: ubuntu-vm
+    runs-on: reviewer-runner
     timeout-minutes: 120
     if: >-
       github.repository == 'admin/DBFilingReviewer' &&

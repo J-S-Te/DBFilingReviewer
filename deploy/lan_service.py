@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 APP = Path("/opt/grade-business")
 HOME = Path("/etc/dbfilingreviewer")
@@ -373,6 +374,22 @@ def release(action, revision, expected):
     transaction.unlink()
 
 
+def wait_release_lock(lock, timeout=120):
+    """用途 与其他仓库串行切换服务，等待期间不读取主线和运行版本。
+    参数 lock 为平台发布锁描述符，timeout 为允许等待的秒数。
+    返回值 无，成功后调用方持锁，超时拒绝发布，系统错误向上抛出。
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            remaining = deadline - time.monotonic()
+            require(remaining > 0, "等待平台发布锁超时，请确认其他仓库发布状态")
+            time.sleep(min(0.25, remaining))
+
+
 def main():
     """用途 与平台发布共用独占锁，在 root 发布账户下核实内网主线。
     参数 无，接收离线脚本的操作、候选版本、确认版本和公开仓库地址。
@@ -389,7 +406,7 @@ def main():
             and stat.S_IMODE(HOME.stat().st_mode) == 0o700, "审核配置目录不受保护")
     lock = os.open(APP / ".deploy.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        wait_release_lock(lock)
         latest = run(["git", "ls-remote", "--exit-code", repo, "refs/heads/main"])
         require(latest == revision + "\trefs/heads/main", "内网主线已更新，拒绝过期操作")
         release(action, revision, expected)

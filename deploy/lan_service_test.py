@@ -1,4 +1,5 @@
 """内网独立审核发布的离线验证，不读取宿主进程、真实凭据或 Docker。"""
+import fcntl
 import json
 from pathlib import Path
 import stat
@@ -7,6 +8,32 @@ import unittest
 from unittest import mock
 
 import lan_service as service
+
+
+class SharedReleaseLock(unittest.TestCase):
+    def test_retry_then_hold_exclusive(self):
+        """用途 验证其他仓库释放发布锁后本仓再独占，不能越过正在执行的事务。
+        参数 self 为临时文件上的互斥用例。
+        返回值 无，提前进入或未取得独占锁时测试失败。
+        """
+        with tempfile.NamedTemporaryFile() as platform, open(platform.name, "rb") as reviewer:
+            fcntl.flock(platform, fcntl.LOCK_EX)
+            with mock.patch("time.sleep", side_effect=lambda _: fcntl.flock(platform, fcntl.LOCK_UN)):
+                service.wait_release_lock(reviewer.fileno())
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(platform, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_timeout_keeps_owner(self):
+        """用途 验证长时间竞争必须停止，不能破坏持锁者或继续发布。
+        参数 self 为临时文件上的超时用例。
+        返回值 无，超时未明确失败或占用者丢锁时测试失败。
+        """
+        with tempfile.NamedTemporaryFile() as platform, open(platform.name, "rb") as reviewer:
+            fcntl.flock(platform, fcntl.LOCK_EX)
+            with self.assertRaisesRegex(service.Failure, "发布锁"):
+                service.wait_release_lock(reviewer.fileno(), timeout=0.01)
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(reviewer, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 class LocalRelease(unittest.TestCase):
