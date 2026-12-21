@@ -146,7 +146,30 @@ func Extract(request v1.ExtractionRequest, data []byte) v1.ExtractionResponse {
 	return e.result
 }
 
-// extractTable 用途 按顶层表格标题限定表一、表二和表六，只在同行栏目中读取值。
+// 用途 2025 版表二第一栏印为“定级对象”，仅该表的独立标签可使用简写。
+// 参数 table 是中文表号，raw 是一个完整可见单元格。
+// 返回值 原有语义定义、同格余文和匹配状态，正文及报告仍使用原词表。
+func tableLabel(table int, raw string) (fieldSpec, string, bool) {
+	if table == 2 && stripNumbering(collapseSpaces(raw)) == "定级对象" {
+		return matchLabel("定级对象名称")
+	}
+	return matchLabel(raw)
+}
+
+// 用途 阻止缺少值单元格的旧件把紧随的编号、类型等表头当作对象名。
+// 参数 raw 为名称栏右侧的可见单元格。
+// 返回值 属于相邻的结构标签时为真。
+func adjacentObjectLabel(raw string) bool {
+	switch trimLabelNotes(stripNumbering(collapseSpaces(raw))) {
+	case "定级对象编号", "定级对象类型", "定级对象序号", "定级对象总数":
+		return true
+	}
+	return false
+}
+
+// 用途 按顶层表格标题限定表一、表二和表六，只在同行栏目中读取值。
+// 参数 e 是当前取证上下文，tableIndex 是原文表格序号，table 为解析后的表格。
+// 返回值 无，将候选和原件定位追加到当前结果。
 func (e *extractor) extractTable(tableIndex int, table wordtext.Table) {
 	number := chineseTableNumber(table.Caption)
 	if number != 1 && number != 2 && number != 6 {
@@ -161,9 +184,9 @@ func (e *extractor) extractTable(tableIndex int, table wordtext.Table) {
 		}
 		for i := 0; i < len(row); i++ {
 			labelIndex := i
-			spec, remainder, ok := matchLabel(row[i].Text)
+			spec, remainder, ok := tableLabel(number, row[i].Text)
 			if !ok && ordinalOnly(row[i].Text) && i+1 < len(row) {
-				if next, value, matched := matchLabel(row[i+1].Text); matched {
+				if next, value, matched := tableLabel(number, row[i+1].Text); matched {
 					spec, remainder, ok, labelIndex = next, value, true, i+1
 				}
 			}
@@ -175,7 +198,8 @@ func (e *extractor) extractTable(tableIndex int, table wordtext.Table) {
 			if raw == "" && labelIndex+1 < len(row) {
 				valueIndex = labelIndex + 1
 				raw = row[valueIndex].Text
-				if _, _, nextLabel := matchLabel(raw); nextLabel {
+				if _, _, nextLabel := tableLabel(number, raw); nextLabel ||
+					spec.semantic == "object_name" && adjacentObjectLabel(raw) {
 					raw = ""
 					valueIndex = labelIndex
 				}
