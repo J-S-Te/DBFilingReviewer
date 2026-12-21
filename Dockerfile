@@ -14,7 +14,8 @@ RUN echo "$REVISION" | grep -Eq '^[a-f0-9]{40}$' && \
     -ldflags="-s -w -X dbfilingreviewer/internal/review.revision=$REVISION" \
     -o /reviewer ./cmd/reviewer
 
-FROM debian:bookworm-slim
+# 固定已验证的运行时基底，避免每次构建重新解析浮动标签。更新时复验文档转换和 OCR。
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl fonts-noto-cjk libreoffice-writer poppler-utils poppler-data \
     tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng && \
