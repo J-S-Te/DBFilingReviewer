@@ -76,8 +76,10 @@ func (coverage *Coverage) recordPDFCoverage(doc Document) {
 		return
 	}
 	if r := doc.PDFReceipt; r != nil {
+		visualTasks, visualDone, visualPages := pdfVisualTaskCounts(doc)
 		coverage.PDFParses = append(coverage.PDFParses, v1.PDFParseStatus{AttachmentID: doc.AttachmentID,
-			MemberID: doc.PDFMemberID, ScopeID: doc.ScopeID, Job: r.Job, Version: d.Version, Status: "parsed", Coverage: d.Coverage})
+			MemberID: doc.PDFMemberID, ScopeID: doc.ScopeID, Job: r.Job, Version: d.Version, Status: "parsed", Coverage: d.Coverage,
+			VisualTasks: visualTasks, VisualDone: visualDone, VisualPages: visualPages})
 	}
 	before := len(coverage.Gaps)
 	locations := map[string]string{}
@@ -116,6 +118,31 @@ func (coverage *Coverage) recordPDFCoverage(doc Document) {
 	recordPDFFieldGaps(doc, locations, add)
 	recordPDFTaskGaps(doc, locations, add)
 	recordPDFSourceGaps(doc, locations, open, add)
+}
+
+// pdfVisualTaskCounts 用途 从已验源的解析任务中提取视觉核验规模，不公开原始任务内容。
+// 参数 doc 为带解析回包的单件材料。
+// 返回值 VLM 任务总数、成功任务数和至少被一个 VLM 任务覆盖的去重物理页数。
+func pdfVisualTaskCounts(doc Document) (tasks, done, pages int) {
+	if doc.ParsedPDF == nil {
+		return 0, 0, 0
+	}
+	seen := make(map[int]struct{})
+	for _, task := range doc.ParsedPDF.Tasks {
+		if task.Kind != "VLM" {
+			continue
+		}
+		tasks++
+		if task.State == "SUCCEEDED" {
+			done++
+		}
+		for _, page := range task.Pages {
+			if page > 0 {
+				seen[page] = struct{}{}
+			}
+		}
+	}
+	return tasks, done, len(seen)
 }
 
 type pdfGapWriter func(GapKind, string, string)
