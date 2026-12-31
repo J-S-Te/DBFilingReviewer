@@ -48,3 +48,23 @@ func TestVisionSealChecksMatchAndMismatch(t *testing.T) {
 		t.Fatal("未授权外发图像时不得调用或生成已核回执")
 	}
 }
+
+// TestVisionSealUsesStructuredFilingUnit 用途 验证 PDF 表一 01 的结构化单位名
+// 不会因普通段落缺少标签而被名录名称取代，避免印文比对使用错误基准。
+// 参数 t 为测试上下文。
+// 返回值 无。
+func TestVisionSealUsesStructuredFilingUnit(t *testing.T) {
+	label := "第 3 页 · 原文块 39"
+	value := "第 3 页 · 原文块 40"
+	doc := Document{Kind: form, FileName: "备案表.pdf", Lines: []Line{
+		{Location: label, Text: "01单位名称", FormRow: &filingFormRow{Table: 1, Cells: []filingFormCell{
+			{Text: "01", Line: 0, End: 1, Location: label},
+			{Text: "单位名称", Line: 0, End: 1, Location: label},
+			{Text: "建德市发展和改革局", Line: 1, End: 2, Location: value},
+		}}},
+		{Location: value, Text: "建德市发展和改革局"},
+	}}
+	if got := visionSealUnitName([]Document{doc}, Unit{Name: "名录中的其他单位"}); got != "建德市发展和改革局" {
+		t.Fatalf("盖章印文比对单位错误：%q", got)
+	}
+}

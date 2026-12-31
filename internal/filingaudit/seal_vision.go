@@ -70,6 +70,11 @@ func visionSealUnitName(docs []Document, unit Unit) string {
 		if doc.Kind != form {
 			continue
 		}
+		for _, reading := range identityFieldReadings(doc, filingUnitNameSpec) {
+			if name := strings.TrimSpace(reading.text); name != "" {
+				return name
+			}
+		}
 		for _, item := range collect([]Document{doc})[form]["unit"] {
 			if name := strings.TrimSpace(item.text); name != "" {
 				return name
