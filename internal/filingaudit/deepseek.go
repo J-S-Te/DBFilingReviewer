@@ -58,6 +58,7 @@ type ModelClient struct {
 	ocrWork            *exactReviewWork[string]
 	parseCache         *reviewParseCache
 	responseCache      *modelResponseCache
+	sealReceipts       *sealVisionCache
 	imageTextVersion   string
 	recognizeImageText func(context.Context, []byte) (string, error)
 	redactImage        ImageRedactor
@@ -217,6 +218,7 @@ func newDeepSeek(config DeepSeekConfig, key string) *DeepSeek {
 		provider:      newProviderAdmissionForCase(config.GlobalModelConcurrency, config.CaseModelConcurrency),
 		parseCache:    parseCache,
 		responseCache: newModelResponseCache(),
+		sealReceipts:  newSealVisionCache(),
 		client: &http.Client{
 			Transport: transport, Timeout: time.Duration(config.TimeoutSeconds) * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },

@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+	"time"
+
+	"dbfilingreviewer/internal/localwork"
 )
 
 const sealVisionPrompt = `你是备案材料审核的实体印章复核助手。只依据提供的页面图像判断是否盖有清晰的红色实体印章，并逐字抄录印章中的单位名称。不要根据文件名、常识或上下文推测印章内容；印章模糊、被裁切、不是红色实体章或无法确认印文时，readable 置为 false 且 seal_text 留空。只输出 JSON 对象，格式为：{"red_seal":true或false,"readable":true或false,"seal_text":"印文单位名称","reason":"不超过60字的依据"}。`
@@ -15,6 +18,21 @@ type sealVisionReceipt struct {
 	Readable bool   `json:"readable"`
 	SealText string `json:"seal_text"`
 	Reason   string `json:"reason"`
+}
+
+// sealVisionOutcome 保存已完成且通过格式校验的盖章识别结果，供重试和短期重复复核复用。
+type sealVisionOutcome struct {
+	receipt sealVisionReceipt
+	digest  string
+}
+
+type sealVisionCache = localwork.Cache[string, sealVisionOutcome]
+
+// newSealVisionCache 用途 为共享模型客户端建立有界的短期盖章回执缓存。
+// 参数 无。
+// 返回值 适用于同图跨请求复用的进程内缓存。
+func newSealVisionCache() *sealVisionCache {
+	return localwork.NewCache[string, sealVisionOutcome](64<<10, 64, 10*time.Minute)
 }
 
 // PlanVisionSealChecks 用途 对已获图像授权的 PDF 盖章页使用现有视觉通道做独立复核。
@@ -92,40 +110,56 @@ func (d *ModelClient) verifySealImage(ctx context.Context, image Image, expected
 		len(image.Data) == 0 || len(image.Data) > maxVisionImageBytes || strings.TrimSpace(expected) == "" {
 		return "", "", false
 	}
-	redacted, err := d.sealVisualInput(ctx, image)
-	if err != nil || len(redacted.Data) == 0 {
-		return "", "", false
+	load := func(ctx context.Context) (sealVisionOutcome, int, error) {
+		redacted, err := d.sealVisualInput(ctx, image)
+		if err != nil || len(redacted.Data) == 0 {
+			return sealVisionOutcome{}, 0, modelUnavailable
+		}
+		parts := []visualContent{
+			{Type: "text", Text: "请识别图像中的红色实体印章并逐字抄录印文单位名称。印章模糊、被裁切或不是红色实体章时 readable=false，seal_text 留空。"},
+			{Type: "image_url", ImageURL: d.visualURL(redacted)},
+		}
+		wire, err := json.Marshal(completionInput{d.config.Model, d.reasoningForRules(ObservingImages, nil), d.config.MaxTokens,
+			[]aiMessage{{"system", sealVisionPrompt}, {"user", parts}}, map[string]string{"type": "json_object"}})
+		if err != nil {
+			return sealVisionOutcome{}, 0, err
+		}
+		var receipt sealVisionReceipt
+		callCtx := withUsageImage(withUsageStage(ctx, ObservingImages), image, "seal_vision")
+		_, err = d.complete(callCtx, wire, func(raw []byte) (bool, error) {
+			decoder := json.NewDecoder(bytes.NewReader(raw))
+			decoder.DisallowUnknownFields()
+			var current sealVisionReceipt
+			if err := decoder.Decode(&current); err != nil {
+				return false, modelInvalid
+			}
+			if err := decoder.Decode(new(any)); err != io.EOF {
+				return false, modelInvalid
+			}
+			receipt = current
+			return false, nil
+		})
+		if err != nil {
+			return sealVisionOutcome{}, 0, err
+		}
+		return sealVisionOutcome{receipt: receipt, digest: usageDigest(redacted.Data)}, 1, nil
 	}
-	parts := []visualContent{
-		{Type: "text", Text: "请识别图像中的红色实体印章并逐字抄录印文单位名称。印章模糊、被裁切或不是红色实体章时 readable=false，seal_text 留空。"},
-		{Type: "image_url", ImageURL: d.visualURL(redacted)},
+	key := strings.Join([]string{"seal-vision-v1", d.config.Model, d.config.VisionModel, d.endpoint, usageDigest(image.Data)}, "\x00")
+	var outcome sealVisionOutcome
+	var err error
+	if d.sealReceipts != nil {
+		outcome, err = d.sealReceipts.Compute(ctx, key, func() (sealVisionOutcome, int, error) {
+			return load(ctx)
+		})
+	} else {
+		outcome, _, err = load(ctx)
 	}
-	wire, err := json.Marshal(completionInput{d.config.Model, d.reasoningForRules(ObservingImages, nil), d.config.MaxTokens,
-		[]aiMessage{{"system", sealVisionPrompt}, {"user", parts}}, map[string]string{"type": "json_object"}})
 	if err != nil {
 		return "", "", false
 	}
-	var receipt sealVisionReceipt
-	callCtx := withUsageImage(withUsageStage(ctx, ObservingImages), image, "seal_vision")
-	_, err = d.complete(callCtx, wire, func(raw []byte) (bool, error) {
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		var current sealVisionReceipt
-		if err := decoder.Decode(&current); err != nil {
-			return false, modelInvalid
-		}
-		if err := decoder.Decode(new(any)); err != io.EOF {
-			return false, modelInvalid
-		}
-		receipt = current
-		return false, nil
-	})
-	if err != nil {
+	text := strings.Join(strings.Fields(outcome.receipt.SealText), " ")
+	if !outcome.receipt.RedSeal || !outcome.receipt.Readable || text == "" || comparable(text) != comparable(expected) {
 		return "", "", false
 	}
-	text := strings.Join(strings.Fields(receipt.SealText), " ")
-	if !receipt.RedSeal || !receipt.Readable || text == "" || comparable(text) != comparable(expected) {
-		return "", "", false
-	}
-	return text, usageDigest(redacted.Data), true
+	return text, outcome.digest, true
 }

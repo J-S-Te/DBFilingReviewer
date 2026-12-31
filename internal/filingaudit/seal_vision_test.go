@@ -14,7 +14,9 @@ import (
 // 返回值 无。
 func TestVisionSealChecksMatchAndMismatch(t *testing.T) {
 	var mismatch atomic.Bool
+	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
 		if r.Header.Get("Authorization") != "Bearer fixture-key" {
 			t.Error("未复用已有视觉凭据")
 		}
@@ -40,12 +42,25 @@ func TestVisionSealChecksMatchAndMismatch(t *testing.T) {
 		checks[0].Evidence[0].PDFAnchor.Page != 1 {
 		t.Fatalf("清晰一致的印章复核回执错误: %+v", checks)
 	}
+	if repeated := PlanVisionSealChecks(ctx, []Document{doc}, model, Unit{Name: "合成测试单位"}); len(repeated) != 1 || repeated[0].Status != "checked" {
+		t.Fatalf("同图复核复用缓存回执错误: %+v", repeated)
+	}
+	if requests.Load() != 1 {
+		t.Fatalf("同图同页复核不应重复调用视觉模型，实际 %d 次", requests.Load())
+	}
 	mismatch.Store(true)
+	doc.SealImages[0].Data = []byte("fixture-seal-page-mismatch")
 	if denied := PlanVisionSealChecks(ctx, []Document{doc}, model, Unit{Name: "合成测试单位"}); len(denied) != 0 {
 		t.Fatalf("印文不一致时不得生成已核回执: %+v", denied)
 	}
+	if requests.Load() != 2 {
+		t.Fatalf("图像内容变化后应重新调用视觉模型，实际 %d 次", requests.Load())
+	}
 	if denied := PlanVisionSealChecks(t.Context(), []Document{doc}, model, Unit{Name: "合成测试单位"}); len(denied) != 0 {
 		t.Fatal("未授权外发图像时不得调用或生成已核回执")
+	}
+	if requests.Load() != 2 {
+		t.Fatal("未授权外发时不得调用视觉模型")
 	}
 }
 
