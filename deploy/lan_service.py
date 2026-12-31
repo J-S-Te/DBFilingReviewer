@@ -1,4 +1,4 @@
-"""在受信 Ubuntu 发布机承接备案审核配置和切换 Compose。配置绝不经过流水线。"""
+"""在受信 Ubuntu 发布机承接备案审核配置和切换 Compose。凭据不进入仓库、命令输出或常规日志。"""
 import fcntl
 import http.client
 import json
@@ -15,6 +15,8 @@ import time
 APP = Path("/opt/grade-business")
 HOME = Path("/etc/dbfilingreviewer")
 DEFINITION = Path(__file__).resolve().with_name("compose.lan.yaml")
+RUNTIME_DBFP = Path(__file__).resolve().with_name(".dbfp-runtime.json")
+DBFP_ENV = {"DBFP_ENABLED", "DBFP_ENDPOINT", "DBFP_TOKEN", "DBFP_TIMEOUT", "DBFP_MAX_CONCURRENCY"}
 SERVER = "http://127.0.0.1:18446"
 SINGLE = {"DEEPSEEK_API_KEY", "DEEPSEEK_VISION_MODEL", "DEEPSEEK_BASE_URL"}
 ROUTED = {"REVIEW_TEXT_API_KEY", "REVIEW_VISION_API_KEY"}
@@ -100,6 +102,28 @@ def settings(path):
     return {key: value for key, value in entries.items() if value}
 
 
+def runtime_dbfp():
+    """用途 读取本次发布随工作树提供的临时 PDF 解析配置，不落仓库和日志。
+    参数 无。
+    返回值 允许的 DBFP 变量；文件不存在时为空映射，权限或格式异常时中止。
+    """
+    path = RUNTIME_DBFP
+    if not os.path.lexists(path):
+        return {}
+    owners = {os.geteuid(), path.parent.stat().st_uid}
+    sudo_uid = os.environ.get("SUDO_UID", "")
+    if re.fullmatch("[1-9][0-9]*", sudo_uid):
+        owners.add(int(sudo_uid))
+    try:
+        data = json.loads(read(path, private=True, owners=owners))
+    except ValueError as error:
+        raise Failure("PDF 解析器发布配置格式错误") from error
+    require(isinstance(data, dict) and data and set(data) <= DBFP_ENV
+            and all(isinstance(value, str) and value for value in data.values()),
+            "PDF 解析器发布配置不完整")
+    return data
+
+
 def encode(values):
     """用途 输出可由平台 systemd 和本机 Compose 使用的受限键值文件。
     参数 values 是经白名单筛选的变量。
@@ -159,7 +183,7 @@ def validate(model, env):
             and set(env) <= CHANNELS | SYSTEM and len(env.get("REVIEW_SERVICE_TOKEN", "")) >= 32
             and env.get("REVIEW_AUDIT_CALL_CONTENT", "false") in {"true", "false"},
             "审核服务配置不完整")
-    enabled = env.get("DBFP_ENABLED", "false")
+    enabled = env.get("DBFP_ENABLED", "true")
     require(enabled in {"true", "false"}, "PDF 解析开关须为布尔值")
     if enabled == "true":
         require(env.get("DBFP_TOKEN") and env.get("DBFP_ENDPOINT", "").startswith("https://")
@@ -197,6 +221,7 @@ def provision(revision):
     gateway = APP / "reviewer.env"
     server = HOME / "reviewer.env"
     model_path = HOME / "lan/filing-audit.json"
+    override = runtime_dbfp()
     if not os.path.lexists(server):
         require(not os.path.lexists(gateway) and not os.path.lexists(model_path.parent),
                 "已有部分配置，拒绝自动接管")
@@ -206,11 +231,16 @@ def provision(revision):
             env.setdefault("DEEPSEEK_API_KEY", embedded)
         env.update(REVIEW_SERVICE_TOKEN=secrets.token_hex(32), REVIEW_AUDIT_CALL_CONTENT="false",
                    REVIEW_REVISION=revision, REVIEW_CONFIG_DIR=str(model_path.parent))
+        env.update(override)
         validate(model, env)
         save_settings(HOME, model, env)
     env = settings(server)
     require(env.get("REVIEW_CONFIG_DIR") == str(model_path.parent), "仅允许受管模型目录")
     config = json.loads(read(model_path, private=False))
+    if override:
+        env = {**env, **override}
+        validate(config, env)
+        install(server, encode(env))
     validate(config, env)
     # 仅补齐候选快照，旧策略和已有回滚快照均保持原样。
     config.setdefault("semantic_quality", True)

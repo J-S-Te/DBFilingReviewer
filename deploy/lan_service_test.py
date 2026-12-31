@@ -44,12 +44,15 @@ class LocalRelease(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         root = Path(scratch.name).resolve()
+        self.root = root
         self.app, self.home = root / "platform", root / "reviewer"
         self.app.mkdir()
         self.home.mkdir(mode=0o700)
         definition = root / "compose.lan.yaml"
         definition.write_text("name: dbfilingreviewer-lan\n")
-        self.env = {"DEEPSEEK_API_KEY": "isolated-fixture-only"}
+        self.env = {"DEEPSEEK_API_KEY": "isolated-fixture-only",
+                    "DBFP_ENDPOINT": "https://127.0.0.1:18449/v1/parse",
+                    "DBFP_TOKEN": "isolated-fixture-only"}
         self.legacy = {"observe_source_reads": True, "include_images": False}
         self.created = False
         self.live = ""
@@ -92,6 +95,7 @@ class LocalRelease(unittest.TestCase):
         self.read_legacy = service.legacy_config
         patch = mock.patch.multiple(
             service, HOME=self.home, APP=self.app, DEFINITION=definition,
+            RUNTIME_DBFP=root / ".dbfp-runtime.json",
             run=run, probe=check, legacy_config=lambda: (self.legacy.copy(), self.env.copy()),
             platform_environment=lambda: self.platform_env.copy(),
         )
@@ -138,11 +142,17 @@ class LocalRelease(unittest.TestCase):
             self.assertEqual(execute.call_args.args[1:], (
                 "exec", "-T", "reviewer", "/usr/local/bin/reviewer", "filing-model-smoke"))
 
-    # 用途 检查解析开关必须配齐 HTTPS 端点与独立服务令牌。
+    # 用途 检查解析默认开启且必须配齐 HTTPS 端点与独立服务令牌，显式 false 才可停用。
     # 参数 self 为本机隔离的配置环境。
     # 返回值 无，配置启用不完整或停用时依赖解析器会失败。
     def test_pdf_settings(self):
-        env = dict(self.env, REVIEW_SERVICE_TOKEN="a" * 32, DBFP_ENABLED="false")
+        env = dict(self.env, REVIEW_SERVICE_TOKEN="a" * 32)
+        env.pop("DBFP_ENDPOINT", None)
+        env.pop("DBFP_TOKEN", None)
+        env.pop("DBFP_ENABLED", None)
+        with self.assertRaises(service.Failure):
+            service.validate(self.legacy, env)
+        env["DBFP_ENABLED"] = "false"
         service.validate(self.legacy, env)
         env.update(DBFP_ENABLED="true", DBFP_TIMEOUT="5m", DBFP_MAX_CONCURRENCY="2")
         with self.assertRaises(service.Failure):
@@ -152,6 +162,36 @@ class LocalRelease(unittest.TestCase):
         env["DBFP_ENDPOINT"] = "http://invalid.example/v1/parse"
         with self.assertRaises(service.Failure):
             service.validate(self.legacy, env)
+
+    # 用途 验证发布工作树提供的临时 PDF 配置补入私有 reviewer.env，拒绝非受控键与宽权限。
+    # 参数 self 提供隔离的发布树和模拟服务。
+    # 返回值 无，配置未持久化、越权覆盖或权限异常仍被接受时失败。
+    def test_pdf_runtime_configuration(self):
+        runtime = self.root / ".dbfp-runtime.json"
+        self.env.pop("DBFP_ENDPOINT", None)
+        self.env.pop("DBFP_TOKEN", None)
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.a, "")
+        self.assertFalse((self.home / "reviewer.env").exists())
+        payload = {"DBFP_ENDPOINT": "https://127.0.0.1:18449/v1/parse",
+                   "DBFP_TOKEN": "isolated-fixture-only"}
+        runtime.write_text(json.dumps(payload))
+        runtime.chmod(0o600)
+        service.release("deploy", self.a, "")
+        server = service.settings(self.home / "reviewer.env")
+        self.assertEqual((server["DBFP_ENDPOINT"], server["DBFP_TOKEN"]),
+                         (payload["DBFP_ENDPOINT"], payload["DBFP_TOKEN"]))
+        record = json.loads((self.home / "release.json").read_text())
+        snapshot = service.settings(self.home / record["current"]["folder"] / "reviewer.env")
+        self.assertEqual((snapshot["DBFP_ENDPOINT"], snapshot["DBFP_TOKEN"]),
+                         (payload["DBFP_ENDPOINT"], payload["DBFP_TOKEN"]))
+        runtime.write_text(json.dumps({**payload, "REVIEW_SERVICE_TOKEN": "bad"}))
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.b, "")
+        runtime.write_text(json.dumps(payload))
+        runtime.chmod(0o644)
+        with self.assertRaises(service.Failure):
+            service.release("deploy", self.b, "")
 
     # 用途 检查旧单通道文件内凭据迁出以及双通道缺少密钥时中止。
     # 参数 self 提供合成通道配置。
@@ -168,6 +208,7 @@ class LocalRelease(unittest.TestCase):
         self.assertFalse(self.history)
         self.legacy = {"api_key": "synthetic-model-key"}
         self.env.clear()
+        self.env.update({"DBFP_ENDPOINT": "https://127.0.0.1:18449/v1/parse", "DBFP_TOKEN": "isolated-fixture-only"})
         service.release("deploy", self.a, "")
         self.assertNotIn("api_key", (self.home / "lan/filing-audit.json").read_text())
         self.assertEqual(service.settings(self.home / "reviewer.env")["DEEPSEEK_API_KEY"],
@@ -250,7 +291,8 @@ class LocalRelease(unittest.TestCase):
         self.platform_env = dict(cwd=self.app, uid=service.os.geteuid(), **self.env,
                                  GRADE_BUSINESS_DSN="no-database-access")
         model, values = self.read_legacy()
-        self.assertEqual((model, values), (self.legacy, self.env))
+        self.assertEqual((model, values), (self.legacy, {
+            key: value for key, value in self.env.items() if key in service.CHANNELS}))
         self.platform_env["GRADE_BUSINESS_FILING_AI_CONFIG"] = "/tmp/unrelated.json"
         with self.assertRaises(service.Failure):
             self.read_legacy()

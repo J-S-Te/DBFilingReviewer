@@ -51,7 +51,7 @@ jobs:
           export REVIEWER_CI_TOKEN
           export REVIEW_SERVICE_TOKEN="$REVIEWER_CI_TOKEN"
           container=$(docker run -d -p 127.0.0.1::18446 -e REVIEW_SERVICE_TOKEN \
-            -e REVIEW_CACHE_DIR=/var/lib/reviewer/cache reviewer:ci)
+            -e REVIEW_CACHE_DIR=/var/lib/reviewer/cache -e DBFP_ENABLED=false reviewer:ci)
           trap 'docker rm -f "$container"' EXIT
           REVIEWER_CI_PORT=$(docker port "$container" 18446/tcp | cut -d: -f2)
           export REVIEWER_CI_PORT

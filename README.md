@@ -48,7 +48,7 @@ curl --fail-with-body http://127.0.0.1:18446/v1/audits \
 - `unit` 可提供 Name、Code、District、directoryUnbound 和 directoryAuthorityFingerprint。未绑定名录时省略或设置 directoryUnbound 为 true。可选 `directory` 以单位的 `Code` 为键，只传宿主授权范围内的 Name、District、Affiliation、SuperiorDepartment、ApprovedObjects 和 HistoryComplete。历史台账不全时不要标记完整。
 - `previous` 可传同一任务上次返回的 `coverage.conclusions` 数组。服务核对历史问题是否有通过依据，结果在 `coverage.conclusionDiff` 和 `coverage.fixedConclusions`。清单最大 256 KiB。
 - 宿主核实并记录外发授权后才可传 `authorizeText: true`。图像另须 `authorizeImages: true`，只授权图像会被拒绝。请勿让客户端自由选择服务端点、凭据或授权。
-- [PDF 主审接入说明](docs/pdf-review.md) 列出整份原件、OCR、文本和视觉授权。解析器默认关闭。平台确认 `pdfEnabled` 且取得办件许可后，正式主审传 `authorizePDF: true`，扫描识别另传 `authorizeOCR: true`。请展示 `coverage.pdfParses` 的逐件状态和 `coverage.gaps`，特别是需要重交的文件。
+- [PDF 主审接入说明](docs/pdf-review.md) 列出整份原件、OCR、文本和视觉授权。解析器默认开启，需后端配置 `DBFP_ENDPOINT`、`DBFP_TOKEN`；未配置会启动失败，显式 `DBFP_ENABLED=false` 可关闭。平台确认 `pdfEnabled` 且取得办件许可后，正式主审传 `authorizePDF: true`，扫描识别另传 `authorizeOCR: true`。请展示 `coverage.pdfParses` 的逐件状态和 `coverage.gaps`，特别是需要重交的文件。
 - 回包包含 checks、issues、coverage、mode、calls、promptTokens 和 completionTokens。以 `coverage.conclusions` 作为问题卡片集合，不要重复拼接 checks、issues。mode 为 local、model 或 partial，代表执行路径。业务判断须看 coverage.status、gaps、quality 和具体结论，不能用 HTTP 200 或 mode=model 判定通过。未报告的 token 不能用于推算实际费用。
 - 跨材料差异分别核对双方引文和对象身份。缺一侧时保留已定位原文，名称相似但归属未确认时只提示核对。同一数据项的分级差异按原件位置合并，未具名的勾选地点按表独立提示。
 - 错误包括 400 参数或材料不合要求、401 服务鉴权失败、429 并发满、503 请求的模型通道不可用、504 执行中止。单件无法解析、模型回执部分缺失时也可能返回带缺口的快照。

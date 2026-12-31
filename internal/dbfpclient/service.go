@@ -40,21 +40,22 @@ type Service struct {
 	slots   chan struct{}
 }
 
-// FromEnv 用途 仅在后端明确启用解析服务时读取地址、令牌与资源预算。
+// FromEnv 用途 读取解析服务地址、令牌与资源预算；未设置 DBFP_ENABLED 时默认开启。
 // 参数 无。
-// 返回值 关闭时返回 nil、nil，开启时返回服务或不含配置原值的错误。
+// 返回值 显式关闭时返回 nil、nil；开启时必须提供有效配置，否则返回不含配置原值的错误。
 func FromEnv() (*Service, error) {
-	flag := strings.TrimSpace(os.Getenv("DBFP_ENABLED"))
-	if flag == "" {
-		return nil, nil
-	}
-	enabled, err := strconv.ParseBool(flag)
-	if err != nil {
-		return nil, errors.New("DBFP_ENABLED 须为布尔值")
+	enabled := true
+	if flag := strings.TrimSpace(os.Getenv("DBFP_ENABLED")); flag != "" {
+		value, err := strconv.ParseBool(flag)
+		if err != nil {
+			return nil, errors.New("DBFP_ENABLED 须为布尔值")
+		}
+		enabled = value
 	}
 	if !enabled {
 		return nil, nil
 	}
+	var err error
 
 	if _, err := knownGroups(); err != nil {
 		return nil, err

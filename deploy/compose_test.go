@@ -54,6 +54,11 @@ func TestLANServiceBoundary(t *testing.T) {
 		env["REVIEW_RULES_DICT_PATH"] != "${REVIEW_RULES_DICT_PATH:-}" {
 		t.Fatal("并发上限默认 4 且 Redis/规则词典保持可选，未设置时不得引入外部依赖")
 	}
+	if env["DBFP_ENABLED"] != "${DBFP_ENABLED:-true}" ||
+		env["DBFP_ENDPOINT"] != "${DBFP_ENDPOINT:-}" ||
+		env["DBFP_TOKEN"] != "${DBFP_TOKEN:-}" {
+		t.Fatal("PDF 解析默认开启，端点与令牌由部署环境注入，显式 DBFP_ENABLED=false 才关闭")
+	}
 	if !slices.Contains(s.Healthcheck.Test, "http://127.0.0.1:18446/readyz") {
 		t.Fatal("容器应检查本实例就绪状态，不触发模型")
 	}

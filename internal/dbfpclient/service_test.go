@@ -24,16 +24,25 @@ func configure(t *testing.T, endpoint string) {
 	t.Setenv("DBFP_MAX_CONCURRENCY", "")
 }
 
-// TestFromEnv 用途 未开启时不加载凭据，开启时拒绝错误配置及不安全地址。
+// TestFromEnv 用途 未设置开关时默认开启并加载; 显式关闭时不加载; 开启时拒绝错误配置及不安全地址。
 // 参数 t 记录测试失败。
 // 返回值 无。
 func TestFromEnv(t *testing.T) {
-	configure(t, "")
-	for _, flag := range []string{"", "false"} {
+	configure(t, "https://127.0.0.1:18449/v1/parse")
+	for _, flag := range []string{"", "true"} {
 		t.Setenv("DBFP_ENABLED", flag)
-		if s, err := FromEnv(); s != nil || err != nil || s.Profile() != "" {
-			t.Fatal("默认关闭时不应初始化服务", err)
+		if s, err := FromEnv(); err != nil || s == nil || s.Profile() == "" {
+			t.Fatalf("未设置或开启时应默认启用解析服务: %v", err)
 		}
+	}
+	t.Setenv("DBFP_ENABLED", "false")
+	if s, err := FromEnv(); s != nil || err != nil || s.Profile() != "" {
+		t.Fatal("显式关闭时不应初始化服务", err)
+	}
+	t.Setenv("DBFP_ENABLED", "")
+	t.Setenv("DBFP_ENDPOINT", "")
+	if s, err := FromEnv(); s != nil || err == nil {
+		t.Fatal("默认开启但缺少端点时应拒绝启动")
 	}
 
 	for _, tc := range []struct{ key, value string }{

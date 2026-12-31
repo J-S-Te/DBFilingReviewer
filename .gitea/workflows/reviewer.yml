@@ -32,6 +32,8 @@ jobs:
         env:
           OPERATION: ${{ github.event.inputs.operation }}
           EXPECTED: ${{ github.event.inputs.expected }}
+          DBFP_ENDPOINT: ${{ secrets.DBFP_ENDPOINT }}
+          DBFP_TOKEN: ${{ secrets.DBFP_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
@@ -59,6 +61,30 @@ jobs:
           fi
           if [[ "$action" == test ]]; then exit 0; fi
           [[ "$GITHUB_REF" == refs/heads/main ]]
+          if [[ "$action" == deploy || "$action" == enable ]]; then
+            if [[ -n "${DBFP_ENDPOINT:-}" || -n "${DBFP_TOKEN:-}" ]]; then
+              [[ -n "${DBFP_ENDPOINT:-}" && -n "${DBFP_TOKEN:-}" ]]
+              python3 -I - <<'PY'
+          import os, socket, ssl, urllib.parse
+          endpoint = os.environ["DBFP_ENDPOINT"]
+          parts = urllib.parse.urlsplit(endpoint)
+          context = ssl.create_default_context(cafile="internal/dbfpclient/dbfp-47.crt")
+          try:
+              with socket.create_connection((parts.hostname, parts.port or 443), timeout=10) as sock:
+                  with context.wrap_socket(sock, server_hostname=parts.hostname):
+                      pass
+          except Exception as error:
+              print("PDF 解析服务 TLS 校验失败:", type(error).__name__)
+              raise SystemExit(1)
+          PY
+              python3 -I - <<'PY'
+          import json, os, pathlib
+          target = pathlib.Path("deploy/.dbfp-runtime.json")
+          target.write_text(json.dumps({key: os.environ[key] for key in ("DBFP_ENDPOINT", "DBFP_TOKEN")}) + "\n")
+          target.chmod(0o600)
+          PY
+            fi
+          fi
           command=(python3 -I deploy/lan_service.py "$action" "$GITHUB_SHA" "$EXPECTED" "$repository")
           if (( EUID == 0 )); then
             "${command[@]}"

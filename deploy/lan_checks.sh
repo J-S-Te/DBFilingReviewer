@@ -71,7 +71,7 @@ with socket.socket() as handle:
   address=127.0.0.1:$port
   mkdir -m 0700 "$work/cache"
   env -i PATH="$PATH" HOME="$work" REVIEW_ADDR="$address" REVIEW_CACHE_DIR="$work/cache" \
-    REVIEW_SERVICE_TOKEN="$REVIEWER_CI_TOKEN" "$work/reviewer" &
+    REVIEW_SERVICE_TOKEN="$REVIEWER_CI_TOKEN" DBFP_ENABLED=false "$work/reviewer" &
   pid=$!
 else
   if (( EUID != 0 )); then engine=(sudo -n docker); fi
@@ -82,7 +82,7 @@ else
   printf 'REVIEW_SERVICE_TOKEN=%s\n' "$REVIEWER_CI_TOKEN" > "$work/test.env"
   container=$("${engine[@]}" run --env-file "$work/test.env" -d --read-only --tmpfs /tmp:mode=1777 \
     --mount type=volume,dst=/var/lib/reviewer --cap-drop ALL \
-    -p 127.0.0.1::18446 -e REVIEW_CACHE_DIR=/var/lib/reviewer/cache "$image")
+    -p 127.0.0.1::18446 -e REVIEW_CACHE_DIR=/var/lib/reviewer/cache -e DBFP_ENABLED=false "$image")
   address=$("${engine[@]}" port "$container" 18446/tcp)
 fi
 [[ "$address" =~ ^127\.0\.0\.1:([0-9]+)$ ]]
