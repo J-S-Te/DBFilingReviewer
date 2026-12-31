@@ -46,7 +46,8 @@ func (p *pdfProbe) Parse(ctx context.Context, in dbfpclient.Input, src io.Reader
 	return dbfpclient.Result{Document: doc, Raw: data, Job: "job-1"}, ctx.Err()
 }
 
-// TestPDFArchiveScope 用途 验证安全展开后仅主件出站、归档身份与同案缓存隔离。
+// TestPDFArchiveScope 用途 验证安全展开后仅主件出站、归档身份稳定，且同一内容与授权的
+// 解析快照可跨续审范围复用，不同授权仍须重新提交。
 // 参数 t 为使用合成文件和无网络替身的测试上下文。
 // 返回值 无，成员身份、授权或复用不符时失败。
 func TestPDFArchiveScope(t *testing.T) {
@@ -76,8 +77,16 @@ func TestPDFArchiveScope(t *testing.T) {
 	}
 	read(WithPDFPermission(t.Context(), "b", true, false, false))
 	read(WithPDFPermission(t.Context(), "b", false, false, false))
-	if len(p.requests) != 6 || p.requests[0] != p.requests[2] {
-		t.Fatal("跨授权复用或同一成员标识漂移")
+	if len(p.requests) != 4 {
+		t.Fatalf("同内容同授权应复用解析快照、不同授权须重新提交，实际请求 %d 次", len(p.requests))
+	}
+	if p.requests[2].MemberID != p.requests[0].MemberID || p.requests[2].AllowOCR || p.requests[3].AllowOCR {
+		t.Fatal("不同授权不应复用解析快照，同一成员的解析标识应保持稳定")
+	}
+	before := len(p.requests)
+	read(WithPDFPermission(t.Context(), "", true, false, false))
+	if len(p.requests) != before+2 {
+		t.Fatalf("未申请续审复用时不应使用解析快照：%d -> %d", before, len(p.requests))
 	}
 }
 

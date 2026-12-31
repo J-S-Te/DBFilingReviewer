@@ -20,16 +20,15 @@ import (
 
 type pdfPermissionKey struct{}
 type pdfPermission struct {
-	resume                   [32]byte
 	reuse, ocr, text, visual bool
 	deadline                 time.Time
 }
 
 // WithPDFPermission 用途 仅在已获原件授权的正式审核中启用逐件提交。
-// 参数 ctx 为办件上下文，resumeKey 标识同案续审，ocr、text、visual 分别授予识别、文本和视觉权限。
-// 返回值 带本批共享解析期限的上下文，预留剩余时间的三分之一给后续审核。
+// 参数 ctx 为办件上下文，resumeKey 表示宿主申请复用，ocr、text、visual 分别授予识别、文本和视觉权限。
+// 返回值 带本批共享解析期限的上下文；申请复用时同一原件内容与授权共享短期解析快照，续审标识变化不重新解析。
 func WithPDFPermission(ctx context.Context, resumeKey string, ocr, text, visual bool) context.Context {
-	permission := pdfPermission{resume: sha256.Sum256([]byte(resumeKey)), reuse: resumeKey != "", ocr: ocr, text: text, visual: visual}
+	permission := pdfPermission{reuse: resumeKey != "", ocr: ocr, text: text, visual: visual}
 	if end, ok := ctx.Deadline(); ok {
 		permission.deadline = end.Add(-time.Until(end) / 3)
 	}
@@ -43,8 +42,8 @@ type PDFParser interface {
 }
 
 type pdfKey struct {
-	resume, source [32]byte
-	input          dbfpclient.Input
+	source [32]byte
+	input  dbfpclient.Input
 }
 
 type pdfProcessor struct {
@@ -156,8 +155,8 @@ func attachPDFSealImage(ctx context.Context, doc filingaudit.Document, data []by
 	return doc
 }
 
-// parse 用途 合并同案同源同授权的解析，普通请求与失败不跨调用复用。
-// 参数 ctx 为剩余预算，permission 为续审范围，in 为成员与权限，data 为本次原件快照。
+// parse 用途 合并同源同授权的解析快照，普通请求与失败不跨调用复用。
+// 参数 ctx 为剩余预算，permission 为授权及复用开关，in 为成员与权限，data 为本次原件快照。
 // 返回值 已验源的只读回执或执行错误。
 func (p *pdfProcessor) parse(ctx context.Context, permission pdfPermission,
 	in dbfpclient.Input, data []byte,
@@ -166,7 +165,7 @@ func (p *pdfProcessor) parse(ctx context.Context, permission pdfPermission,
 	if !permission.reuse {
 		return p.parser.Parse(ctx, in, src, size)
 	}
-	key := pdfKey{resume: permission.resume, source: sha256.Sum256(data), input: in}
+	key := pdfKey{source: sha256.Sum256(data), input: in}
 	return p.receipts.Compute(ctx, key, func() (dbfpclient.Result, int, error) {
 		result, err := p.parser.Parse(ctx, in, src, size)
 		// 同案可复用已验源的确定性驳回，技术失败由调用者决定是否再次提交。

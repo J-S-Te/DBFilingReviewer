@@ -204,6 +204,28 @@ func TestCoverageGapLocksFailToManual(t *testing.T) {
 	}
 }
 
+// TestGenericPageGapDoesNotDowngradeProvenLocalDefect 用途 验证其他原件的通用页级缺口
+// 不会按相同页码吞掉备案表已证实的表一 15 缺陷；只有同材料精确位置才允许降为待核。
+// 参数 t 为跨材料同页码及同材料通用页缺口的测试上下文。
+// 返回值 无。
+func TestGenericPageGapDoesNotDowngradeProvenLocalDefect(t *testing.T) {
+	checks := []Result{{RuleID: "object_number", Status: "fail", Message: "表一 15 分级数量之和与总数不一致。",
+		Evidence: []Evidence{{AttachmentID: "form", FileName: "备案表.pdf", Location: "第 4 页 · 原文块 102", Quote: "1个"}}}}
+	coverage := &Coverage{Gaps: []CoverageGap{{
+		Kind: GapKindFieldUnverified, AttachmentID: "report", FileName: "定级报告.pdf", Location: "第 4 页", Reason: "本页仅部分识别"}}}
+	if got := EnforceCoverageGapState(checks, coverage); got[0].Status != "fail" {
+		t.Fatalf("其他原件的第 4 页缺口不应降级备案表缺陷：%+v", got[0])
+	}
+	coverage.Gaps[0].AttachmentID, coverage.Gaps[0].FileName = "form", "备案表.pdf"
+	if got := EnforceCoverageGapState(checks, coverage); got[0].Status != "fail" {
+		t.Fatalf("同材料页级缺口不应覆盖具体原文块缺陷：%+v", got[0])
+	}
+	coverage.Gaps[0].Location = "第 4 页 · 原文块 102"
+	if got := EnforceCoverageGapState(checks, coverage); got[0].Status != "manual" {
+		t.Fatalf("同材料同位置缺口应锁回待核：%+v", got[0])
+	}
+}
+
 // TestInferImageRoleByAdjacentHeading 用途 验证图片角色按相邻标题和表四证明栏路由，不依赖静态白名单。
 func TestInferImageRoleByAdjacentHeading(t *testing.T) {
 	report := Document{Kind: report, Lines: []Line{

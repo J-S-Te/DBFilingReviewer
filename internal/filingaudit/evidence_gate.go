@@ -148,16 +148,46 @@ func mustRemainManual(check Result, coverage *Coverage) bool {
 			}
 			continue
 		}
-		if len(check.Evidence) == 0 {
-			continue
-		}
-		if slices.ContainsFunc(check.Evidence, func(ref Evidence) bool {
-			return ref.Location == gap.Location || visualLocationIncludes(gap.Location, ref.Location)
-		}) {
+		if coverageGapMatchesEvidence(gap, check) {
 			return true
 		}
 	}
 	return false
+}
+
+// coverageGapMatchesEvidence 用途 确认通用覆盖缺口只影响同材料、同物理位置的证据。
+// 参数 gap 为仅按页面或原文块登记的缺口，check 为待判定的缺陷结果。
+// 返回值 位置相符时为真；通用页级缺口不得跨材料，也不得用页面前缀吞掉具体原文块缺陷。
+func coverageGapMatchesEvidence(gap CoverageGap, check Result) bool {
+	if len(check.Evidence) == 0 {
+		return false
+	}
+	scoped := gap.SubcheckRuleID != "" || gap.SubcheckKey != ""
+	for _, ref := range check.Evidence {
+		if !scoped && !sameCoverageGapMaterial(gap, ref) {
+			continue
+		}
+		if ref.Location == gap.Location {
+			return true
+		}
+		if (scoped || gap.Kind == GapKindVisualUnverified && ref.Kind == "image") &&
+			visualLocationIncludes(gap.Location, ref.Location) {
+			return true
+		}
+	}
+	return false
+}
+
+// sameCoverageGapMaterial 用途 对照通用缺口的真实原件归属，避免把另一个附件的页面缺口套用过来。
+// 参数 gap、ref 为覆盖缺口和规则证据。
+// 返回值 缺口登记了原件身份且与证据一致时为真。
+func sameCoverageGapMaterial(gap CoverageGap, ref Evidence) bool {
+	if gap.AttachmentID == "" && gap.FileName == "" && gap.ScopeID == "" {
+		return false
+	}
+	return (gap.AttachmentID == "" || gap.AttachmentID == ref.AttachmentID) &&
+		(gap.FileName == "" || gap.FileName == ref.FileName) &&
+		(gap.ScopeID == "" || gap.ScopeID == ref.ScopeID)
 }
 
 // EnforceEvidenceBoundResults 用途 对通过类结论执行证据门槛；模型明确缺陷不得被静默降为通过。

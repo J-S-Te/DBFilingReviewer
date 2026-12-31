@@ -321,8 +321,7 @@ func readFiles(ctx context.Context, r *http.Request, in Input, reader auditReade
 	var docs []filingaudit.Document
 	budget := int64(maxBytes)
 	if r.URL.Path == v1.AuditPath && in.VisualRecheck == nil && in.AuthorizePDF {
-		ctx = material.WithPDFPermission(ctx, in.ResumeKey, in.AuthorizeOCR,
-			in.AuthorizeText, in.AuthorizeImages)
+		ctx = material.WithPDFPermission(ctx, in.ResumeKey, in.AuthorizeOCR, in.AuthorizeText, in.AuthorizeImages)
 	}
 	if in.AuthorizeText && in.AuthorizeImages {
 		ctx = filingaudit.WithTargetImageAuthorization(ctx)
