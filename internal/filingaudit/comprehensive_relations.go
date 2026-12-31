@@ -45,10 +45,11 @@ type relationSource struct {
 	ref      Evidence
 }
 type relationWindow struct {
-	Sources    []relationSource `json:"sources"`
-	Pairs      []reviewRelation `json:"pairs"`
-	incomplete map[string]bool
-	accepted   map[reviewRelation][]relationSource
+	Sources      []relationSource `json:"sources"`
+	Pairs        []reviewRelation `json:"pairs"`
+	incomplete   map[string]bool
+	accepted     map[reviewRelation][]relationSource
+	nonRetryable map[string]bool
 }
 
 //go:embed prompts/relation_prompt.txt
@@ -522,6 +523,9 @@ func (w relationWindow) verify(owner string, raw []byte, out *ComprehensiveRevie
 				if prompt, refs := w.boundaryScopeReview(pair, r, chain); len(refs) > 0 {
 					out.Items = append(out.Items, pair.item(owner, "pending", prompt, refs))
 					continue
+				}
+				if w.nonRetryable != nil {
+					w.nonRetryable[pair.Key] = true
 				}
 				out.limit(pair.Subject + "未完成复核，R02 与 R03 未提供同一口径的服务对象、接入限制或定级范围。")
 				continue

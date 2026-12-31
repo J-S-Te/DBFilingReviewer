@@ -40,6 +40,9 @@ func (d *ModelClient) planRelationReview(objects []semanticObject, out *Comprehe
 		if len(windows) == 0 {
 			continue
 		}
+		for i := range windows {
+			windows[i].nonRetryable = make(map[string]bool)
+		}
 		scope, err := fingerprint(profile, obj.id, obj.documents)
 		if err != nil {
 			out.limit("跨章材料无法编码，未能核对该对象。")
@@ -147,6 +150,11 @@ func (plan *relationWindowPlan) appendTo(out *ComprehensiveReview) {
 	}
 	out.RelationWindows[plan.key] = receipt
 	if receipt.Count != len(plan.window.Pairs) {
-		out.RelationRetryable = true
+		for _, pair := range plan.window.Pairs {
+			if _, ok := plan.items[pair.Key]; !ok && !plan.window.nonRetryable[pair.Key] {
+				out.RelationRetryable = true
+				break
+			}
+		}
 	}
 }

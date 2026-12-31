@@ -128,3 +128,31 @@ func TestRelationBoundaryRequiresRealAudience(t *testing.T) {
 		t.Errorf("服务对象占位仍生成了 %d 条核对结果", len(out.Items))
 	}
 }
+
+// TestRelationBoundaryMissingScopeIsDeterministicPending 用途 验证服务边界与服务对象
+// 因缺少同一口径依据而保留范围限制时，不把缺少可发布条目误判为可重试技术失败。
+// 参数 t 为跨章窗口回执与发布测试上下文。
+// 返回值 无。
+func TestRelationBoundaryMissingScopeIsDeterministicPending(t *testing.T) {
+	pair := reviewRelation{"service_boundary", "系统边界与服务对象", "R02", "R03"}
+	const perimeter = "网关以内属于本次定级范围"
+	const audience = "系统面向社会公众及本单位工作人员提供查询服务"
+	reply, err := json.Marshal(map[string]any{"reviews": []relationReceipt{{
+		Key: pair.Key, Result: "consistent", Basis: "comparison",
+		Left: aiCitation{"a", perimeter}, Right: aiCitation{"b", audience},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	window := relationWindow{Pairs: []reviewRelation{pair}, nonRetryable: map[string]bool{}, Sources: []relationSource{
+		{"a", "R02", perimeter, Evidence{AttachmentID: "r", Location: "第 3 段"}},
+		{"b", "R03", audience, Evidence{AttachmentID: "r", Location: "第 8 段"}},
+	}}
+	plan := relationWindowPlan{window: window, items: map[string]ComprehensiveItem{}}
+	plan.window.verify("o", reply, &plan.current)
+	out := ComprehensiveReview{Status: "complete", RelationWindows: map[string]RelationWindowReceipt{}}
+	plan.appendTo(&out)
+	if out.RelationRetryable || len(out.Items) != 0 || len(out.Limitations) == 0 {
+		t.Fatalf("确定性边界范围限制不应标记为可重试：%+v", out)
+	}
+}
