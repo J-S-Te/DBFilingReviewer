@@ -317,7 +317,7 @@ func filingChecklistInputs(doc Document, group filingSubcheckRows, spec filingBr
 	}
 	if len(cells) > 1 {
 		status = branchCellInput(doc, cells[1], status.label)
-		attachment = branchChecklistAttachment(doc, group, row, cells, status)
+		attachment = branchChecklistAttachment(doc, group, row, cells, status, spec)
 
 	}
 	choice := branchChecklistChoice(status, spec)
@@ -376,6 +376,11 @@ func branchChecklistChoice(input filingBranchInput, spec filingBranchChecklist) 
 	if len(selected) == 0 && strings.HasPrefix(spec.key, "grading_") {
 		selected = printedMarkedOptions(raw, yes+"|"+no)
 	}
+	if len(selected) == 0 && strings.HasPrefix(spec.key, "grading_") {
+		if choice, _, ok := branchGradingChoice(input, spec); ok {
+			return choice
+		}
+	}
 	if len(selected) != 1 {
 		return ""
 	}
@@ -385,16 +390,99 @@ func branchChecklistChoice(input filingBranchInput, spec filingBranchChecklist) 
 	return "no"
 }
 
+// branchGradingChoice 用途 兼容表三值格把栏名、勾选项和附件名合并为一段的情形。
+// 参数 input 为实际物理值格，spec 为当前表三清单栏规格。
+// 返回值 唯一勾选结果、最后一个选项之后的附件文字及是否解析成功。
+func branchGradingChoice(input filingBranchInput, spec filingBranchChecklist) (string, string, bool) {
+	if !input.known || !strings.HasPrefix(spec.key, "grading_") {
+		return "", "", false
+	}
+	text := strings.TrimSpace(input.text)
+	marks := filingBranchBox.FindAllStringIndex(text, -1)
+	if len(marks) == 0 {
+		return "", "", false
+	}
+	prefix := comparable(strings.TrimSpace(text[:marks[0][0]]))
+	prefix = strings.TrimPrefix(prefix, comparable(spec.code))
+	if prefix != "" {
+		matched := false
+		for _, label := range strings.Split(spec.labels, "|") {
+			if prefix == comparable(label) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return "", "", false
+		}
+	}
+	yes := strings.Split(spec.yes, "|")
+	no := strings.Split(spec.no, "|")
+	choices := slices.Concat(yes, no)
+	selected := ""
+	tail := ""
+	for index, mark := range marks {
+		end := len(text)
+		if index+1 < len(marks) {
+			end = marks[index+1][0]
+		}
+		segment := strings.TrimSpace(text[mark[1]:end])
+		if segment == "" {
+			return "", "", false
+		}
+		token, rest, _ := strings.Cut(segment, " ")
+		option := normalizedBranchChoice(token)
+		if !slices.Contains(choices, option) || index+1 < len(marks) && strings.TrimSpace(rest) != "" {
+			return "", "", false
+		}
+		if index+1 == len(marks) {
+			tail = strings.TrimSpace(rest)
+			if slices.Contains(choices, normalizedBranchChoice(tail)) {
+				return "", "", false
+			}
+		}
+		if !strings.ContainsAny(text[mark[0]:mark[1]], "☑☒✓✔√") {
+			continue
+		}
+		if selected != "" {
+			return "", "", false
+		}
+		selected = option
+	}
+	if selected == "" {
+		return "", "", false
+	}
+	if slices.Contains(yes, selected) {
+		return "yes", tail, true
+	}
+	if slices.Contains(no, selected) {
+		return "no", tail, true
+	}
+	return "", "", false
+}
+
 // branchChecklistAttachment 用途 在同行标签或附件名称列内定位附件名称。
 // 参数 doc、group、row、cells、status 为原件、当前表、清单所在行、标签起始各格及状态值。
 // 返回值 可读附件位置，列不明确时保留待核的回执定位。
 func branchChecklistAttachment(doc Document, group filingSubcheckRows, row *filingFormRow,
-	cells []filingFormCell, status filingBranchInput,
+	cells []filingFormCell, status filingBranchInput, spec filingBranchChecklist,
 ) filingBranchInput {
 	input := filingBranchInput{label: status.label}
 	if loc := filingBranchAttachment.FindStringIndex(status.text); loc != nil && len(cells) == 2 {
 		status.text = strings.TrimSpace(status.text[loc[1]:])
 		return status
+	}
+	if len(cells) == 2 && (spec.key == "grading_05" || spec.key == "grading_06") {
+		if _, tail, ok := branchGradingChoice(status, spec); ok && tail != "" {
+			if loc := filingBranchAttachment.FindStringIndex(tail); loc != nil {
+				tail = strings.TrimSpace(tail[loc[1]:])
+			}
+			if tail != "" {
+				input.text, input.known = tail, true
+				input.evidence = status.evidence
+				return input
+			}
+		}
 	}
 	if len(cells) < 3 {
 		return input

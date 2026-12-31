@@ -232,6 +232,23 @@ func TestFilingBranchLocatesReportNameWithoutCrossMaterialClaim(t *testing.T) {
 	}
 }
 
+// TestFilingBranchReadsMergedGradingValueCell 用途 验证 PDF 抽取把栏名、勾选项和
+// 附件名合并在同一值格时，表三 05/06 仍按实际勾选和尾随附件名给出确定回执。
+// 参数 t 为具有真实物理行列结构的合成表三测试上下文。
+// 返回值 无。
+func TestFilingBranchReadsMergedGradingValueCell(t *testing.T) {
+	doc := branchWordFixture(t, "表三 定级对象定级情况", [][]string{
+		{"05定级报告", "定级报告 ☑有 □无 合成系统定级报告"},
+		{"06专家评审情况", "☑已评审 □未评审 合成系统专家评审意见表"},
+	})
+	checks := planFilingBranchSubchecks([]Document{doc})
+	for _, key := range []string{"grading_05_status", "grading_05_attachment", "grading_06_status", "grading_06_attachment"} {
+		if check := branchTestCheck(t, checks, key); check.Status != "checked" {
+			t.Errorf("合并值格 %s 应为 checked，实际 %+v", key, check)
+		}
+	}
+}
+
 // branchWordFixture 用途 通过正式 Word 入口构造一张包含模板栏位的本地合成原件。
 // 参数 t、caption、rows 为测试上下文、表题和同行物理单元格。
 // 返回值 含段落与物理行列来源的表单。

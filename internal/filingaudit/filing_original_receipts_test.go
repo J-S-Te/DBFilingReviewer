@@ -86,6 +86,19 @@ func TestAuditIssuesOmitsSettledCountComparison(t *testing.T) {
 	}
 }
 
+// TestAuditIssuesOmitsSettledSequenceNumber 用途 验证编号格式正确后输出的正常
+// 顺序号说明不会因同规则存在其他问题而被摘要层提升为已确认缺陷。
+// 参数 t 为带真实格式编号说明的测试上下文。
+// 返回值 无。
+func TestAuditIssuesOmitsSettledSequenceNumber(t *testing.T) {
+	ref := Evidence{FileName: "备案表.pdf", Location: "第 5 页 · 原文块 122", Quote: "0"}
+	issues := AuditIssues([]Result{{RuleID: "object_number", Status: "fail",
+		Message: "表二 02 定级对象编号 26001 的三位顺序号为 001", Evidence: []Evidence{ref}}}, nil)
+	if len(issues) != 0 {
+		t.Fatalf("正常顺序号说明不应成为缺陷：%+v", issues)
+	}
+}
+
 // TestFilingCountSummaryRetainsMixedDefect 用途 确保数量缺陷与另一个一致结果共句时仍保留待办。
 // 参数 t 为旧格式终审摘要的测试上下文。
 // 返回值 无。

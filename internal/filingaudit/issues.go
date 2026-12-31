@@ -558,6 +558,7 @@ func issuesForCheck(check Result) []Issue {
 			strings.Contains(line, unlocatedDefectMessage) ||
 			strings.Contains(line, fieldRelationUnverifiedMessage) ||
 			settledFilingCountLine(check.RuleID, line) ||
+			settledFilingSequenceLine(check.RuleID, line) ||
 			slices.ContainsFunc(check.findings, func(finding reviewFinding) bool {
 				original := strings.TrimSuffix(finding.Text, "；"+crossObjectReviewNote)
 				return strings.Contains(line, original) || key == auditIssueTextKey(original)
@@ -591,6 +592,20 @@ func issuesForCheck(check Result) []Issue {
 var settledFilingCountStatements = []*regexp.Regexp{
 	regexp.MustCompile(`^(?:备案表)?表一14本次(第[一二三四五1-5]级)定级对象数为1与(?:定级)?报告r14最终(?:安全保护等级为)?(第[一二三四五1-5]级)一致$`),
 	regexp.MustCompile(`^(?:备案表)?表一14中实填1的级别为(第[一二三四五1-5]级)定级报告r14最终安全保护等级为(第[一二三四五1-5]级)两者一致$`),
+}
+
+var settledFilingSequenceStatement = regexp.MustCompile(`^表二02定级对象编号([0-9]{5})的三位顺序号为([0-9]{3})$`)
+
+// settledFilingSequenceLine 用途 识别表二 02 编号格式正确后输出的正常顺序号说明。
+// 参数 ruleID 为规则标识，line 为该规则汇总结论中的一行。
+// 返回值 编号五位、顺序号三位且与编号末三位一致时为真，避免把说明误列为缺陷。
+func settledFilingSequenceLine(ruleID, line string) bool {
+	if ruleID != "object_number" {
+		return false
+	}
+	text := comparable(issueStatusPrefix.ReplaceAllString(line, ""))
+	match := settledFilingSequenceStatement.FindStringSubmatch(text)
+	return len(match) == 3 && match[2] != zeroObjectSerial && match[1][objectNumberYearDigits:] == match[2]
 }
 
 // settledFilingCountLine 用途 识别表一 14 与报告最终等级已经一致的旧版汇总陈述。
