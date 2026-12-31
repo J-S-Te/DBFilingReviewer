@@ -253,6 +253,9 @@ func RecordUnexecutedModelRules(coverage *Coverage, missing []Rule) {
 // 参数 coverage、doc、batch、checks 为覆盖记录、原件、逐件过程及终审结论。
 // 返回值 无，非 PDF 的签章图像不登记覆盖缺口。
 func recordMaterialCoverage(coverage *Coverage, doc Document, batch BatchResult, checks []Result) {
+	for _, gap := range doc.ParseGaps {
+		coverage.AddKind(gap.Kind, doc, gap.Location, gap.Reason)
+	}
 	for _, gap := range doc.VisualGaps {
 		gap.Kind = GapKindVisualUnverified
 		gap.AttachmentID, gap.FileName, gap.ScopeID = doc.AttachmentID, doc.FileName, doc.ScopeID

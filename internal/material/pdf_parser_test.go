@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"os"
+	"strings"
 	"testing"
 
 	"dbfilingreviewer/internal/dbfpclient"
@@ -16,6 +18,9 @@ import (
 type pdfProbe struct {
 	requests []dbfpclient.Input
 	err      error
+	ocrErr   error
+	noOCRErr error
+	rejected bool
 }
 
 // Profile 用途 标识隔离测试中的解析服务。
@@ -31,6 +36,15 @@ func (p *pdfProbe) Parse(ctx context.Context, in dbfpclient.Input, src io.Reader
 	if p.err != nil {
 		return dbfpclient.Result{}, p.err
 	}
+	if in.AllowOCR && p.ocrErr != nil {
+		return dbfpclient.Result{}, p.ocrErr
+	}
+	if !in.AllowOCR && p.noOCRErr != nil {
+		return dbfpclient.Result{}, p.noOCRErr
+	}
+	if p.rejected {
+		return dbfpclient.Result{Job: "job-1", Rejected: true, Page: 1, Quote: "复选框标记为 0"}, nil
+	}
 	name := "form"
 	if in.KindHint == directAuditReport {
 		name = "report"
@@ -44,6 +58,90 @@ func (p *pdfProbe) Parse(ctx context.Context, in dbfpclient.Input, src io.Reader
 		return dbfpclient.Result{}, err
 	}
 	return dbfpclient.Result{Document: doc, Raw: data, Job: "job-1"}, ctx.Err()
+}
+
+// TestPDFOCRFallback 用途 验证解析服务拒绝 OCR 请求时自动关闭 OCR 重试，降级不污染正常快照。
+// 参数 t 为使用合成文件和无网络替身的测试上下文。
+// 返回值 无，未降级、未记录缺口或授权隔离不符时失败。
+func TestPDFOCRFallback(t *testing.T) {
+	data := []byte(filingPackagePDF)
+	item := Attachment{"f", "备案表.pdf", directAuditForm, int64(len(data))}
+	p := &pdfProbe{ocrErr: dbfpclient.HTTPError{Status: http.StatusUnprocessableEntity}}
+	reader := &Service{}
+	reader.SetPDFParser(p)
+	ctx := WithPDFPermission(t.Context(), "k", true, false, false)
+	budget := int64(maxAuditInputBytes)
+	read := func(ctx context.Context) []filingaudit.Document {
+		budget = maxAuditInputBytes
+		return reader.Read(ctx, item, bytes.NewReader(data), nil, 32, &budget)
+	}
+	docs := read(ctx)
+	if len(docs) != 1 || docs[0].ParsedPDF == nil || docs[0].UnreadableReason != "" {
+		t.Fatal("OCR 不可用时未完成降级解析")
+	}
+	if len(docs[0].ParseGaps) != 1 || docs[0].ParseGaps[0].Reason == "" {
+		t.Fatal("降级解析未记录覆盖缺口")
+	}
+	if len(p.requests) != 2 || !p.requests[0].AllowOCR || p.requests[1].AllowOCR {
+		t.Fatalf("未关闭 OCR 重试：%+v", p.requests)
+	}
+	// 再次审核仍先尝试 OCR，失败后复用按关闭 OCR 授权保存的解析快照。
+	docs = read(ctx)
+	if len(p.requests) != 3 || !p.requests[2].AllowOCR || len(docs[0].ParseGaps) != 1 {
+		t.Fatalf("降级快照复用错误：%+v", p.requests)
+	}
+	// 用户原本就未授权 OCR 时复用同一无 OCR 回执，不得误报 OCR 不可用。
+	other := WithPDFPermission(t.Context(), "m", false, false, false)
+	docs = read(other)
+	if len(p.requests) != 3 || len(docs[0].ParseGaps) != 0 || docs[0].ParsedPDF == nil {
+		t.Fatal("未授权 OCR 的快照被污染")
+	}
+}
+
+// TestPDFOCRFallbackFailure 用途 核对降级仍失败时保留受控错误且不无限重试。
+// 参数 t 为合成解析服务测试上下文。
+// 返回值 无，未限制重试次数或泄露服务原文时失败。
+func TestPDFOCRFallbackFailure(t *testing.T) {
+	data := []byte(filingPackagePDF)
+	item := Attachment{"f", "备案表.pdf", directAuditForm, int64(len(data))}
+	status := dbfpclient.HTTPError{Status: http.StatusUnprocessableEntity}
+	p := &pdfProbe{ocrErr: status, noOCRErr: status}
+	reader := &Service{}
+	reader.SetPDFParser(p)
+	ctx := WithPDFPermission(t.Context(), "", true, false, false)
+	budget := int64(maxAuditInputBytes)
+	docs := reader.Read(ctx, item, bytes.NewReader(data), nil, 32, &budget)
+	if len(p.requests) != 2 || !p.requests[0].AllowOCR || p.requests[1].AllowOCR {
+		t.Fatalf("降级重试次数错误：%+v", p.requests)
+	}
+	if len(docs) != 1 || !strings.Contains(docs[0].UnreadableReason, "HTTP 422") || len(docs[0].Lines) != 0 {
+		t.Fatalf("降级失败未保留受控错误：%q", docs[0].UnreadableReason)
+	}
+}
+
+// TestPDFNoFallbackWithoutOCR 用途 验证未授权 OCR 或材料驳回时不触发 OCR 降级。
+// 参数 t 为合成解析服务测试上下文。
+// 返回值 无，额外外发请求或误用降级流程时失败。
+func TestPDFNoFallbackWithoutOCR(t *testing.T) {
+	data := []byte(filingPackagePDF)
+	item := Attachment{"f", "备案表.pdf", directAuditForm, int64(len(data))}
+	ctx := WithPDFPermission(t.Context(), "", false, false, false)
+	budget := int64(maxAuditInputBytes)
+	p := &pdfProbe{ocrErr: dbfpclient.HTTPError{Status: http.StatusUnprocessableEntity}}
+	reader := &Service{}
+	reader.SetPDFParser(p)
+	docs := reader.Read(ctx, item, bytes.NewReader(data), nil, 32, &budget)
+	if len(p.requests) != 1 || p.requests[0].AllowOCR || len(docs[0].ParseGaps) != 0 {
+		t.Fatal("未授权 OCR 仍触发降级")
+	}
+	rejected := &pdfProbe{rejected: true}
+	reader.SetPDFParser(rejected)
+	ctx = WithPDFPermission(t.Context(), "", true, false, false)
+	budget = maxAuditInputBytes
+	docs = reader.Read(ctx, item, bytes.NewReader(data), nil, 32, &budget)
+	if len(rejected.requests) != 1 || len(docs) != 1 || docs[0].UnreadableReason == "" {
+		t.Fatal("材料驳回被错误重试或未保留驳回说明")
+	}
 }
 
 // TestPDFArchiveScope 用途 验证安全展开后仅主件出站、归档身份稳定，且同一内容与授权的

@@ -100,13 +100,20 @@ func pdfTestEndpoint(t *testing.T, scenario string, count *atomic.Int32) string 
 			dbfpclient.Input
 			SHA string `json:"sha256"`
 		}
-		if r.URL.Path != "/v1/parse" || json.Unmarshal([]byte(r.FormValue("manifest")), &in) != nil || in.AttachmentID != "pdf" || in.MemberID != "" || !in.AllowOCR || in.AllowVisual || in.AllowText {
+		fallback := scenario == "failed" && count.Load()%2 == 0 || scenario == "ocr-fallback" && count.Load() == 2
+		if r.URL.Path != "/v1/parse" || json.Unmarshal([]byte(r.FormValue("manifest")), &in) != nil || in.AttachmentID != "pdf" || in.MemberID != "" || in.AllowOCR == fallback || in.AllowVisual || in.AllowText {
 			t.Error("授权或单件身份错误")
 		}
 		w.Header().Set("X-DBFP-Job", "job-123")
 		w.Header().Set("Content-Type", "application/json")
 		switch scenario {
 		case "parsed":
+			json.NewEncoder(w).Encode(pdfDateFixture(in.AttachmentID, in.SHA))
+		case "ocr-fallback":
+			if in.AllowOCR {
+				http.Error(w, "OCR unavailable", 422)
+				return
+			}
 			json.NewEncoder(w).Encode(pdfDateFixture(in.AttachmentID, in.SHA))
 		case "rejected":
 			w.WriteHeader(422)
@@ -157,7 +164,11 @@ func TestPDFReviewHTTP(t *testing.T) {
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, pdfTestRequest(t, token, scenario != "parsed"))
 			var out Output
-			if count.Load() != 1 || w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil ||
+			wantCount := int32(1)
+			if scenario == "failed" {
+				wantCount = 2
+			}
+			if count.Load() != wantCount || w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil ||
 				out.Coverage == nil || len(out.Coverage.PDFParses) != 1 {
 				t.Fatalf("请求失败 %d 次数 %d %.150s", w.Code, count.Load(), w.Body.String())
 			}
@@ -181,6 +192,31 @@ func TestPDFReviewHTTP(t *testing.T) {
 			}
 			t.Errorf("未保留日期缺陷或出处 %+v", out.Coverage.Conclusions)
 		})
+	}
+}
+
+// TestPDFReviewHTTPOCRFallback 用途 验证解析服务拒绝 OCR 时审核改以关闭 OCR 重试并完成规则审核。
+// 参数 t 为模拟 OCR 故障解析器的 HTTP 测试环境。
+// 返回值 无，仍失败、未记录降级缺口或未产出检查结果时失败。
+func TestPDFReviewHTTPOCRFallback(t *testing.T) {
+	var count atomic.Int32
+	h, token := pdfTestHandler(t, pdfTestEndpoint(t, "ocr-fallback", &count))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, pdfTestRequest(t, token, false))
+	var out Output
+	if count.Load() != 2 || w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil ||
+		out.Coverage == nil || len(out.Coverage.PDFParses) != 1 || out.Coverage.PDFParses[0].Status != "parsed" || len(out.Checks) == 0 {
+		t.Fatalf("OCR 降级未完成审核 %d 次数 %d %.150s", w.Code, count.Load(), w.Body.String())
+	}
+	found := false
+	for _, gap := range out.Coverage.Gaps {
+		if strings.Contains(gap.Reason, "OCR 不可用") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("未记录 OCR 降级缺口 %+v", out.Coverage.Gaps)
 	}
 }
 

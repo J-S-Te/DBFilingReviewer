@@ -33,6 +33,7 @@ type Document struct {
 	TargetImages      []Image        `json:"-"`
 	LocalTopologyText []TopologyText `json:"-"`
 	VisualGaps        []CoverageGap  `json:"-"`
+	ParseGaps         []CoverageGap  `json:"-"`
 	UnreadableReason  string         `json:",omitempty"`
 	// proof 由请求内来源共享，缓存同一材料快照的分节结果；不参与序列化和指纹。
 	proof *proofSections

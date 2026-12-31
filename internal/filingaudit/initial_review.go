@@ -40,6 +40,9 @@ func initialAuditReview(docs []Document, plan []AuditSubcheck, prepared bool) (*
 	recordRequiredFieldGaps(coverage)
 	for _, doc := range docs {
 		coverage.recordPDFCoverage(doc)
+		for _, gap := range doc.ParseGaps {
+			coverage.AddKind(gap.Kind, doc, gap.Location, gap.Reason)
+		}
 		if prepared {
 			for _, gap := range doc.VisualGaps {
 				coverage.AddKind(GapKindVisualUnverified, doc, gap.Location, gap.Reason)

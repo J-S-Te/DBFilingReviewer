@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"net/http"
 	"path"
 	"strings"
 	"time"
@@ -111,10 +113,18 @@ func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.
 		doc.UnreadableReason = "PDF 原件格式错误或内容不完整，未提交解析"
 		return doc
 	}
-	result, err := s.pdf.parse(ctx, permission, in, data)
+	result, ocrUnavailable, err := s.pdf.parse(ctx, permission, in, data)
 	if err != nil {
 		doc.UnreadableReason = pdfFailure(err)
 		return doc
+	}
+	if ocrUnavailable {
+		slog.Warn("PDF 解析 OCR 不可用，已关闭 OCR 降级解析",
+			"attachmentId", doc.AttachmentID, "job", result.Job)
+		doc.ParseGaps = append(doc.ParseGaps, filingaudit.CoverageGap{
+			Kind: filingaudit.GapKindFieldUnverified, Location: "PDF 解析",
+			Reason: "解析服务 OCR 不可用，已关闭 OCR 降级解析，扫描页文字、字段和印章可能未识别，请核对原件",
+		})
 	}
 	if result.Document != nil {
 		trimBlankPDFPages(ctx, data, result.Document)
@@ -155,22 +165,46 @@ func attachPDFSealImage(ctx context.Context, doc filingaudit.Document, data []by
 	return doc
 }
 
-// parse 用途 合并同源同授权的解析快照，普通请求与失败不跨调用复用。
+// parse 用途 合并同源同授权的解析快照，并在 OCR 请求被解析服务拒绝时关闭 OCR 重试一次。
 // 参数 ctx 为剩余预算，permission 为授权及复用开关，in 为成员与权限，data 为本次原件快照。
-// 返回值 已验源的只读回执或执行错误。
+// 返回值 已验源的只读回执、是否启用 OCR 降级，以及执行错误。
 func (p *pdfProcessor) parse(ctx context.Context, permission pdfPermission,
 	in dbfpclient.Input, data []byte,
-) (dbfpclient.Result, error) {
+) (dbfpclient.Result, bool, error) {
 	src, size := bytes.NewReader(data), int64(len(data))
-	if !permission.reuse {
-		return p.parser.Parse(ctx, in, src, size)
+	parseOnce := func(input dbfpclient.Input) (dbfpclient.Result, error) {
+		if !permission.reuse {
+			return p.parser.Parse(ctx, input, src, size)
+		}
+		key := pdfKey{source: sha256.Sum256(data), input: input}
+		return p.receipts.Compute(ctx, key, func() (dbfpclient.Result, int, error) {
+			result, err := p.parser.Parse(ctx, input, src, size)
+			// 同案可复用已验源的确定性驳回，技术失败由调用者决定是否再次提交。
+			return result, len(result.Raw) * 3, err
+		})
 	}
-	key := pdfKey{source: sha256.Sum256(data), input: in}
-	return p.receipts.Compute(ctx, key, func() (dbfpclient.Result, int, error) {
-		result, err := p.parser.Parse(ctx, in, src, size)
-		// 同案可复用已验源的确定性驳回，技术失败由调用者决定是否再次提交。
-		return result, len(result.Raw) * 3, err
-	})
+	result, err := parseOnce(in)
+	if err == nil || !in.AllowOCR || !isPDFUnprocessable(err) {
+		return result, false, err
+	}
+	// 解析服务已定稿：其 OCR 依赖不可用时会对带 OCR 的请求返回普通 422。
+	// 审核器关闭 OCR 保留文本与视觉授权重试，降级结果按其自身授权键缓存，
+	// 避免污染 OCR 可用时的请求快照。
+	fallback := in
+	fallback.AllowOCR = false
+	result, fallbackErr := parseOnce(fallback)
+	if fallbackErr != nil {
+		return dbfpclient.Result{}, false, errors.Join(err, fallbackErr)
+	}
+	return result, true, nil
+}
+
+// isPDFUnprocessable 用途 识别解析服务执行 OCR 失败时返回的普通 HTTP 422 回执。
+// 参数 err 为解析器返回的错误。
+// 返回值 HTTP 422 时为真；已验源的 ZERO_CHECKBOX 驳回以结果返回，不属于错误。
+func isPDFUnprocessable(err error) bool {
+	var status dbfpclient.HTTPError
+	return errors.As(err, &status) && status.Status == http.StatusUnprocessableEntity
 }
 
 // pdfFailure 用途 将服务异常转换为不包含原件或凭据的执行缺口。
