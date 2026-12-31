@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"dbfilingreviewer/internal/dbfpclient"
 )
 
 const (
@@ -14,7 +16,11 @@ const (
 
 // Document 是备案附件或其归档成员中已读取的正文。
 type Document struct {
-	SealObservations  []SealObservation `json:"sealObservations,omitempty"`
+	// 仅供本次审核按原文块取证，禁止序列化解析服务回包。
+	PDFMemberID       string               `json:"-"`
+	PDFReceipt        *dbfpclient.Result   `json:"-"`
+	ParsedPDF         *dbfpclient.Document `json:"-"`
+	SealObservations  []SealObservation    `json:"sealObservations,omitempty"`
 	AttachmentID      string
 	FileName          string
 	Kind              string
@@ -40,6 +46,10 @@ type TopologyText struct {
 
 // Line 指向原件的物理页、文档段落或表格行。
 type Line struct {
+	PDFBlockID            string `json:",omitempty"`
+	PDFScope              string `json:",omitempty"`
+	PDFRawText            string `json:"-"`
+	PDFUncertain          bool   `json:",omitempty"`
 	Location              string
 	PDFAnchor             PDFEvidenceAnchor `json:"pdfAnchor,omitzero"`
 	Text                  string
@@ -102,7 +112,7 @@ type WordEvidenceAnchor struct {
 // PDFEvidenceAnchor 是同版本原件的物理页和 PDF 用户坐标矩形。
 type PDFEvidenceAnchor struct {
 	Page       int                         `json:"page"`
-	BBox       [4]float64                  `json:"bbox"`
+	BBox       [4]float64                  `json:"bbox,omitzero"`
 	Normalized PDFNormalizedEvidenceAnchor `json:"normalized,omitzero"`
 }
 
@@ -146,8 +156,13 @@ func separateMaterialSources(first, second Evidence) bool {
 // 参数 location 和 quote 分别为原始定位与可核对的引文。
 // 返回值 可在原附件中复查的材料证据。
 func (doc Document) evidenceAt(location, quote string) Evidence {
-	return Evidence{AttachmentID: doc.AttachmentID, FileName: doc.FileName,
+	ref := Evidence{AttachmentID: doc.AttachmentID, FileName: doc.FileName,
 		ScopeID: doc.ScopeID, Location: location, Quote: quote}
+	if doc.ParsedPDF != nil {
+		page, _, _ := strings.Cut(location, " · ")
+		ref.PDFAnchor.Page = evidencePageNumber(page)
+	}
+	return ref
 }
 
 // redactEvidence 用途 对公开发现中的文件名、位置或引文应用现行个人号码脱敏。
@@ -312,6 +327,17 @@ func fieldAt(lines []Line, i int, fields map[string]string) (string, string, str
 // 参数 lines、i 为原文和行位置，fields 为支持的标签，lookahead 为向后查找行数。
 // 返回值 字段标识、值和带上下文的原文引证。
 func fieldAtLookahead(lines []Line, i int, fields map[string]string, lookahead int) (string, string, string) {
+	if lines[i].PDFUncertain {
+		return "", "", ""
+	}
+	if lines[i].PDFBlockID != "" {
+		for j := i + 1; j < len(lines) && j <= i+max(lookahead, affiliationOptionCount); j++ {
+			if lines[j].PDFScope != lines[i].PDFScope || lines[j].PDFUncertain {
+				lines = lines[:j]
+				break
+			}
+		}
+	}
 	text := fieldText(lines[i].Text)
 	field := headingPrefix.ReplaceAllString(text, "")
 	if label := filingAffiliationLabel.FindString(field); label != "" && fields["隶属关系"] == "relation" {

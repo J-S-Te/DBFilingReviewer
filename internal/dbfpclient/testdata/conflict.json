@@ -1,0 +1,253 @@
+{
+  "contract": "dbfp-document-v1",
+  "version": "1.0.0",
+  "producer": "synthetic/1",
+  "source": {
+    "attachmentId": "synthetic",
+    "memberId": null,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pageCount": 2
+  },
+  "coverage": "OPEN",
+  "notObserved": [],
+  "pages": [
+    {
+      "page": 1,
+      "coverage": "CLOSED",
+      "blocks": [
+        "slot",
+        "pic"
+      ]
+    },
+    {
+      "page": 2,
+      "coverage": "CLOSED",
+      "blocks": [
+        "q"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "id": "tech",
+      "code": "F4",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    },
+    {
+      "id": "data",
+      "code": "F6",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    }
+  ],
+  "blocks": [
+    {
+      "id": "slot",
+      "scope": "tech",
+      "type": "CELL",
+      "use": "CONTENT",
+      "text": "云平台备案证明",
+      "cell": {
+        "table": "t4",
+        "row": 1,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1,
+        "headers": [],
+        "role": "VALUE"
+      }
+    },
+    {
+      "id": "pic",
+      "scope": "tech",
+      "type": "IMAGE",
+      "use": "CONTENT",
+      "text": "",
+      "image": {
+        "kind": "CERTIFICATE",
+        "representation": "FULL_PAGE",
+        "slot": "slot",
+        "assetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "captionBlocks": []
+      }
+    },
+    {
+      "id": "q",
+      "scope": "data",
+      "type": "TEXT",
+      "use": "CONTENT",
+      "text": "数据总量",
+      "transcripts": {
+        "PDF_TEXT": "数据总量 6 GB",
+        "OCR": "数据总量 8 GB"
+      }
+    }
+  ],
+  "records": [
+    {
+      "id": "cert",
+      "scope": "tech",
+      "group": "F4.cloudProof",
+      "fields": [
+        {
+          "key": "number",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "pic",
+                "quote": "001",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "001"
+          }
+        },
+        {
+          "key": "platform",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "pic",
+                "quote": "示例平台",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "示例平台"
+          }
+        }
+      ],
+      "figure": "pic"
+    },
+    {
+      "id": "amb",
+      "scope": "data",
+      "group": "F6.07",
+      "fields": [
+        {
+          "key": "volume",
+          "reading": {
+            "state": "CONFLICT",
+            "evidence": [
+              {
+                "block": "q",
+                "quote": "6 GB",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "candidates": [
+              {
+                "raw": "6",
+                "evidence": [
+                  {
+                    "block": "q",
+                    "quote": "6 GB",
+                    "origin": "PDF_TEXT"
+                  }
+                ]
+              },
+              {
+                "raw": "8",
+                "evidence": [
+                  {
+                    "block": "q",
+                    "quote": "8 GB",
+                    "origin": "OCR",
+                    "task": "o"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "v",
+      "kind": "VLM",
+      "state": "SUCCEEDED",
+      "pages": [
+        1
+      ],
+      "targets": [
+        "pic"
+      ],
+      "revision": "synthetic",
+      "requestSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "o",
+      "kind": "OCR",
+      "state": "SUCCEEDED",
+      "pages": [
+        2
+      ],
+      "targets": [
+        "q"
+      ],
+      "revision": "synthetic",
+      "requestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "retry",
+      "kind": "VLM",
+      "state": "FAILED",
+      "pages": [
+        2
+      ],
+      "targets": [
+        "q"
+      ],
+      "revision": "synthetic"
+    },
+    {
+      "id": "other",
+      "kind": "VLM",
+      "state": "NOT_RUN",
+      "pages": [
+        2
+      ],
+      "targets": [
+        "q"
+      ],
+      "revision": "synthetic"
+    }
+  ],
+  "gaps": [
+    {
+      "target": "tech",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    },
+    {
+      "target": "data",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    },
+    {
+      "target": "amb",
+      "reason": "DISAGREEMENT",
+      "detail": "同一栏两种读数"
+    },
+    {
+      "target": "retry",
+      "reason": "EXECUTION",
+      "detail": "补读失败"
+    },
+    {
+      "target": "other",
+      "reason": "UNAUTHORIZED",
+      "detail": "未授权本项"
+    }
+  ]
+}

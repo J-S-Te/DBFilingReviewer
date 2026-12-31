@@ -65,7 +65,7 @@ type semanticOutcome struct {
 	err      error
 }
 
-// assessSemanticBundles 用途 按对象执行 A 至 E 语义包并确定性归并生产结果。
+// assessSemanticBundles 用途 按全批匹配独立证明，再按对象执行 A 至 E 语义包并归并结果。
 // 参数 ctx、docs、unit、progress、store 为审核上下文、材料、单位、进度与检查点租约。
 // 返回值 按实际回执组成的批次及无法完成的任务错误。
 func (d *DeepSeek) assessSemanticBundles(ctx context.Context, docs []Document, unit Unit,
@@ -87,9 +87,16 @@ func (d *DeepSeek) assessSemanticBundles(ctx context.Context, docs []Document, u
 		defer cancel()
 	}
 	objects := semanticObjects(docs)
+	proofs := pdfIndependentCertificates(ctx, docs, batch.Coverage)
 	all := make(map[string]Result)
 	for _, object := range objects {
-		results, err := d.assessSemanticObject(modelCtx, object, unit, progress, store, &batch)
+		var matched []AuditSubcheck
+		for _, doc := range object.documents {
+			if doc.Kind == form && !object.unresolved {
+				matched = append(matched, proofs[doc.materialKey()]...)
+			}
+		}
+		results, err := d.assessSemanticObject(modelCtx, object, unit, progress, store, &batch, matched)
 		for _, result := range results {
 			mergeSemanticResult(all, result)
 		}
@@ -131,10 +138,10 @@ func (d *DeepSeek) assessSemanticBundles(ctx context.Context, docs []Document, u
 
 // assessSemanticObject 用途 组装单一对象的语义原文，并按实际送审和回执记录覆盖缺口。
 // 参数 object、unit、progress、store、batch 为当前对象、单位、进度、租约与批次记录。
-// 参数 ctx 为受单案并发及预算限制的上下文。
+// 参数 ctx 为受单案并发及预算限制的上下文，proofs 为唯一对应当前对象的独立证明回执。
 // 返回值 本对象已核验结论与存储、取消或预算等执行错误。
 func (d *DeepSeek) assessSemanticObject(ctx context.Context, object semanticObject, unit Unit,
-	progress BatchProgress, store ReviewCheckpoints, batch *BatchResult,
+	progress BatchProgress, store ReviewCheckpoints, batch *BatchResult, proofs []AuditSubcheck,
 ) ([]Result, error) {
 	var sources []preparedSource
 	files := make([]reviewedDocument, 0, len(object.documents))
@@ -148,6 +155,7 @@ func (d *DeepSeek) assessSemanticObject(ctx context.Context, object semanticObje
 		sources = append(sources, d.semanticSources(doc, object.id)...)
 	}
 	jobs := d.planSemanticJobs(object, sources, unit)
+	pdfChecks := append(proofs, pdfVisualChecks(object, sources, batch.Coverage)...)
 	plannedAt := time.Now()
 	if !object.unresolved && ctx.Err() == nil {
 		if err := d.attachSemanticObservations(ctx, files, jobs, progress, store, batch); err != nil && ctx.Err() == nil {
@@ -163,6 +171,9 @@ func (d *DeepSeek) assessSemanticObject(ctx context.Context, object semanticObje
 				if (spec.CheckpointID != "cloud_certificate_content" && spec.CheckpointID != "bigdata_certificate_content") ||
 					semanticCertificateSourceReady(*job, spec) {
 					return false
+				}
+				if pdfCertificateHandled(spec.CheckpointID, pdfChecks) {
+					return true
 				}
 				reason := "请查看大数据平台备案证明原件，核对平台名称、保护等级和备案编号。"
 				if spec.CheckpointID == "cloud_certificate_content" {
@@ -228,6 +239,7 @@ func (d *DeepSeek) assessSemanticObject(ctx context.Context, object semanticObje
 		return nil, visionErr
 	}
 	modelFinished := time.Now()
+	visuals = append(visuals, pdfChecks...)
 	restoreCloudVisionFallbacks(jobs, batch.Coverage, visuals, cloudFallbacks)
 	reconcileTopologyCaptionReceipts(outcomes, vision, visuals)
 	results, err := reconcileSemanticJobs(jobs, outcomes, batch.Coverage, d.productionSemantic && ctx.Err() == nil)
@@ -859,6 +871,9 @@ func (d *DeepSeek) semanticJobWire(job semanticJob, unit Unit) ([]byte, error) {
 		}
 		prompt = semanticCompactPrompt
 	}
+	if slices.ContainsFunc(job.docs, func(doc Document) bool { return doc.ParsedPDF != nil && !completePDFRange(doc) }) {
+		prompt += "\n本包含未完整识别的 PDF。仅核对有明确证据的局部内容，不得因未见而断言缺失、唯一、总量或全文一致。证据不足请列待核。"
+	}
 	payload.SectionInstructions, _ = d.initialRuleOutput(report, rules, instructions)
 	input, err := json.Marshal(payload)
 	if err != nil {
@@ -1031,6 +1046,7 @@ func reconcileSemanticJobs(jobs []semanticJob, outcomes []semanticOutcome,
 			if j < len(outcome.receipts) {
 				receipt := outcome.receipts[j]
 				if !receipt.absent {
+					guardPDFMissing(&receipt, job.docs)
 					bindUnverifiedField(&receipt, job.docs)
 					shapeAssetReceipt(&receipt, job, coverage.Subchecks)
 					closedSupervisor := spec.CheckpointID == reportSupervisorCheckpoint &&

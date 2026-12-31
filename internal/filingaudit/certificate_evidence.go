@@ -62,8 +62,8 @@ func platformNumberList(first, rest string) []string {
 	}
 }
 
-// documentPlatformNumbers 用途 收集当前批次应在所有文本请求中隐藏的原始平台编号。
-// 参数 docs 为一批原件，原始编号不写入检查点或日志。
+// documentPlatformNumbers 用途 汇集有标签和独立格位中的平台编号，供文本请求统一遮盖。
+// 参数 docs 为一批原件，原始编号仅在本机临时使用。
 // 返回值 本地脱敏使用的原始编号。
 func documentPlatformNumbers(docs ...Document) []string {
 	var all strings.Builder
@@ -76,7 +76,21 @@ func documentPlatformNumbers(docs ...Document) []string {
 		}
 		all.WriteByte('\n')
 	}
-	return platformNumbersInText(all.String())
+	numbers := platformNumbersInText(all.String())
+	for _, doc := range docs {
+		if doc.ParsedPDF == nil {
+			continue
+		}
+		// PDF 的标题和实印号码可以位于不同原文块，不能仅靠相邻文字识别。
+		for _, group := range []string{"F4.customer", "F4.application", "R02.tech", "P0.certificate"} {
+			for _, field := range pdfRecordValues(doc, group, "number") {
+				if !slices.Contains(numbers, field.text) {
+					numbers = append(numbers, field.text)
+				}
+			}
+		}
+	}
+	return numbers
 }
 
 // maskKnownPlatformNumbers 用途 在文字副本中遮盖本机已知的实填号码以及重复出现的相同值。

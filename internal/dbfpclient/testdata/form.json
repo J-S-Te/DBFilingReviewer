@@ -1,0 +1,434 @@
+{
+  "contract": "dbfp-document-v1",
+  "version": "1.0.0",
+  "producer": "synthetic/1",
+  "source": {
+    "attachmentId": "synthetic",
+    "memberId": null,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pageCount": 2
+  },
+  "coverage": "OPEN",
+  "notObserved": [],
+  "pages": [
+    {
+      "page": 1,
+      "coverage": "CLOSED",
+      "blocks": [
+        "digits",
+        "grade",
+        "captionA",
+        "nameA"
+      ]
+    },
+    {
+      "page": 2,
+      "coverage": "CLOSED",
+      "blocks": [
+        "captionB",
+        "nameB",
+        "volume"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "id": "form2",
+      "code": "F2",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    },
+    {
+      "id": "form3",
+      "code": "F3",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    },
+    {
+      "id": "sheetA",
+      "code": "F6",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    },
+    {
+      "id": "sheetB",
+      "code": "F6",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    }
+  ],
+  "blocks": [
+    {
+      "id": "digits",
+      "scope": "form2",
+      "type": "CELL",
+      "use": "CONTENT",
+      "text": "02 定级对象编号 0 □ 8",
+      "cell": {
+        "table": "t2",
+        "row": 1,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1,
+        "headers": [],
+        "role": "VALUE"
+      }
+    },
+    {
+      "id": "grade",
+      "scope": "form3",
+      "type": "CELL",
+      "use": "CONTENT",
+      "text": "03 定级对象安全保护等级 □第二级 ?第三级",
+      "cell": {
+        "table": "t3",
+        "row": 1,
+        "column": 1,
+        "rowSpan": 1,
+        "columnSpan": 1,
+        "headers": [],
+        "role": "VALUE"
+      }
+    },
+    {
+      "id": "captionA",
+      "scope": "sheetA",
+      "type": "CAPTION",
+      "use": "CONTENT",
+      "text": "表六（1/1）数据摸底调查表"
+    },
+    {
+      "id": "nameA",
+      "scope": "sheetA",
+      "type": "TEXT",
+      "use": "CONTENT",
+      "text": "数据甲"
+    },
+    {
+      "id": "captionB",
+      "scope": "sheetB",
+      "type": "CAPTION",
+      "use": "CONTENT",
+      "text": "表六（2/1）数据摸底调查表"
+    },
+    {
+      "id": "nameB",
+      "scope": "sheetB",
+      "type": "TEXT",
+      "use": "CONTENT",
+      "text": "数据乙"
+    },
+    {
+      "id": "volume",
+      "scope": "sheetB",
+      "type": "TEXT",
+      "use": "CONTENT",
+      "text": "0.00 GB"
+    }
+  ],
+  "records": [
+    {
+      "id": "serial",
+      "scope": "form2",
+      "group": "F2.02",
+      "fields": [
+        {
+          "key": "digit",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "digits",
+                "quote": "0",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "0"
+          },
+          "slot": 1
+        },
+        {
+          "key": "digit",
+          "reading": {
+            "state": "BLANK",
+            "evidence": [
+              {
+                "block": "digits",
+                "quote": "",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": ""
+          },
+          "slot": 2
+        },
+        {
+          "key": "digit",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "digits",
+                "quote": "8",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "8"
+          },
+          "slot": 3
+        }
+      ]
+    },
+    {
+      "id": "levels",
+      "scope": "form3",
+      "group": "F3.03",
+      "fields": [
+        {
+          "key": "level",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "grade",
+                "quote": "□第二级",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "□"
+          },
+          "option": {
+            "label": "第二级",
+            "selected": "NO"
+          }
+        },
+        {
+          "key": "level",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "grade",
+                "quote": "☑第三级",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "☑",
+            "candidates": [
+              {
+                "raw": "?",
+                "evidence": [
+                  {
+                    "block": "grade",
+                    "quote": "?第三级",
+                    "origin": "PDF_TEXT"
+                  }
+                ]
+              }
+            ]
+          },
+          "option": {
+            "label": "第三级",
+            "selected": "YES"
+          }
+        }
+      ]
+    },
+    {
+      "id": "headA",
+      "scope": "sheetA",
+      "group": "F6.head",
+      "fields": [
+        {
+          "key": "sheet",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "captionA",
+                "quote": "（1/1）",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "1"
+          }
+        },
+        {
+          "key": "denominator",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "captionA",
+                "quote": "（1/1）",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "scope": "sheetA",
+      "group": "F6.01",
+      "fields": [
+        {
+          "key": "name",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "nameA",
+                "quote": "数据甲",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "数据甲"
+          }
+        }
+      ]
+    },
+    {
+      "id": "headB",
+      "scope": "sheetB",
+      "group": "F6.head",
+      "fields": [
+        {
+          "key": "sheet",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "captionB",
+                "quote": "（2/1）",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "2"
+          }
+        },
+        {
+          "key": "denominator",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "captionB",
+                "quote": "（2/1）",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "scope": "sheetB",
+      "group": "F6.01",
+      "fields": [
+        {
+          "key": "name",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "nameB",
+                "quote": "数据乙",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "数据乙"
+          }
+        }
+      ]
+    },
+    {
+      "id": "amount",
+      "scope": "sheetB",
+      "group": "F6.07",
+      "fields": [
+        {
+          "key": "volume",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "volume",
+                "quote": "0.00",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "0.00"
+          }
+        },
+        {
+          "key": "unit",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "volume",
+                "quote": "GB",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "GB"
+          }
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "v",
+      "kind": "VLM",
+      "state": "SUCCEEDED",
+      "pages": [
+        1
+      ],
+      "targets": [
+        "digits",
+        "grade"
+      ],
+      "revision": "synthetic",
+      "requestSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "gaps": [
+    {
+      "target": "form2",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    },
+    {
+      "target": "form3",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    },
+    {
+      "target": "sheetA",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    },
+    {
+      "target": "sheetB",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    }
+  ]
+}

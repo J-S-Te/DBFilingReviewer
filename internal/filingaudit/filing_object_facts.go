@@ -279,10 +279,21 @@ func countBlocksOnPage(blocks []filingCountBlock, page int) []filingCountBlock {
 	})
 }
 
-// filingBlockEvidence 用途 提供同一字段跨 Word 单元格的实际脱敏原文。
+// filingBlockEvidence 用途 提供同一字段的实际脱敏原文，PDF 只引用可定位的原件块。
 // 参数 doc 为来源备案表，cells 为单个字段的物理单元格。
-// 返回值 指向字段标签并保留各填报值的证据。
+// 返回值 Word 保留同一字段完整引文，PDF 排除仅用于路由的标签和其他块。
 func filingBlockEvidence(doc Document, cells []filingFormCell) Evidence {
+	if doc.ParsedPDF != nil {
+		for _, cell := range cells[1:] {
+			if cell.Line >= 0 && cell.Line < len(doc.Lines) && cell.Text != "" {
+				line := doc.Lines[cell.Line]
+				if !line.PDFUncertain && line.Location == cell.Location {
+					return filingLineEvidence(doc, line, line.Text)
+				}
+			}
+		}
+		return Evidence{}
+	}
 	ref := filingCellEvidence(doc, cells[0])
 	text := make([]string, 0, len(cells))
 	for _, cell := range cells {

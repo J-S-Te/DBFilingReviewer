@@ -112,17 +112,29 @@ func filingGrowthTemplate(text string) bool {
 	return strings.Contains(upper, "GB") || strings.Contains(upper, "TB") || strings.Contains(text, "_")
 }
 
+// filingConditionBlankReadable 用途 限定能据以判空白的条件栏。
+// 参数 doc、cell、text 分别为材料、条件栏和读取结果。
+// 返回值 有可读取的实格或旧模板真实空白时为真。
 func filingConditionBlankReadable(doc Document, cell filingConditionCell, text string) bool {
 	if filingConditionCellReadable(doc, cell.value) {
 		return true
+	}
+	if doc.ParsedPDF != nil {
+		return false
 	}
 	// 空值格没有独立正文行时，标签格存在即证明模板字段实际存在，空白应按缺项处理。
 	return strings.Trim(text, " \t　_＿—-") == "" && filingConditionCellReadable(doc, cell.label)
 }
 
+// filingConditionCellReadable 用途 确认值格未被图像或未决读数遮挡。
+// 参数 doc、cell 为材料与该材料内的单元格。
+// 返回值 可独立取证时为真。
 func filingConditionCellReadable(doc Document, cell filingFormCell) bool {
 	if cell.Line < 0 || cell.End > len(doc.Lines) || cell.Line >= cell.End ||
 		filingCellEvidence(doc, cell).Location == "" {
+		if doc.ParsedPDF != nil {
+			return false
+		}
 		// 旧版文字层没有表格行列索引，但仍保留实际段落位置；该位置无图片替代时可判空白。
 		if cell.Location == "" {
 			return false
@@ -132,7 +144,7 @@ func filingConditionCellReadable(doc Document, cell filingFormCell) bool {
 		})
 	}
 	return !slices.ContainsFunc(doc.Lines[cell.Line:cell.End], func(line Line) bool {
-		return len(line.WordImages) > 0
+		return line.PDFUncertain || len(line.WordImages) > 0
 	})
 }
 

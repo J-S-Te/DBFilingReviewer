@@ -200,6 +200,9 @@ func internalNameQualifier(raw string) bool {
 // 参数 doc 为待判断报告或附件。
 // 返回值 无任何对象身份、且不存在多对象编号时为真。
 func semanticIdentityAbsent(doc Document) bool {
+	if doc.ParsedPDF != nil && !completePDFRange(doc) {
+		return false
+	}
 	identity := documentObjectIdentity(doc)
 	names, _ := valuesFor(coreObjectNames(doc), dateObjectName)
 	return identity.id == "" && len(names) == 0 && !hasAmbiguousObjectNumbers([]Document{doc})
@@ -209,6 +212,9 @@ func semanticIdentityAbsent(doc Document) bool {
 // 参数 doc 为待判断报告。
 // 返回值 报告没有对象编号时为真。
 func semanticObjectNumberAbsent(doc Document) bool {
+	if doc.ParsedPDF != nil && !completePDFRange(doc) {
+		return false
+	}
 	values, _ := valuesFor(reportedLevelFields(doc)["object"], codeValue)
 	return len(values) == 0
 }
@@ -340,6 +346,23 @@ func semanticReportHeading(raw string) string {
 // 返回值 与原件行一一对应的章节编号。
 func semanticSectionCodes(doc Document) []string {
 	sections := make([]string, len(doc.Lines))
+	if doc.ParsedPDF != nil {
+		codes := make(map[string]string, len(doc.ParsedPDF.Scopes))
+		for _, scope := range doc.ParsedPDF.Scopes {
+			code := scope.Code
+			switch {
+			case code == "F0" || code == "R00":
+				code = "COVER"
+			case len(code) == 2 && code[0] == 'F':
+				code = "F0" + code[1:]
+			}
+			codes[scope.ID] = code
+		}
+		for i, line := range doc.Lines {
+			sections[i] = codes[line.PDFScope]
+		}
+		return sections
+	}
 	captions := filingCaptionNumbers(doc.Lines)
 	subsystem := subsystemSourceLines(doc, nil)
 	section := "COVER"
@@ -414,7 +437,7 @@ func (d *DeepSeek) semanticSources(doc Document, owner string) []preparedSource 
 	rationale := reportProtectionRationale(doc)
 	var sources []preparedSource
 	for i, line := range doc.Lines {
-		if texts[i] == "" && line.Structure == nil && line.Matrix == nil {
+		if line.PDFUncertain || texts[i] == "" && line.Structure == nil && line.Matrix == nil {
 			continue
 		}
 		src := aiSource(i+1, doc, line.Location)

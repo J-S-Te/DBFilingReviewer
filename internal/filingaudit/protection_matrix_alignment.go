@@ -70,6 +70,13 @@ func protectionMatrixPairOutcomes(formDoc, reportDoc Document, object string) [2
 		}
 		return outcomes
 	}
+	if formDoc.ParsedPDF != nil && !completePDFRange(formDoc) ||
+		reportDoc.ParsedPDF != nil && !completePDFRange(reportDoc) {
+		for i, field := range protectionMatrixPairFields {
+			outcomes[i].Manual = []string{field.reportLabel + " 或表三识别范围不完整，请核对实际勾选和灰格是否唯一"}
+		}
+		return outcomes
+	}
 	parts := filingMatrixAlignmentParts(formDoc)
 	for i := range protectionMatrixPairFields {
 		selected := reportGrayMatrixSelection(reportDoc, i+1)
@@ -126,11 +133,11 @@ func reportGrayMatrixSelection(doc Document, table int) reportMatrixSelection {
 	cell := line.Matrix
 	ref := anchoredProtectionEvidence(doc, line, cell.ActualText)
 	grade := levelValue(cell.ActualText)
-	if grade == "" || ref.Location == "" || ref.WordAnchor.Table != matrixPhysicalTable(line) ||
+	if grade == "" || ref.Location == "" || ref.PDFAnchor.Page == 0 && ref.WordAnchor.Table != matrixPhysicalTable(line) ||
 		cell.X < 1 || cell.X > 3 || cell.Y < 1 || cell.Y > 3 {
 		return reportMatrixSelection{}
 	}
-	axes := reportMatrixAxisEvidence(doc, cell, ref.WordAnchor.Table)
+	axes := reportMatrixAxisEvidence(doc, cell, matrixPhysicalTable(line))
 	subject := protectionSubjectIndex(axes[0].Quote)
 	degree := slices.Index(protectionDegrees[:], comparable(axes[1].Quote))
 	if subject < 0 || degree < 0 {
@@ -139,10 +146,13 @@ func reportGrayMatrixSelection(doc Document, table int) reportMatrixSelection {
 	return reportMatrixSelection{protectionImpactChoice{subject, degree, ref}, axes, grade, cell.X, cell.Y}
 }
 
-// grayMatrixFill 用途 确认 Word 保存的是灰色纯色底纹。
-// 参数 fill 为原件读取的 RGB 颜色。
-// 返回值 三个颜色分量相同且介于黑白之间时为真。
+// grayMatrixFill 用途 确认原件记录的是灰色纯色底纹。
+// 参数 fill 为原件读取的 RGB 或已确认的灰色读数。
+// 返回值 实际明确为灰色时为真，黑白不计。
 func grayMatrixFill(fill string) bool {
+	if fill == "灰色" {
+		return true
+	}
 	fill = strings.ToUpper(fill)
 	return len(fill) == 6 && fill != "000000" && fill != "FFFFFF" &&
 		strings.Trim(fill, "0123456789ABCDEF") == "" && fill[:2] == fill[2:4] && fill[:2] == fill[4:]
@@ -167,18 +177,25 @@ func reportMatrixAxisEvidence(doc Document, selected *matrixCell, physicalTable 
 		}
 	}
 	for i, total := range count {
-		if total != 1 || axes[i].WordAnchor.Table != physicalTable {
+		if total != 1 || axes[i].PDFAnchor.Page == 0 && axes[i].WordAnchor.Table != physicalTable {
 			axes[i] = Evidence{}
 		}
 	}
 	return axes
 }
 
-// anchoredProtectionEvidence 用途 从真实原文建立可打开的 Word 段落和精确物理单元格证据。
+// anchoredProtectionEvidence 用途 从真实原文建立可打开的段落或 PDF 原文块证据。
 // 参数 doc、line、text 为原件、所在段落和必须在同一段实际出现的引文。
 // 返回值 可直接复核的单元格证据，文本或坐标不可靠时为空。
 func anchoredProtectionEvidence(doc Document, line Line, text string) Evidence {
 	quote := evidenceQuote(text)
+	if doc.ParsedPDF != nil {
+		if doc.AttachmentID == "" || !pdfPhysicalCell(line) ||
+			quote == "" || !strings.Contains(evidenceQuote(line.Text), quote) {
+			return Evidence{}
+		}
+		return doc.evidenceAt(line.Location, quote)
+	}
 	anchor := originalWordAnchor(line)
 	if doc.AttachmentID == "" || anchor.Table < 1 || anchor.Row < 1 || anchor.Column < 1 ||
 		quote == "" || !strings.Contains(evidenceQuote(line.Text), quote) {
@@ -296,9 +313,12 @@ func protectionMatrixConflict(reportLabel, formLabel string, selected reportMatr
 }
 
 // protectionWordCell 用途 将证据的原件位置表示为读者可直接定位的物理表格坐标。
-// 参数 ref 为带有 Word 原件锚点的实际选中格或勾选项。
-// 返回值 物理表序号、行号、列号的简明说明。
+// 参数 ref 为带有原件锚点的实际选中格或勾选项。
+// 返回值 原件物理表行列或 PDF 页与原文块位置。
 func protectionWordCell(ref Evidence) string {
+	if ref.PDFAnchor.Page > 0 {
+		return ref.Location
+	}
 	anchor := ref.WordAnchor
 	return fmt.Sprintf("原件第%d张表第%d行第%d列", anchor.Table, anchor.Row, anchor.Column)
 }

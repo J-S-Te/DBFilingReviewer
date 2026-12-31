@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -27,7 +28,7 @@ type AuditDocumentReader func(context.Context, filingaudit.Document, string, io.
 // AuditEvidenceReader 在原件仍可读时，为同一来源已分类的审核范围补充证据。
 type AuditEvidenceReader func(context.Context, []filingaudit.Document, string, io.ReaderAt, int64)
 
-// readAuditSource 解析一次原件，在原来的内容流上给已确定归属的材料取证。
+// readAuditSource 用途 解析一次原件，在原来的内容流上给已确定归属的材料取证。
 // 参数 ctx、doc、name、source、size、remaining、parseFailure、read、evidence 为任务、
 // 原件信息、实际文件名、内容流、大小、可用件数、解析失败说明、解析及取证函数。
 // 返回值 已识别的范围或有具体覆盖原因的记录。
@@ -55,6 +56,13 @@ func readAuditSource(ctx context.Context, doc filingaudit.Document, name string,
 	}
 	parsed.AttachmentID, parsed.FileName, parsed.Kind = doc.AttachmentID, doc.FileName, doc.Kind
 	parsed.ScopeID = doc.ScopeID
+	if parsed.PDFReceipt != nil {
+		if parsed.ParsedPDF == nil {
+			return []filingaudit.Document{parsed}
+		}
+		// 已验源的 PDF 仅使用同一回包取证，不能再次按本地页号提取图像。
+		return routeParsedPDF(parsed, remaining)
+	}
 	if err != nil {
 		parsed.Lines = nil
 		parsed.UnreadableReason = parseFailure
@@ -162,6 +170,10 @@ func auditPackageContent(ctx context.Context, file io.ReaderAt, item Attachment,
 			ordered = append(ordered, member)
 		}
 	}
+	positions := make(map[*zip.File]int, len(archive.File))
+	for i, member := range archive.File {
+		positions[member] = i + 1
+	}
 	for _, member := range ordered {
 		if ctx.Err() != nil {
 			break
@@ -172,7 +184,7 @@ func auditPackageContent(ctx context.Context, file io.ReaderAt, item Attachment,
 				UnreadableReason: "归档成员超过本批读取数量或字节上限"})
 			continue
 		}
-		result = append(result, readAuditMember(ctx, member, item, budget, read, evidence)...)
+		result = append(result, readAuditMember(ctx, member, positions[member], item, budget, read, evidence)...)
 	}
 	return result
 }
@@ -186,9 +198,10 @@ func unreadableAuditPackage(item Attachment, reason string) []filingaudit.Docume
 }
 
 // readAuditMember 用途为限量读取单个归档成员并记录读取失败的原因。
-// 参数 ctx、member、item、budget、read、evidence 为任务、成员、外层附件、余量、解析及取证。
+// 参数 ctx、member、position、item 为任务、成员、原始归档序号和外层附件。
+// 参数 budget、read、evidence 为读取余量、解析及取证。
 // 返回值 保留材料标识和可读取内容的文档，无法解析时仅返回标识。
-func readAuditMember(ctx context.Context, member *zip.File, item Attachment, budget *int64,
+func readAuditMember(ctx context.Context, member *zip.File, position int, item Attachment, budget *int64,
 	read AuditDocumentReader, evidence AuditEvidenceReader,
 ) []filingaudit.Document {
 	doc := filingaudit.Document{AttachmentID: item.ID, FileName: item.FileName + " / " + member.Name,
@@ -207,6 +220,9 @@ func readAuditMember(ctx context.Context, member *zip.File, item Attachment, bud
 	if err := readFilingPackageMember(member, &content); err != nil {
 		doc.UnreadableReason = "归档成员无法读取"
 		return []filingaudit.Document{doc}
+	}
+	if _, ok := ctx.Value(pdfPermissionKey{}).(pdfPermission); ok {
+		doc.PDFMemberID = "member-" + strconv.Itoa(position)
 	}
 	return readAuditSource(ctx, doc, member.Name, bytes.NewReader(content.Bytes()), int64(content.Len()),
 		1, "归档成员的正文无法解析", read, evidence)

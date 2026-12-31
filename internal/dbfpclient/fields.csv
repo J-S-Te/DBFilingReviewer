@@ -1,0 +1,134 @@
+group,label,members,options
+F0.cover,封面及受理,title formNumber objectName filingUnit filingDate receiver receivedDate,
+F0.instructions,填表说明,text,
+F0.seal,备案表用章,mark text,
+F1.01,单位名称,name,
+F1.02,统一社会信用代码,code,
+F1.03,单位地址,province city district detail full,
+F1.04,邮政编码,code,
+F1.05,行政区划代码,code digit,
+F1.06,单位负责人,name title phone email,
+F1.07,网络安全责任部门,name,
+F1.08,网络安全联系人,name title phone email mobile,
+F1.09,数据安全管理部门,name,
+F1.10,数据安全联系人,name title phone email mobile,
+F1.11,隶属关系,choice,choice
+F1.12,单位类型,choice other,choice
+F1.13,行业类别,choice other,choice
+F1.14,本次备案,total level count,
+F1.15,累计对象,total level count,
+F1.16,累计说明,text,
+F1.head,逐张表题签,number title sheet denominator objectName objectNumber,
+F2.01,定级对象名称,name,
+F2.02,对象编号,number digit,
+F2.03,类型和采用技术,type technology,type technology
+F2.04,承载业务,type other description,type
+F2.05,网络服务,scope provinces cities audience,scope audience
+F2.06,网络平台,deployment nature sourceIp domain protocol port,deployment nature
+F2.07,互联类别与对端,choice peer other,choice
+F2.08,投入运行,date year month day,
+F2.09,分系统,choice,choice
+F2.10,上级系统,name,
+F2.11,上级系统所属单位,name,
+F2.head,逐张表题签,number title sheet denominator objectName objectNumber,
+F3.01,业务信息选项,impact subject degree level,impact level
+F3.02,系统服务选项,impact subject degree level,impact level
+F3.03,对象安全保护等级,level,level
+F3.04,定级时间,date year month day,
+F3.05,定级报告,choice attachment,choice
+F3.06,专家评审,choice attachment,choice
+F3.07,是否有主管部门,choice,choice
+F3.08,主管部门,name,
+F3.09,主管审核,choice attachment,choice
+F3.footer,表尾,author date year month day,
+F3.head,逐张表题签,number title sheet denominator objectName objectNumber,
+F4.application,大数据应用或资源,role provider platform level number,
+F4.bigdata,大数据,adopted component export,adopted component export
+F4.cloud,云计算,adopted role service deployment other,adopted role service deployment
+F4.cloudProof,云平台证明,attachment platform level number,
+F4.customer,云服务客户,provider platform level number operation,
+F4.dataProof,大数据平台证明,attachment platform level number,
+F4.head,逐张表题签,number title sheet denominator objectName objectNumber,
+F4.industrial,工业控制,adopted function component other,adopted function component
+F4.iot,物联网,adopted perception transmission other,adopted perception transmission
+F4.mobile,移动互联,adopted application channel terminal other,adopted channel terminal
+F4.platform,大数据平台,applications infrastructure operation,
+F4.provider,云服务商,customers infrastructure operation,
+F5.01,网络拓扑及说明,choice attachment,choice
+F5.02,安全组织与制度,choice attachment,choice
+F5.03,设计或整改方案,choice attachment,choice
+F5.04,产品与证书,choice attachment,choice
+F5.05,安全服务,choice attachment service supplier note,choice
+F5.06,主管部门指导文件,choice attachment,choice
+F5.head,逐张表题签,number title sheet denominator objectName objectNumber,
+F6.01,数据名称,name,
+F6.02,拟定级别,choice,choice
+F6.03,类别,category choice other,choice
+F6.04,数据安全责任部门,name,
+F6.05,数据安全负责人,name,
+F6.06,涉及个人信息,choice,choice
+F6.07,数据总量,volume unit personalCount personalUnit,
+F6.08,月增长,amount unit,
+F6.09,来源,choice other,choice
+F6.10,内部流转,source destination direction none,
+F6.11,对外交互,choice party direction,choice
+F6.12,存储位置,platformType platform roomOwner room jurisdiction,platformType roomOwner jurisdiction
+F6.head,逐张表题签,number title sheet denominator objectName objectNumber,
+P0.certificate,独立备案证明,title platform level number issuer date,
+R00.cover,报告封面和标题,title objectName objectNumber unit level date,
+R00.event,事件日期及原句,event date sentence,
+R00.seal,报告用章,mark text,
+R00.sign,落款,unit date,
+R01.event,事件日期及原句,event date sentence,
+R01.heading,章节标识,number title,
+R01.owner,责任主体,constructionDate builder operator securityDepartment gradingUnit networkDuty dataDuty,
+R02.asset,正文设备,name instance count unit deployment,
+R02.diagram,拓扑图,title caption legend reference,
+R02.edge,图内连线,from to via direction style label relation basis,
+R02.event,事件日期及原句,event date sentence,
+R02.heading,章节标识,number title,
+R02.node,图内区域与设备,kind name instance count zone boundary scope deployment category,
+R02.system,定级对象构成,name number environment location administrator network zone boundary measure,
+R02.tech,技术应用,type adoption scenario platform provider service deployment level number application,
+R03.business,承载业务,independence boundary function audience scope users volume subsystemCount peer,
+R03.call,数据调用,caller callee content direction,
+R03.event,事件日期及原句,event date sentence,
+R03.heading,章节标识,number title,
+R03.subsystem,子系统明细,serial name description,
+R04.data,承载数据,name system category level personal purpose storage databaseUse administrator department officer amount unit,
+R04.event,事件日期及原句,event date sentence,
+R04.flow,流转与处理,data scope activity source destination party direction none,
+R04.heading,章节标识,number title,
+R05.duty,安全责任,unit department supervisor title duty division,
+R05.event,事件日期及原句,event date sentence,
+R05.heading,章节标识,number title,
+R06.data,业务信息描述,name category level amount unit personal important core,
+R06.event,事件日期及原句,event date sentence,
+R06.heading,章节标识,number title,
+R07.event,事件日期及原句,event date sentence,
+R07.heading,章节标识,number title,
+R07.impact,业务信息受损客体,information subject,
+R08.event,事件日期及原句,event date sentence,
+R08.heading,章节标识,number title,
+R08.impact,业务信息损害,subject degree scope consequence reason,
+R09.event,事件日期及原句,event date sentence,
+R09.grade,业务信息等级,level importantStatement basis,
+R09.heading,章节标识,number title,
+R09.matrix,业务信息等级矩阵,title header subject degree level,
+R10.event,事件日期及原句,event date sentence,
+R10.heading,章节标识,number title,
+R10.service,系统服务描述,content scope audience supportedSystem businessLevel serviceLevel,
+R11.event,事件日期及原句,event date sentence,
+R11.heading,章节标识,number title,
+R11.impact,服务受损客体,service subject,
+R12.event,事件日期及原句,event date sentence,
+R12.heading,章节标识,number title,
+R12.impact,服务损害,subject degree scope consequence reason,
+R13.event,事件日期及原句,event date sentence,
+R13.grade,系统服务等级,level basis,
+R13.heading,章节标识,number title,
+R13.matrix,系统服务等级矩阵,title header subject degree level,
+R14.event,事件日期及原句,event date sentence,
+R14.heading,章节标识,number title,
+R14.result,最终定级正文,name businessLevel serviceLevel finalLevel basis,
+R14.row,最终定级表逐行,name businessLevel serviceLevel finalLevel,

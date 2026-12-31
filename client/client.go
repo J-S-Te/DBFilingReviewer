@@ -82,13 +82,43 @@ func (c *Client) Audit(ctx context.Context, in v1.Request) (*v1.Snapshot, error)
 		return nil, err
 	}
 	var out v1.Snapshot
-	if json.Unmarshal(raw, &out) != nil || out.Coverage.Status == "" || len(out.Checks) == 0 ||
+	if json.Unmarshal(raw, &out) != nil || out.Coverage.Status == "" ||
+		len(out.Checks) == 0 && !pdfStoppedSnapshot(in, out) ||
 		(out.Mode != "local" && out.Mode != "model" && out.Mode != "partial") ||
 		in.ReviewProfile == v1.Comprehensive && out.Comprehensive == nil {
 		return nil, errors.New("审核服务未返回所请求的审核快照")
 	}
 	out.RawJSON = raw
 	return &out, nil
+}
+
+// pdfStoppedSnapshot 用途 仅接受已授权且有逐件解析状态和缺口的空检查快照。
+// 参数 in 为原始办件清单，out 为服务端明确返回的部分审核快照。
+// 返回值 原件在审核前停止且快照中每项均能回溯到本批附件时为真。
+func pdfStoppedSnapshot(in v1.Request, out v1.Snapshot) bool {
+	if !in.AuthorizePDF || out.Mode != "partial" || out.Checks == nil || out.Coverage.Status != "partial" ||
+		len(out.Coverage.Gaps) == 0 || len(out.Coverage.PDFParses) == 0 {
+		return false
+	}
+	ids := make(map[string]bool, len(in.Attachments))
+	for _, file := range in.Attachments {
+		ids[file.ID] = true
+	}
+	for _, receipt := range out.Coverage.PDFParses {
+		if !ids[receipt.AttachmentID] {
+			return false
+		}
+		switch receipt.Status {
+		case "rejected":
+			if receipt.Code != "ZERO_CHECKBOX" || receipt.Page < 1 || receipt.Quote == "" {
+				return false
+			}
+		case "failed", "parsed":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // upload 用途 校验可选续审标识，按清单顺序拼接各原件流和 multipart 头。
@@ -99,6 +129,7 @@ func upload(in v1.Request) (io.Reader, string, error) {
 		return nil, "", errors.New("请核对续审标识格式")
 	}
 	if len(in.Attachments) == 0 || len(in.Attachments) > v1.MaxAttachments ||
+		in.AuthorizeOCR && !in.AuthorizePDF || in.AuthorizePDF && in.VisualRecheck != nil ||
 		in.AuthorizeImages && !in.AuthorizeText || in.Level < 0 || in.Level > 5 ||
 		in.ReviewProfile != "" && in.ReviewProfile != v1.Comprehensive {
 		return nil, "", errors.New("请核对审核策略、授权、定级或附件数")

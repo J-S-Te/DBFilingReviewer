@@ -45,12 +45,15 @@ func Handler(token string, reader *material.Service, client *filingaudit.ModelCl
 
 // handlerWithResumes 用途 将审核流程与当前实例选用的回执存储绑定。
 // 参数 token 为认证密钥，reader 为原件处理器，client 为可选模型，resumes 为回执存储。
+// 参数 maxConcurrency 为同一实例允许的并发审核数。
 // 返回值 处理器或初始化失败原因。
 func handlerWithResumes(token string, reader *material.Service, client *filingaudit.ModelClient, resumes ResumeStore, maxConcurrency int) (http.Handler, error) {
 	if len(strings.TrimSpace(token)) < 32 || reader == nil {
 		return nil, errors.New("请提供至少 32 字符的服务密钥及材料处理器")
 	}
 	slots := make(chan struct{}, maxConcurrency)
+	// 解析服务可能长时间排队，多槽实例保留一个审核名额给其他请求。
+	pdfSlots := make(chan struct{}, max(1, maxConcurrency-1))
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -75,6 +78,7 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
 			"revision": revision, "profile": profile,
+			"pdfEnabled":  reader.PDFProfile() != "",
 			"textEnabled": client != nil, "imagesEnabled": client.FilingVisionEnabled(),
 		})
 	})
@@ -97,11 +101,24 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 			http.Error(w, client.VisionDiagnostic(), 503)
 			return
 		}
+		if input.AuthorizePDF && reader.PDFProfile() != "" && maySubmitPDF(r, input) {
+			select {
+			case pdfSlots <- struct{}{}:
+				defer func() { <-pdfSlots }()
+			default:
+				w.Header().Set("Retry-After", "3")
+				http.Error(w, "PDF 审核繁忙", http.StatusTooManyRequests)
+				return
+			}
+		}
 		var receipts *auditReceipts
 		if input.ResumeKey != "" {
 			profile := "local"
 			if input.AuthorizeText {
 				profile = client.Profile()
+			}
+			if input.AuthorizePDF {
+				profile += "|" + reader.PDFProfile()
 			}
 			scope, err := resumeScope(r, input, profile)
 			if err != nil {
@@ -126,6 +143,25 @@ func handlerWithResumes(token string, reader *material.Service, client *filingau
 		serveAudit(w, r, input, client, reader, receipts, prior, includeContent)
 	}))
 	return mux, nil
+}
+
+// maySubmitPDF 用途 仅对可能提交 PDF 的主审请求限制同时占用的审核槽位。
+// 参数 r 为已验收文件清单的请求，in 为真实附件类别及身份。
+// 返回值 存在独立主件 PDF 或尚未展开的备案包时为真。
+func maySubmitPDF(r *http.Request, in Input) bool {
+	for _, item := range in.Attachments {
+		if item.Kind == "filing_package" {
+			return true
+		}
+		if item.Kind == "supporting" || filingaudit.IsSupplementalMaterial(item.Kind) {
+			continue
+		}
+		file := r.MultipartForm.File[item.ID][0]
+		if strings.EqualFold(filepath.Ext(file.Filename), ".pdf") {
+			return true
+		}
+	}
+	return false
 }
 
 // authorized 用途 在读取平台材料或模型能力前验证身份和版本。
@@ -216,6 +252,10 @@ func manifest(r *http.Request) (Input, error) {
 	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || in.Level < 0 || in.Level > 5 || in.AuthorizeImages && !in.AuthorizeText {
 		return in, invalid
 	}
+	if in.AuthorizeOCR && !in.AuthorizePDF ||
+		in.AuthorizePDF && (r.URL.Path != v1.AuditPath || in.VisualRecheck != nil) {
+		return in, invalid
+	}
 	if !v1.ValidResumeKey(in.ResumeKey) {
 		return in, invalid
 	}
@@ -280,6 +320,10 @@ type auditReader interface {
 func readFiles(ctx context.Context, r *http.Request, in Input, reader auditReader, model *filingaudit.ModelClient) ([]filingaudit.Document, error) {
 	var docs []filingaudit.Document
 	budget := int64(maxBytes)
+	if r.URL.Path == v1.AuditPath && in.VisualRecheck == nil && in.AuthorizePDF {
+		ctx = material.WithPDFPermission(ctx, in.ResumeKey, in.AuthorizeOCR,
+			in.AuthorizeText, in.AuthorizeImages)
+	}
 	if in.AuthorizeText && in.AuthorizeImages {
 		ctx = filingaudit.WithTargetImageAuthorization(ctx)
 	} else {

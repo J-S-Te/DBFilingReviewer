@@ -1,0 +1,71 @@
+{
+  "blocks": [
+    {
+      "id": "b1",
+      "scope": "s1",
+      "text": "网络安全等级保护备案表",
+      "type": "TEXT",
+      "use": "UNKNOWN"
+    }
+  ],
+  "contract": "dbfp-document-v1",
+  "coverage": "OPEN",
+  "gaps": [
+    {
+      "detail": "未提供 OCR 观测，仅存可用原件证据",
+      "reason": "UNCOVERED",
+      "target": "ocr"
+    },
+    {
+      "detail": "本段归属尚未确定",
+      "reason": "UNBOUND",
+      "target": "s1"
+    },
+    {
+      "detail": "未完成本页字段投影，保留原始观测",
+      "reason": "EXECUTION",
+      "target": "page:1"
+    }
+  ],
+  "notObserved": [],
+  "pages": [
+    {
+      "blocks": [
+        "b1"
+      ],
+      "coverage": "OPEN",
+      "page": 1
+    }
+  ],
+  "producer": "dbfp/1.2.0",
+  "records": [],
+  "scopes": [
+    {
+      "binding": [],
+      "code": "UNKNOWN",
+      "coverage": "OPEN",
+      "id": "s1",
+      "notObserved": [],
+      "objectId": null
+    }
+  ],
+  "source": {
+    "attachmentId": "synthetic",
+    "memberId": null,
+    "pageCount": 1,
+    "sha256": "45d7b0f83eb93595dd1e4d9320b8f3108d6ab54e1ab761132438780c4ad5646a"
+  },
+  "tasks": [
+    {
+      "id": "ocr",
+      "kind": "OCR",
+      "pages": [
+        1
+      ],
+      "revision": "none",
+      "state": "NOT_RUN",
+      "targets": []
+    }
+  ],
+  "version": "1.0.0"
+}

@@ -12,7 +12,10 @@ import (
 const maxDocumentSize = 20 << 20
 const maxPackageSize = 200 << 20
 
-type Service struct{ attachmentDir, filingWordCache string }
+type Service struct {
+	attachmentDir, filingWordCache string
+	pdf                            *pdfProcessor
+}
 type Attachment struct {
 	ID, FileName, Kind string
 	Size               int64
@@ -53,6 +56,9 @@ func (s *Service) read(ctx context.Context, item Attachment, file io.ReaderAt, m
 	ctx = s.filingWordContext(ctx)
 	var originals []filingaudit.Line
 	read := func(ctx context.Context, doc filingaudit.Document, name string, source io.ReaderAt, size int64) (filingaudit.Document, error) {
+		if withEvidence && shouldParsePDF(ctx, doc, name, item.Kind) {
+			return s.readPDF(ctx, doc, source, size), nil
+		}
 		lines, err := model.ParsePreparedReviewMaterial(ctx, name, source, size, reportextract.FilingPDFText, reportextract.AttachFilingPDFBoxes)
 		doc.Lines = lines
 		originals = lines

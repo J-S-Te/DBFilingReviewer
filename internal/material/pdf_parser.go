@@ -1,0 +1,158 @@
+package material
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"path"
+	"strings"
+	"time"
+
+	"dbfilingreviewer/internal/dbfpclient"
+	"dbfilingreviewer/internal/filingaudit"
+	"dbfilingreviewer/internal/filingpolicy"
+	"dbfilingreviewer/internal/localwork"
+)
+
+type pdfPermissionKey struct{}
+type pdfPermission struct {
+	resume                   [32]byte
+	reuse, ocr, text, visual bool
+	deadline                 time.Time
+}
+
+// WithPDFPermission 用途 仅在已获原件授权的正式审核中启用逐件提交。
+// 参数 ctx 为办件上下文，resumeKey 标识同案续审，ocr、text、visual 分别授予识别、文本和视觉权限。
+// 返回值 带本批共享解析期限的上下文，预留剩余时间的三分之一给后续审核。
+func WithPDFPermission(ctx context.Context, resumeKey string, ocr, text, visual bool) context.Context {
+	permission := pdfPermission{resume: sha256.Sum256([]byte(resumeKey)), reuse: resumeKey != "", ocr: ocr, text: text, visual: visual}
+	if end, ok := ctx.Deadline(); ok {
+		permission.deadline = end.Add(-time.Until(end) / 3)
+	}
+	return context.WithValue(ctx, pdfPermissionKey{}, permission)
+}
+
+// PDFParser 只接受后端配置的解析器，材料不能指定目的地址。
+type PDFParser interface {
+	Profile() string
+	Parse(context.Context, dbfpclient.Input, io.ReaderAt, int64) (dbfpclient.Result, error)
+}
+
+type pdfKey struct {
+	resume, source [32]byte
+	input          dbfpclient.Input
+}
+
+type pdfProcessor struct {
+	parser   PDFParser
+	receipts *localwork.Cache[pdfKey, dbfpclient.Result]
+}
+
+// SetPDFParser 用途 在服务启动时绑定解析器，每个配置实例独享短期回执缓存。
+// 参数 parser 为后端解析器，空配置关闭该能力。
+// 返回值 无。
+func (s *Service) SetPDFParser(parser PDFParser) {
+	s.pdf = nil
+	if parser != nil && parser.Profile() != "" {
+		s.pdf = &pdfProcessor{parser: parser, receipts: localwork.NewCache[pdfKey, dbfpclient.Result](64<<20, 32, 10*time.Minute)}
+	}
+}
+
+// PDFProfile 用途 标识本实例的解析能力，避免异版沿用续审回执。
+// 参数 无。
+// 返回值 解析器的非敏感身份，未配置时为空。
+func (s *Service) PDFProfile() string {
+	if s.pdf == nil {
+		return ""
+	}
+	return s.pdf.parser.Profile()
+}
+
+// shouldParsePDF 用途 限制原件出站范围，防止按辅助附件的文件名擅自升级授权。
+// 参数 ctx 为办件授权，doc 为已分类材料，name 为真实文件名，kind 是外层清单类别。
+// 返回值 已授权且属于主件或正式直传 PDF 时为真。
+func shouldParsePDF(ctx context.Context, doc filingaudit.Document, name, kind string) bool {
+	_, allowed := ctx.Value(pdfPermissionKey{}).(pdfPermission)
+	if !allowed || !strings.EqualFold(path.Ext(name), ".pdf") || kind == "supporting" {
+		return false
+	}
+	return doc.Kind == directAuditForm || doc.Kind == directAuditReport || doc.Kind == filingpolicy.DirectDocumentKind
+}
+
+// readPDF 用途 在本批期限内提交原件，隔离执行错误、材料驳回与可用证据。
+// 参数 ctx 为读取授权，doc 为材料身份，src 和 size 为已限量的原件及其长度。
+// 返回值 附带受控缺口或可供共用审核的文档。
+func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.ReaderAt, size int64) filingaudit.Document {
+	doc.PDFReceipt = &dbfpclient.Result{}
+	if s.pdf == nil {
+		doc.UnreadableReason = "未启用 PDF 解析服务，请核对服务配置"
+		return doc
+	}
+	permission := ctx.Value(pdfPermissionKey{}).(pdfPermission)
+	if !permission.deadline.IsZero() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, permission.deadline)
+		defer cancel()
+	}
+	in := dbfpclient.Input{AttachmentID: doc.AttachmentID, MemberID: doc.PDFMemberID, KindHint: doc.Kind,
+		AllowOCR: permission.ocr, AllowText: permission.text, AllowVisual: permission.visual}
+	if ctx.Err() != nil {
+		doc.UnreadableReason = pdfFailure(ctx.Err())
+		return doc
+	}
+	// 与归档格式校验共用头尾门禁，摘要和提交内容使用同一份限量快照。
+	data, err := io.ReadAll(io.NewSectionReader(src, 0, size))
+	if err != nil || int64(len(data)) != size || !validFilingPackagePDF(data) {
+		doc.UnreadableReason = "PDF 原件格式错误或内容不完整，未提交解析"
+		return doc
+	}
+	result, err := s.pdf.parse(ctx, permission, in, data)
+	if err != nil {
+		doc.UnreadableReason = pdfFailure(err)
+		return doc
+	}
+	doc.PDFReceipt = &result
+	if result.Rejected {
+		doc.UnreadableReason = "填表说明将复选标记显示为数字 0，请修复复选框字体后重新导出并提交备案表"
+		return doc
+	}
+	return filingaudit.ProjectPDF(doc, result.Document)
+}
+
+// parse 用途 合并同案同源同授权的解析，普通请求与失败不跨调用复用。
+// 参数 ctx 为剩余预算，permission 为续审范围，in 为成员与权限，data 为本次原件快照。
+// 返回值 已验源的只读回执或执行错误。
+func (p *pdfProcessor) parse(ctx context.Context, permission pdfPermission,
+	in dbfpclient.Input, data []byte,
+) (dbfpclient.Result, error) {
+	src, size := bytes.NewReader(data), int64(len(data))
+	if !permission.reuse {
+		return p.parser.Parse(ctx, in, src, size)
+	}
+	key := pdfKey{resume: permission.resume, source: sha256.Sum256(data), input: in}
+	return p.receipts.Compute(ctx, key, func() (dbfpclient.Result, int, error) {
+		result, err := p.parser.Parse(ctx, in, src, size)
+		// 同案可复用已验源的确定性驳回，技术失败由调用者决定是否再次提交。
+		return result, len(result.Raw) * 3, err
+	})
+}
+
+// pdfFailure 用途 将服务异常转换为不包含原件或凭据的执行缺口。
+// 参数 err 为解析器或请求上下文错误。
+// 返回值 可展示的错误说明。
+func pdfFailure(err error) string {
+	var status dbfpclient.HTTPError
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "PDF 解析超时，请核对作业状态"
+	case errors.Is(err, context.Canceled):
+		return "PDF 解析已取消"
+	case errors.As(err, &status):
+		return fmt.Sprintf("PDF 解析服务返回 HTTP %d，请核对作业状态", status.Status)
+	default:
+		return "PDF 解析未完成，服务不可用或回包未通过契约校验"
+	}
+}

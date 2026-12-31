@@ -22,7 +22,7 @@ type windowGradeObligation struct {
 // 返回值 证据角色及归属确定的子项，无法闭合的矩阵沿用现有审核路径。
 func planWindowGradeObligations(file Document, sources []preparedSource, truncated bool) []windowGradeObligation {
 	if truncated || file.Kind != report || file.UnreadableReason != "" ||
-		!strings.EqualFold(filepath.Ext(file.FileName), ".docx") || readReportProtection(file).multipleObjects {
+		file.ParsedPDF == nil && !strings.EqualFold(filepath.Ext(file.FileName), ".docx") || readReportProtection(file).multipleObjects {
 		return nil
 	}
 	var obligations []windowGradeObligation

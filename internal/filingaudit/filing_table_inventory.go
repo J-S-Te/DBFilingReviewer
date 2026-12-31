@@ -133,7 +133,7 @@ func filingInventoryBounds(doc Document, groups []filingSubcheckRows) (Evidence,
 		return line.Structure != nil && line.Structure.Table > 0
 	})
 	legacy := legacyTextFilingForm(doc)
-	uncertain := !(structuredWord || legacy) || doc.UnreadableReason != "" || len(groups) == 0 ||
+	uncertain := !(structuredWord || legacy || completePDFRange(doc)) || doc.UnreadableReason != "" || len(groups) == 0 ||
 		containsOne(path.Base(doc.FileName), []string{"节选", "摘录", "片段", "部分表"})
 	knownTables := make(map[int]bool, len(groups))
 	firstTable := math.MaxInt

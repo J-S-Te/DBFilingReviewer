@@ -39,6 +39,7 @@ func initialAuditReview(docs []Document, plan []AuditSubcheck, prepared bool) (*
 	coverage := &Coverage{Status: "partial", Subchecks: slices.Clone(plan)}
 	recordRequiredFieldGaps(coverage)
 	for _, doc := range docs {
+		coverage.recordPDFCoverage(doc)
 		if prepared {
 			for _, gap := range doc.VisualGaps {
 				coverage.AddKind(GapKindVisualUnverified, doc, gap.Location, gap.Reason)

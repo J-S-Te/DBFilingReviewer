@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"dbfilingreviewer/internal/dbfpclient"
 	"dbfilingreviewer/internal/filingaudit"
 	"dbfilingreviewer/internal/material"
 	"dbfilingreviewer/internal/reportextract"
@@ -72,6 +73,11 @@ func serve(ctx context.Context, client *filingaudit.ModelClient) {
 	if err != nil {
 		log.Fatal(err)
 	}
+	parser, err := dbfpclient.FromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	reader.SetPDFParser(parser)
 	handler, err := review.HandlerWithStorage(ctx, os.Getenv("REVIEW_SERVICE_TOKEN"), reader, client, dir)
 	if err != nil {
 		log.Fatal(err)

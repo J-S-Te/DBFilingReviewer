@@ -138,6 +138,21 @@ class LocalRelease(unittest.TestCase):
             self.assertEqual(execute.call_args.args[1:], (
                 "exec", "-T", "reviewer", "/usr/local/bin/reviewer", "filing-model-smoke"))
 
+    # 用途 检查解析开关必须配齐 HTTPS 端点与独立服务令牌。
+    # 参数 self 为本机隔离的配置环境。
+    # 返回值 无，配置启用不完整或停用时依赖解析器会失败。
+    def test_pdf_settings(self):
+        env = dict(self.env, REVIEW_SERVICE_TOKEN="a" * 32, DBFP_ENABLED="false")
+        service.validate(self.legacy, env)
+        env.update(DBFP_ENABLED="true", DBFP_TIMEOUT="5m", DBFP_MAX_CONCURRENCY="2")
+        with self.assertRaises(service.Failure):
+            service.validate(self.legacy, env)
+        env.update(DBFP_ENDPOINT="https://127.0.0.1:18449/v1/parse", DBFP_TOKEN="fixture")
+        service.validate(self.legacy, env)
+        env["DBFP_ENDPOINT"] = "http://invalid.example/v1/parse"
+        with self.assertRaises(service.Failure):
+            service.validate(self.legacy, env)
+
     # 用途 检查旧单通道文件内凭据迁出以及双通道缺少密钥时中止。
     # 参数 self 提供合成通道配置。
     # 返回值 无，混用通道、丢失原开关或缺少授权仍发布时失败。

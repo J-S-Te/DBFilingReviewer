@@ -16,9 +16,12 @@ const (
 )
 
 // reportConclusionNames 用途 读取最终安全保护等级结论表内的定级对象名称。
-// 参数 doc 为保留 Word 表格行列位置的定级报告。
+// 参数 doc 为保留原表行列位置的定级报告。
 // 返回值 本小节结论表中实填的对象名称及原件证据。
 func reportConclusionNames(doc Document) []value {
+	if doc.ParsedPDF != nil {
+		return pdfRecordValues(doc, "R14.row", "name")
+	}
 	var names []value
 	inConclusion := false
 	for index, line := range doc.Lines {

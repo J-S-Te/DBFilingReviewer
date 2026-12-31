@@ -3,10 +3,13 @@ package filingaudit
 import (
 	"slices"
 	"strings"
+
+	v1 "dbfilingreviewer/api/v1"
 )
 
 // Coverage 记录实际审核的覆盖状态及未完成的核验范围。
 type Coverage struct {
+	PDFParses []v1.PDFParseStatus `json:"pdfParses,omitempty"`
 	// 旧回执缺少此字段，不能与本版明确禁止重试混淆。
 	ResumeEligible   *bool                  `json:"resumeEligible,omitempty"`
 	Comprehensive    *ComprehensiveReview   `json:"comprehensive,omitempty"`
@@ -179,6 +182,7 @@ func AuditCoverage(docs []Document, batch BatchResult, checks []Result, finished
 	if batch.Coverage != nil {
 		coverage.Status, coverage.Gaps = batch.Coverage.Status, slices.Clone(batch.Coverage.Gaps)
 		coverage.VisionSkipReason = batch.Coverage.VisionSkipReason
+		coverage.PDFParses = slices.Clone(batch.Coverage.PDFParses)
 		coverage.Subchecks = append(coverage.Subchecks, batch.Coverage.Subchecks...)
 	}
 	coverage.Subchecks = append(coverage.Subchecks, subsystemRowCoverage(docs, checks)...)
@@ -205,6 +209,7 @@ func AuditCoverage(docs []Document, batch BatchResult, checks []Result, finished
 		coverage.AddKind(GapKindModelIncomplete, Document{}, ruleCoverageLocation, incompleteRulesNotice)
 	}
 	for _, doc := range docs {
+		coverage.recordPDFCoverage(doc)
 		if IsSupplementalMaterial(doc.Kind) || (doc.Kind != form && doc.Kind != report && doc.UnreadableReason == "") {
 			continue
 		}
@@ -265,7 +270,7 @@ func recordMaterialCoverage(coverage *Coverage, doc Document, batch BatchResult,
 	} else if doc.UnreadableReason == "" && (!pdf || len(doc.Lines) == 0) {
 		coverage.AddKind(GapKindUnreadable, doc, "", "未取得可读取的原件正文")
 	}
-	if pdf {
+	if pdf && doc.ParsedPDF == nil {
 		recordPDFVisualCoverage(coverage, doc, checks)
 	}
 	certificateRegions := make(map[string]bool)

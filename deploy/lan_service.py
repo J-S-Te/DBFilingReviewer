@@ -19,7 +19,10 @@ SERVER = "http://127.0.0.1:18446"
 SINGLE = {"DEEPSEEK_API_KEY", "DEEPSEEK_VISION_MODEL", "DEEPSEEK_BASE_URL"}
 ROUTED = {"REVIEW_TEXT_API_KEY", "REVIEW_VISION_API_KEY"}
 CHANNELS = SINGLE | ROUTED
-SYSTEM = {"REVIEW_SERVICE_TOKEN", "REVIEW_REVISION", "REVIEW_CONFIG_DIR", "REVIEW_AUDIT_CALL_CONTENT"}
+SYSTEM = {
+    "REVIEW_SERVICE_TOKEN", "REVIEW_REVISION", "REVIEW_CONFIG_DIR", "REVIEW_AUDIT_CALL_CONTENT",
+    "DBFP_ENABLED", "DBFP_ENDPOINT", "DBFP_TOKEN", "DBFP_TIMEOUT", "DBFP_MAX_CONCURRENCY",
+}
 CLEAN = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
 
 
@@ -148,7 +151,7 @@ def legacy_config():
 
 
 def validate(model, env):
-    """用途 验证模型类型、视觉开关、服务身份及脱敏明细政策。
+    """用途 验证解析配置、模型类型、视觉开关、服务身份及脱敏明细政策。
     参数 model 为无内嵌密钥的审核策略，env 是本机服务配置。
     返回值 无，缺凭据或混用了不同通道则中止。
     """
@@ -156,6 +159,12 @@ def validate(model, env):
             and set(env) <= CHANNELS | SYSTEM and len(env.get("REVIEW_SERVICE_TOKEN", "")) >= 32
             and env.get("REVIEW_AUDIT_CALL_CONTENT", "false") in {"true", "false"},
             "审核服务配置不完整")
+    enabled = env.get("DBFP_ENABLED", "false")
+    require(enabled in {"true", "false"}, "PDF 解析开关须为布尔值")
+    if enabled == "true":
+        require(env.get("DBFP_TOKEN") and env.get("DBFP_ENDPOINT", "").startswith("https://")
+                and re.fullmatch(r"[1-9][0-9]*", env.get("DBFP_MAX_CONCURRENCY", "2")),
+                "请核对 PDF 解析端点、服务令牌和并发配置")
     if "text" in model or "vision" in model:
         require(model.get("text") and env.get("REVIEW_TEXT_API_KEY")
                 and not SINGLE.intersection(env), "文本通道配置缺失或混用了旧模型")

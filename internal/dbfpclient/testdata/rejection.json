@@ -1,0 +1,26 @@
+{
+  "contract": "dbfp-rejection-v1",
+  "status": "REJECTED",
+  "code": "ZERO_CHECKBOX",
+  "message": "备案表填表说明将复选标记显示为数字 0，请修复复选框字体后重新导出并提交备案表。",
+  "source": {
+    "attachmentId": "synthetic",
+    "memberId": "",
+    "pageCount": 1,
+    "sha256": "4cc51f2c90965148b3b6e42743a9de348a9f38f596d84fccebb211d19fa2b7af"
+  },
+  "page": 1,
+  "origin": "PDF_TEXT",
+  "quote": "本表中有选择的地方请在选项左侧“0”划“√”",
+  "assetSha256": "04af182df5e367efc458cb7fc58de7e49cae2489ff2e13cc96b717a6ffd37cdd",
+  "ocr": {
+    "id": "ocr",
+    "kind": "OCR",
+    "pages": [
+      1
+    ],
+    "revision": "none",
+    "state": "NOT_RUN",
+    "targets": []
+  }
+}

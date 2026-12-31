@@ -15,7 +15,7 @@ type filingFormRow struct {
 	Table int
 	Page  int
 	Cells []filingFormCell
-	// Legacy 标记该行由旧版 DOC 的文字层按栏名补出，没有 Word 物理单元格坐标。
+	// Legacy 仅标识旧 DOC 的逻辑行，PDF 实格由原文块与表格结构共同确认。
 	Legacy bool
 }
 
@@ -34,6 +34,10 @@ func scopedFilingFormRow(row *filingFormRow, locations map[string]int, lineCount
 	scoped.Cells = slices.Clone(row.Cells)
 	for index := range scoped.Cells {
 		cell := &scoped.Cells[index]
+		// 无原文的逻辑栏名仅供字段匹配，不能分配原件坐标。
+		if cell.Location == "" && cell.Line == -1 && cell.End == -1 {
+			continue
+		}
 		start, found := locations[cell.Location]
 		length := cell.End - cell.Line
 		if !found || length < 0 || length > lineCount-start {
@@ -281,6 +285,9 @@ func inspectFilingDataTables(doc Document, out *evaluation) {
 // 参数 doc、out 为备案表完整原件和承载数据核对结果。
 // 返回值 检出的标题证据，表格与标题无法一一对应时为空。
 func checkFilingDataCaptions(doc Document, out *evaluation) []Evidence {
+	if doc.ParsedPDF != nil && !completePDFRange(doc) {
+		return nil
+	}
 	var pages []int
 	for _, line := range doc.Lines {
 		if row := line.FormRow; row != nil && row.Table == 6 && !slices.Contains(pages, row.Page) {

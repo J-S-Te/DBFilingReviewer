@@ -1,0 +1,212 @@
+{
+  "contract": "dbfp-document-v1",
+  "version": "1.2.0",
+  "producer": "synthetic",
+  "source": {
+    "attachmentId": "synthetic",
+    "memberId": null,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pageCount": 1
+  },
+  "coverage": "OPEN",
+  "notObserved": [],
+  "pages": [
+    {
+      "page": 1,
+      "coverage": "CLOSED",
+      "blocks": [
+        "title",
+        "fig"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "id": "diagram",
+      "code": "R02",
+      "objectId": null,
+      "binding": [],
+      "coverage": "OPEN",
+      "notObserved": []
+    }
+  ],
+  "blocks": [
+    {
+      "id": "title",
+      "scope": "diagram",
+      "type": "CAPTION",
+      "use": "CONTENT",
+      "text": "图一 网络拓扑"
+    },
+    {
+      "id": "fig",
+      "scope": "diagram",
+      "type": "IMAGE",
+      "use": "CONTENT",
+      "text": "",
+      "image": {
+        "kind": "TOPOLOGY",
+        "representation": "FULL_PAGE",
+        "assetSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "captionBlocks": [
+          "title"
+        ]
+      }
+    }
+  ],
+  "records": [
+    {
+      "id": "node0",
+      "scope": "diagram",
+      "group": "R02.node",
+      "fields": [
+        {
+          "key": "name",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "入口甲",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "入口甲"
+          }
+        },
+        {
+          "key": "category",
+          "reading": {
+            "state": "OK",
+            "raw": "ANNOTATION",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ]
+          }
+        }
+      ],
+      "figure": "fig"
+    },
+    {
+      "id": "node1",
+      "scope": "diagram",
+      "group": "R02.node",
+      "fields": [
+        {
+          "key": "name",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "区域乙",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "区域乙"
+          }
+        }
+      ],
+      "figure": "fig"
+    },
+    {
+      "id": "edge",
+      "scope": "diagram",
+      "group": "R02.edge",
+      "fields": [
+        {
+          "key": "from",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "入口甲",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "入口甲"
+          },
+          "link": "node0"
+        },
+        {
+          "key": "to",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "区域乙",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ],
+            "raw": "区域乙"
+          },
+          "link": "node1"
+        },
+        {
+          "key": "relation",
+          "reading": {
+            "state": "OK",
+            "raw": "annotation",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ]
+          }
+        },
+        {
+          "key": "basis",
+          "reading": {
+            "state": "OK",
+            "raw": "text",
+            "evidence": [
+              {
+                "block": "fig",
+                "quote": "",
+                "origin": "VLM",
+                "task": "v"
+              }
+            ]
+          }
+        }
+      ],
+      "figure": "fig"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "v",
+      "kind": "VLM",
+      "state": "SUCCEEDED",
+      "pages": [
+        1
+      ],
+      "targets": [
+        "fig"
+      ],
+      "revision": "synthetic",
+      "requestSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "gaps": [
+    {
+      "target": "diagram",
+      "reason": "UNCOVERED",
+      "detail": "合成片段，只覆盖列出的栏位"
+    }
+  ]
+}

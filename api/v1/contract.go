@@ -44,6 +44,8 @@ type Manifest[C any] struct {
 	ResumeKey       string                     `json:"resumeKey,omitempty"`
 	Level           int                        `json:"level"`
 	ReviewProfile   string                     `json:"reviewProfile,omitempty"`
+	AuthorizePDF    bool                       `json:"authorizePDF,omitempty"`
+	AuthorizeOCR    bool                       `json:"authorizeOCR,omitempty"`
 	AuthorizeText   bool                       `json:"authorizeText"`
 	AuthorizeImages bool                       `json:"authorizeImages"`
 	Unit            *Unit                      `json:"unit,omitempty"`
@@ -139,7 +141,22 @@ type QualityReview struct {
 	UnfinishedRanges []QualityRange `json:"unfinishedRanges,omitempty"`
 }
 
+// PDFParseStatus 仅公开验源后的作业摘要，原始结构与候选读数留在办件内。
+type PDFParseStatus struct {
+	AttachmentID string `json:"attachmentId"`
+	MemberID     string `json:"memberId,omitempty"`
+	ScopeID      string `json:"scopeId,omitempty"`
+	Job          string `json:"job,omitempty"`
+	Version      string `json:"version,omitempty"`
+	Status       string `json:"status"`
+	Coverage     string `json:"coverage,omitempty"`
+	Code         string `json:"code,omitempty"`
+	Page         int    `json:"page,omitempty"`
+	Quote        string `json:"quote,omitempty"`
+}
+
 type Coverage struct {
+	PDFParses        []PDFParseStatus     `json:"pdfParses,omitempty"`
 	Quality          *QualityReview       `json:"quality,omitempty"`
 	Comprehensive    *ComprehensiveReview `json:"comprehensive,omitempty"`
 	Status           string               `json:"status"`

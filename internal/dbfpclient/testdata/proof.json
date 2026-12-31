@@ -1,0 +1,159 @@
+{
+  "contract": "dbfp-document-v1",
+  "version": "1.0.0",
+  "producer": "synthetic/1",
+  "source": {
+    "attachmentId": "synthetic",
+    "memberId": null,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pageCount": 1
+  },
+  "coverage": "CLOSED",
+  "notObserved": [
+    "F0",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "R00",
+    "R01",
+    "R02",
+    "R03",
+    "R04",
+    "R05",
+    "R06",
+    "R07",
+    "R08",
+    "R09",
+    "R10",
+    "R11",
+    "R12",
+    "R13",
+    "R14"
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "coverage": "CLOSED",
+      "blocks": [
+        "text"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "id": "proof",
+      "code": "P0",
+      "objectId": null,
+      "binding": [],
+      "coverage": "CLOSED",
+      "notObserved": []
+    }
+  ],
+  "blocks": [
+    {
+      "id": "text",
+      "scope": "proof",
+      "type": "TEXT",
+      "use": "CONTENT",
+      "text": "备案证明 示例平台 第三级 0001 示例签发方 2025年1月1日"
+    }
+  ],
+  "records": [
+    {
+      "id": "p",
+      "scope": "proof",
+      "group": "P0.certificate",
+      "fields": [
+        {
+          "key": "title",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "text",
+                "quote": "备案证明",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "备案证明"
+          }
+        },
+        {
+          "key": "platform",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "text",
+                "quote": "示例平台",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "示例平台"
+          }
+        },
+        {
+          "key": "level",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "text",
+                "quote": "第三级",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "第三级"
+          }
+        },
+        {
+          "key": "number",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "text",
+                "quote": "0001",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "0001"
+          }
+        },
+        {
+          "key": "issuer",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "text",
+                "quote": "示例签发方",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "示例签发方"
+          }
+        },
+        {
+          "key": "date",
+          "reading": {
+            "state": "OK",
+            "evidence": [
+              {
+                "block": "text",
+                "quote": "2025年1月1日",
+                "origin": "PDF_TEXT"
+              }
+            ],
+            "raw": "2025年1月1日"
+          }
+        }
+      ]
+    }
+  ],
+  "tasks": [],
+  "gaps": []
+}

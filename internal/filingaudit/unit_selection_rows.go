@@ -81,7 +81,7 @@ func unitSelectionSubcheck(doc Document, row unitSelectionRow) AuditSubcheck {
 	return check
 }
 
-// readUnitSelectionRow 用途 从单张表的唯一字段行读取按原文定位的勾选。
+// readUnitSelectionRow 用途 从单张表的唯一字段行读取勾选，部分识别时保留局部证据。
 // 参数 doc、table 为备案表及物理表，field 定义栏号和字段名称。
 // 返回值 当前物理行、可核实的选项及整行是否可读。
 func readUnitSelectionRow(doc Document, table filingSubcheckRows, field unitSelectionField) unitSelectionRow {
@@ -99,26 +99,41 @@ func readUnitSelectionRow(doc Document, table filingSubcheckRows, field unitSele
 		return result
 	}
 	label := doc.Lines[cells[0].Line].Structure
-	if label == nil || label.Table != table.table.page+1 || label.Row < 1 || label.Column < 1 {
+	// PDF 表单按范围分张，封面也可能包含物理表，不能用张次推算物理表号。
+	if label == nil || label.Table < 1 || label.Row < 1 || label.Column < 1 ||
+		doc.ParsedPDF == nil && label.Table != table.table.page+1 {
 		return result
 	}
 	result.valueLines = physicalUnitSelectionLines(doc, cells, *label)
 	if len(result.valueLines) > 0 {
 		result.marks, result.complete = parseUnitSelectionOptions(doc, field, result.valueLines)
+		if doc.ParsedPDF != nil && !completePDFRange(doc) {
+			result.complete = false
+		}
 	}
 	return result
 }
 
-// physicalUnitSelectionLines 用途 校验值格的行列、段号连续性和原解析内容。
+// physicalUnitSelectionLines 用途 校验同一原件范围内值格的行列和连续性。
 // 参数 doc 为原件，cells 为同一标签和实填格，label 为物理标题格的位置。
 // 返回值 完整可回读的值格段落，无法确认行列边界时为空。
 func physicalUnitSelectionLines(doc Document, cells []filingFormCell, label wordLocation) []Line {
+	if len(cells) < 2 || cells[0].Line < 0 || cells[0].Line >= len(doc.Lines) {
+		return nil
+	}
+	heading := doc.Lines[cells[0].Line]
+	if doc.ParsedPDF != nil && (!pdfPhysicalCell(heading) || heading.Location != cells[0].Location ||
+		cells[0].End != cells[0].Line+1 || heading.Structure.Table != label.Table ||
+		heading.Structure.Row != label.Row || heading.Structure.Column != label.Column) {
+		return nil
+	}
 	first := cells[1].Line
 	end := cells[0].End
 	column := label.Column + max(label.ColumnSpan, 1)
 	for _, cell := range cells[1:] {
 		span, ok := verifiedUnitSelectionCell(doc, cell, label, column)
-		if !ok || cell.Line != end {
+		if !ok || cell.Line != end ||
+			doc.ParsedPDF != nil && doc.Lines[cell.Line].PDFScope != heading.PDFScope {
 			return nil
 		}
 		end, column = cell.End, column+span
@@ -132,7 +147,7 @@ func physicalUnitSelectionLines(doc Document, cells []filingFormCell, label word
 	return doc.Lines[first:end]
 }
 
-// verifiedUnitSelectionCell 用途 核对单元格全部段落属于预期物理列且未漏段。
+// verifiedUnitSelectionCell 用途 核对 PDF 原件块或 Word 全部段落属于预期物理列。
 // 参数 doc、cell 为解析原件和值格，label 和 column 为预期行列。
 // 返回值 本列宽度及范围和内容是否与原件解析一致。
 func verifiedUnitSelectionCell(doc Document, cell filingFormCell, label wordLocation, column int) (int, bool) {
@@ -141,6 +156,15 @@ func verifiedUnitSelectionCell(doc Document, cell filingFormCell, label wordLoca
 		return 0, false
 	}
 	lines := doc.Lines[cell.Line:cell.End]
+	if doc.ParsedPDF != nil {
+		line := lines[0]
+		if len(lines) != 1 || !pdfPhysicalCell(line) || line.Structure.Table != label.Table ||
+			line.Structure.Row != label.Row || line.Structure.Column != column ||
+			fieldText(maskPersonalData(line.Text)) != fieldText(cell.Text) {
+			return 0, false
+		}
+		return max(line.Structure.ColumnSpan, 1), true
+	}
 	first := originalWordAnchor(lines[0])
 	if first.Paragraph < 1 {
 		return 0, false

@@ -578,7 +578,7 @@ func branchTitle(labels string) string {
 	return first
 }
 
-// branchCellInput 用途 从已定位的 Word 物理格或旧版逻辑行的值格读取真实段落及是否完整可取证。
+// branchCellInput 用途 从已定位的原件物理格或旧版逻辑行的值格读取真实段落及是否完整可取证。
 // 参数 doc、cell、label 为原件、值格和可作为插入依据的字段标签。
 // 返回值 可读取实格，或仅保留其定位供复核。
 func branchCellInput(doc Document, cell filingFormCell, label Evidence) filingBranchInput {
@@ -593,7 +593,7 @@ func branchCellInput(doc Document, cell filingFormCell, label Evidence) filingBr
 	var texts []string
 	for _, line := range doc.Lines[cell.Line:cell.End] {
 		current := line.Structure
-		if current == nil || current.Table != position.Table || current.Row != position.Row ||
+		if line.PDFUncertain || current == nil || current.Table != position.Table || current.Row != position.Row ||
 			current.Column != position.Column || len(line.WordImages)+len(line.CertificateImages) > 0 ||
 			strings.ContainsRune(line.Text, '�') || strings.Contains(line.Text, "〔Word 符号") {
 			return input

@@ -1,0 +1,220 @@
+rule,checkpoint,mode,when,report,groups
+object_number,filing_batch_object_count,CODE_ONLY,filing_form,,F1.14 F2.head F2.01 F2.02
+assets,CROSS_NEW_TECH_CONFLICT,CODE_ONLY,same_object_form_and_report,R02,F2.03 F4.cloud F4.mobile F4.iot F4.industrial F4.bigdata R02.tech
+carried_data,CROSS_DATA_FLOW_CONFLICT,CODE_ONLY,same_object_form_and_report,R04,F6.01 F6.10 F6.11 R03.call R04.flow
+object_number,object_number,CODE_ONLY,filing_form,,F2.02 F1.14 F1.15
+object_number,report_object_number,AI_EXTRACT,report_contains_same_kind_object_number,R02,R00.cover R02.system
+object_number,object_number_pair,CODE_ONLY,report_contains_same_kind_object_number,R02,F2.02 R00.cover R02.system
+object_number,current_count,CODE_ONLY,filing_form,,F1.14
+object_number,total_count,CODE_ONLY,filing_form,,F1.15 F1.16
+object_number,object_count_relation,CODE_ONLY,filing_form,,F1.14 F1.15 F1.16
+object_number,filing_current_report_level,CODE_ONLY,one_current_object_with_paired_report,R14,F1.14 F2.01 F3.03 R14.row R14.result
+object_number,filing_table_1_count,CODE_ONLY,filing_form,,F1.head
+object_number,filing_table_2_count,CODE_ONLY,filing_form,,F2.head
+object_number,filing_table_3_count,CODE_ONLY,filing_form,,F3.head
+object_number,filing_table_4_count,CODE_ONLY,new_technology_applies,R02-08,F4.head F2.03 R02.tech
+object_number,filing_table_5_count,CODE_ONLY,level_3_or_above,R14,F5.head F3.03 R14.row
+object_number,filing_table_6_count,CODE_ONLY,level_2_or_above_data_unit,R04,F6.head F3.03 F6.01 R04.data
+system_information,filing_cover_system_name,CODE_ONLY,filing_form,,F0.cover F2.01
+system_information,report_system_name,AI_EXTRACT,classification_report,R02-01,R00.cover R02.system R14.result R14.row
+system_information,report_system_name_consistency,CODE_ONLY,classification_report,R14-03,R00.cover R02.system R14.result R14.row
+system_information,report_conclusion_object_name,CODE_ONLY,same_object_form_and_report,R14-03,F2.01 R14.row
+system_information,filing_form_branch_parent_system,CODE_ONLY,table2_is_subsystem,,F2.09 F2.10
+unit_information,filing_cover_unit_name,CODE_ONLY,filing_form,,F0.cover
+unit_information,filing_unit_address,CODE_ONLY,filing_form,,F1.03
+unit_information,filing_unit_postcode,CODE_ONLY,filing_form,,F1.04
+unit_information,filing_unit_type_selection,CODE_ONLY,filing_form,,F1.12
+unit_information,filing_industry_selection,CODE_ONLY,filing_form,,F1.13
+unit_information,filing_industry_other_remark,CODE_ONLY,table1_industry_other_selected,,F1.13
+unit_information,filing_industry_identity,AI_SEMANTIC,trusted_unit_directory_bound,,F1.13
+unit_information,report_unit_name,AI_EXTRACT,classification_report,R01-07,R01.owner
+unit_information,report_unit_name_match,CODE_ONLY,classification_report,R01-07,F0.cover F1.01 R01.owner R00.sign
+unit_information,filing_form_branch_parent_unit,CODE_ONLY,table2_is_subsystem,,F2.09 F2.11
+classification_date,filing_cover_dates,CODE_ONLY,filing_form,,F0.cover
+classification_date,filing_form_dates,CODE_ONLY,filing_form,,F3.04 F3.footer F2.08
+classification_date,report_classification_date,AI_EXTRACT,classification_report,R14,R14.event R00.sign R00.cover
+classification_date,report_commission_date,AI_EXTRACT,classification_report,R01,R01.event R02.event
+classification_date,form_report_classification_date,CODE_ONLY,same_object_form_and_report,R14,F3.04 R14.event
+classification_date,form_report_commission_date,CODE_ONLY,same_object_form_and_report,R01,F2.08 R01.event R02.event
+responsible_person,report_direct_supervisor,AI_EXTRACT,classification_report,R05-02,R05.duty
+responsible_person,responsibility_contact_name,CODE_ONLY,same_object_form_and_report,R05-02,F1.06 F1.08 F1.10 R05.duty
+unit_information,filing_unit_lead_identity,CODE_ONLY,filing_form,,F1.06
+responsible_entity,filing_network_security_department,CODE_ONLY,filing_form,,F1.07
+responsible_entity,filing_data_security_department,CODE_ONLY,filing_form,,F1.09
+responsible_entity,filing_network_security_contact,CODE_ONLY,filing_form,,F1.08
+responsible_entity,filing_data_security_contact,CODE_ONLY,filing_form,,F1.10
+responsible_entity,report_construction_month,AI_EXTRACT,classification_report,R01-01,R01.owner
+responsible_entity,report_builder,AI_SEMANTIC,classification_report,R01-02,R01.owner
+responsible_entity,report_operator,AI_SEMANTIC,classification_report,R01-03,R01.owner
+responsible_entity,report_security_department,AI_SEMANTIC,classification_report,R01-04,R01.owner
+responsible_entity,report_classification_owner,AI_SEMANTIC,classification_report,R01-05,R01.owner
+responsible_entity,report_network_protection_duty,AI_SEMANTIC,classification_report,R01-06,R01.owner
+responsible_entity,report_data_protection_duty,AI_SEMANTIC,classification_report,R01-06,R01.owner
+responsible_entity,report_duty_unit,AI_SEMANTIC,classification_report,R05-01,R05.duty
+responsible_entity,report_duty_division,AI_SEMANTIC,classification_report,R05-02,R05.duty
+responsible_entity,report_duty_consistency,AI_SEMANTIC,classification_report,R05-03,R01.owner R05.duty
+seals,filing_cover_seal,AI_EXTRACT,pdf_material_seal_required,,F0.cover F0.seal
+seals,report_seal,AI_EXTRACT,pdf_material_seal_required,R14,R00.sign R00.seal
+assets,filing_object_type,CODE_ONLY,filing_form,,F2.03
+assets,filing_network_deploy_scope,CODE_ONLY,filing_form,,F2.06
+assets,filing_network_nature,CODE_ONLY,filing_form,,F2.06
+assets,filing_form_branch_internet_source_ip,CODE_ONLY,table2_internet_selected,,F2.06
+assets,filing_form_branch_internet_domain,CODE_ONLY,table2_internet_selected,,F2.06
+assets,filing_form_branch_internet_protocol_port,CODE_ONLY,table2_internet_selected,,F2.06
+assets,report_physical_environment,AI_SEMANTIC,classification_report,R02-02,R02.system
+assets,report_network_structure,AI_SEMANTIC,classification_report,R02-03,R02.system
+assets,report_network_boundary,AI_SEMANTIC,classification_report,R02-04,R02.system
+assets,report_security_measures,AI_SEMANTIC,classification_report,R02-05,R02.system
+assets,report_equipment_deployment,AI_SEMANTIC,classification_report,R02-06,R02.asset
+assets,topology_visual_zones,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_visual_links,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_visual_boundary,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_visual_deployment,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_asset_identity,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_asset_location,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_asset_count,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,topology_vs_text_count,CODE_ONLY,classification_report,R02-07,R02.diagram R02.node R02.edge R02.asset R02.system
+assets,report_technology_usage,AI_SEMANTIC,classification_report,R02-08,R02.tech
+assets,form_report_technology_usage,AI_SEMANTIC,same_object_form_and_report,R02-08,F2.03 F4.cloud F4.mobile F4.iot F4.industrial F4.bigdata R02.tech
+assets,form_report_cloud_deployment,CODE_ONLY,same_object_form_and_report,R02-08,F4.cloud F4.customer F4.provider R02.tech
+assets,form_report_mobile_application,CODE_ONLY,same_object_form_and_report,R02-08,F4.mobile R02.tech
+assets,report_r02_heading_number,CODE_ONLY,classification_report,R02,R02.heading
+assets,filing_form_branch_materials_applicability,CODE_ONLY,main_material,,F3.03 F5.head R14.row
+filing_certificate,cloud_certificate_applicability,CODE_ONLY,main_material,R02-08,F4.cloud F4.customer F4.cloudProof R02.tech
+filing_certificate,bigdata_certificate_applicability,CODE_ONLY,main_material,R02-08,F4.bigdata F4.application F4.dataProof R02.tech
+filing_certificate,cloud_certificate_provided,CODE_ONLY,cloud_customer_platform_proof_required,,F4.cloud F4.customer F4.cloudProof R02.tech P0.certificate
+filing_certificate,bigdata_certificate_provided,CODE_ONLY,big_data_application_or_resource_proof_required,,F4.bigdata F4.application F4.dataProof R02.tech P0.certificate
+filing_certificate,cloud_certificate_content,AI_EXTRACT,cloud_customer_platform_proof_required,R02-08,F4.cloud F4.customer F4.cloudProof R02.tech P0.certificate
+filing_certificate,bigdata_certificate_content,AI_EXTRACT,big_data_application_or_resource_proof_required,R02-08,F4.bigdata F4.application F4.dataProof R02.tech P0.certificate
+filing_certificate,cloud_certificate_identity_pair,CODE_ONLY,cloud_customer_platform_proof_required,R02-08,F4.cloud F4.customer F4.cloudProof R02.tech P0.certificate
+filing_certificate,bigdata_certificate_identity_pair,CODE_ONLY,big_data_application_or_resource_proof_required,R02-08,F4.bigdata F4.application F4.dataProof R02.tech P0.certificate
+business_description,filing_business_type,CODE_ONLY,filing_form,,F2.04
+business_description,filing_business_description,AI_SEMANTIC,filing_form,,F2.04
+business_description,filing_form_branch_cross_province_quantity,CODE_ONLY,table2_cross_province_selected,,F2.05
+business_description,filing_form_branch_cross_city_quantity,CODE_ONLY,table2_cross_city_selected,,F2.05
+business_description,report_business_boundary,AI_SEMANTIC,classification_report,R03-01,R03.business
+business_description,report_business_functions,AI_SEMANTIC,classification_report,R03-02,R03.business
+business_description,report_service_audience,AI_SEMANTIC,classification_report,R03-03,R03.business
+business_description,report_business_scale,AI_SEMANTIC,classification_report,R03-04,R03.business R06.data
+business_description,report_interconnection,AI_SEMANTIC,classification_report,R03-05,R03.business
+business_description,filing_interconnection_consistency,AI_SEMANTIC,same_object_form_and_report,R03-05,F2.07 R03.business
+business_description,report_system_data_call,AI_SEMANTIC,classification_report,R03-06,R03.call R04.flow
+business_description,report_subsystem_consistency,AI_SEMANTIC,report_has_subsystem_table,R03-07,R03.business R03.subsystem
+business_description,report_subsystem_row,AI_EXTRACT,report_has_subsystem_table,R03-07,R03.business R03.subsystem
+business_description,report_system_service_scope,AI_SEMANTIC,classification_report,R10-01,R10.service
+business_description,report_system_service_audience,AI_SEMANTIC,classification_report,R10-02,R10.service
+business_description,report_support_system_levels,AI_EXTRACT,actual_infrastructure_or_independent_system_support,R10-03,R10.service
+protection_level,filing_business_grade,CODE_ONLY,filing_form,,F3.01
+protection_level,filing_service_grade,CODE_ONLY,filing_form,,F3.02
+protection_level,filing_final_grade,CODE_ONLY,filing_form,,F3.03
+protection_level,business_subject,AI_EXTRACT,classification_report,R07,R07.impact
+protection_level,business_impact_subject,AI_SEMANTIC,classification_report,R08-01,R07.impact R08.impact
+protection_level,business_degree,AI_EXTRACT,classification_report,R08-02,R07.impact R08.impact
+protection_level,business_impact_reason,AI_SEMANTIC,classification_report,R08-03,R07.impact R08.impact
+protection_level,business_report_grade,AI_EXTRACT,classification_report,R09-01,R09.grade
+protection_level,business_data_grade_floor,CODE_ONLY,classification_report,R09-01,R04.data R06.data R09.grade
+protection_level,business_matrix,CODE_ONLY,classification_report,R09-02,R09.matrix
+protection_level,business_matrix_labels,CODE_ONLY,classification_report,R09-03,R09.matrix
+protection_level,business_matrix_fill,CODE_ONLY,classification_report,R09-04,R09.matrix
+protection_level,service_subject,AI_EXTRACT,classification_report,R11-01,R11.impact
+protection_level,service_impact_subject,AI_SEMANTIC,classification_report,R11-02,R11.impact
+protection_level,service_degree,AI_EXTRACT,classification_report,R12-01,R11.impact R12.impact
+protection_level,service_impact_reason,AI_SEMANTIC,classification_report,R12-02,R11.impact R12.impact
+protection_level,service_report_grade,AI_EXTRACT,classification_report,R13-01,R13.grade
+protection_level,service_matrix,CODE_ONLY,classification_report,R13-01,R13.matrix
+protection_level,service_matrix_labels,CODE_ONLY,classification_report,R13-02,R13.matrix
+protection_level,service_matrix_fill,CODE_ONLY,classification_report,R13-03,R13.matrix
+protection_level,report_two_component_grades,CODE_ONLY,classification_report,R14-01,R09.grade R13.grade R14.result R14.row
+protection_level,report_actual_final_grade,AI_EXTRACT,classification_report,R14-02,R09.grade R13.grade R14.result R14.row
+protection_level,report_final_grade_maximum,CODE_ONLY,classification_report,R14-02,R09.grade R13.grade R14.result R14.row
+protection_level,report_final_grade_table,CODE_ONLY,classification_report,R14-03,R09.grade R13.grade R14.result R14.row
+protection_level,compare_business_grade,CODE_ONLY,same_object_form_and_report,R09,F3.01 R09.grade
+protection_level,compare_service_grade,CODE_ONLY,same_object_form_and_report,R13,F3.02 R13.grade
+protection_level,compare_business_matrix_selection,CODE_ONLY,same_object_form_and_report,R09,F3.01 R09.matrix
+protection_level,compare_service_matrix_selection,CODE_ONLY,same_object_form_and_report,R13,F3.02 R13.matrix
+protection_level,form_report_final_level,CODE_ONLY,same_object_form_and_report,R14,F3.03 R14.result R14.row
+carried_data,filing_data_caption,CODE_ONLY,level_2_or_above_data_unit,,F6.head
+carried_data,filing_data_name,CODE_ONLY,level_2_or_above_data_unit,,F6.01
+carried_data,filing_data_grade,CODE_ONLY,level_2_or_above_data_unit,,F6.02
+carried_data,filing_data_category,CODE_ONLY,level_2_or_above_data_unit,,F6.03
+carried_data,filing_form_branch_personal_selection,CODE_ONLY,level_2_or_above_data_unit,,F6.06
+carried_data,filing_form_branch_personal_count,CODE_ONLY,table6_personal_info_selected,,F6.07 F6.06
+carried_data,filing_data_volume,CODE_ONLY,level_2_or_above_data_unit,,F6.07
+carried_data,filing_form_branch_monthly_growth,CODE_ONLY,level_2_or_above_data_unit,,F6.08
+carried_data,filing_data_sources,CODE_ONLY,level_2_or_above_data_unit,,F6.09
+carried_data,filing_form_branch_other_data_source,CODE_ONLY,table6_other_data_source_selected,,F6.09
+carried_data,filing_storage_location,CODE_ONLY,level_2_or_above_data_unit,,F6.12
+carried_data,report_data_system_scope,AI_SEMANTIC,classification_report,R04-01,R04.data
+carried_data,report_data_categories,AI_EXTRACT,classification_report,R04-02,R04.data
+carried_data,report_data_storage_location,AI_EXTRACT,classification_report,R04-03,R04.data
+carried_data,report_data_responsibility,AI_EXTRACT,classification_report,R04-04,R04.data
+carried_data,report_data_classification,AI_EXTRACT,classification_report,R04-05,R04.data
+carried_data,report_data_exchange,AI_SEMANTIC,classification_report,R04-06,R04.flow
+carried_data,report_data_processing,AI_SEMANTIC,classification_report,R04-07,R04.flow
+carried_data,data_call_flow_consistency,AI_SEMANTIC,same_object_data_and_flow_direction,R03-06,R03.call R04.flow
+carried_data,report_business_data_volume,AI_EXTRACT,classification_report,R06,R04.data R06.data
+carried_data,report_business_data_category_pair,CODE_ONLY,classification_report,R06,R04.data R06.data
+carried_data,filing_report_data_pair,AI_SEMANTIC,same_object_form_and_report,R04,F6.01 F6.02 F6.03 F6.04 F6.05 F6.06 F6.07 F6.08 F6.09 F6.10 F6.11 F6.12 R04.data R04.flow R06.data
+unit_information,filing_unit_name,CODE_ONLY,filing_form,,F1.01
+unit_information,filing_unit_credit_code,CODE_ONLY,filing_form,,F1.02
+unit_information,district_code,CODE_ONLY,filing_form,,F1.05
+unit_information,filing_affiliation,CODE_ONLY,filing_form,,F1.11
+business_description,filing_service_scope,CODE_ONLY,filing_form,,F2.05
+business_description,filing_service_audience,CODE_ONLY,filing_form,,F2.05
+business_description,filing_interconnection,CODE_ONLY,filing_form,,F2.07
+carried_data,filing_internal_data_flow,CODE_ONLY,level_2_or_above_data_unit,,F6.10
+carried_data,filing_external_data_interaction,CODE_ONLY,level_2_or_above_data_unit,,F6.11
+carried_data,filing_data_department,CODE_ONLY,level_2_or_above_data_unit,,F6.04
+carried_data,filing_data_officer,CODE_ONLY,level_2_or_above_data_unit,,F6.05
+assets,filing_form_branch_cloud_adoption,CODE_ONLY,table4_technology_section_present,,F4.cloud
+assets,filing_form_branch_cloud_role,CODE_ONLY,cloud_selected,,F4.cloud
+assets,filing_form_branch_cloud_service_mode,CODE_ONLY,cloud_selected,,F4.cloud
+assets,filing_form_branch_cloud_deployment_mode,CODE_ONLY,cloud_selected,,F4.cloud
+assets,filing_form_branch_mobile_adoption,CODE_ONLY,table4_technology_section_present,,F4.mobile
+assets,filing_form_branch_mobile_application,CODE_ONLY,mobile_selected,,F4.mobile
+assets,filing_form_branch_mobile_wireless_channel,CODE_ONLY,mobile_selected,,F4.mobile
+assets,filing_form_branch_mobile_terminal,CODE_ONLY,mobile_selected,,F4.mobile
+assets,filing_form_branch_iot_adoption,CODE_ONLY,table4_technology_section_present,,F4.iot
+assets,filing_form_branch_iot_perception,CODE_ONLY,iot_selected,,F4.iot
+assets,filing_form_branch_iot_transmission,CODE_ONLY,iot_selected,,F4.iot
+assets,filing_form_branch_industrial_adoption,CODE_ONLY,table4_technology_section_present,,F4.industrial
+assets,filing_form_branch_industrial_function,CODE_ONLY,industrial_selected,,F4.industrial
+assets,filing_form_branch_industrial_components,CODE_ONLY,industrial_selected,,F4.industrial
+assets,filing_form_branch_bigdata_adoption,CODE_ONLY,table4_technology_section_present,,F4.bigdata
+assets,filing_form_branch_bigdata_components,CODE_ONLY,bigdata_selected,,F4.bigdata
+assets,filing_form_branch_bigdata_export,CODE_ONLY,bigdata_selected,,F4.bigdata
+assets,filing_form_branch_cloud_provider_customer_count,CODE_ONLY,cloud_role:云服务商,,F4.cloud F4.provider
+assets,filing_form_branch_cloud_provider_infrastructure,CODE_ONLY,cloud_role:云服务商,,F4.cloud F4.provider
+assets,filing_form_branch_cloud_provider_location,CODE_ONLY,cloud_role:云服务商,,F4.cloud F4.provider
+assets,filing_form_branch_cloud_customer_provider,CODE_ONLY,cloud_role:云服务客户,,F4.cloud F4.customer
+assets,filing_form_branch_cloud_customer_platform,CODE_ONLY,cloud_role:云服务客户,,F4.cloud F4.customer
+assets,filing_form_branch_cloud_customer_level,CODE_ONLY,cloud_role:云服务客户,,F4.cloud F4.customer
+assets,filing_form_branch_cloud_customer_number,CODE_ONLY,cloud_role:云服务客户,,F4.cloud F4.customer
+assets,filing_form_branch_cloud_customer_location,CODE_ONLY,cloud_role:云服务客户,,F4.cloud F4.customer
+assets,filing_form_branch_bigdata_platform_application_count,CODE_ONLY,bigdata_components:大数据平台,,F4.bigdata F4.platform
+assets,filing_form_branch_bigdata_platform_infrastructure,CODE_ONLY,bigdata_components:大数据平台,,F4.bigdata F4.platform
+assets,filing_form_branch_bigdata_platform_location,CODE_ONLY,bigdata_components:大数据平台,,F4.bigdata F4.platform
+assets,filing_form_branch_bigdata_application_provider,CODE_ONLY,bigdata_components:大数据应用,,F4.bigdata F4.application
+assets,filing_form_branch_bigdata_application_platform,CODE_ONLY,bigdata_components:大数据应用,,F4.bigdata F4.application
+assets,filing_form_branch_bigdata_application_level,CODE_ONLY,bigdata_components:大数据应用,,F4.bigdata F4.application
+assets,filing_form_branch_bigdata_application_number,CODE_ONLY,bigdata_components:大数据应用,,F4.bigdata F4.application
+protection_level,filing_form_branch_grading_05_status,CODE_ONLY,filing_form,,F3.05
+protection_level,filing_form_branch_grading_05_attachment,CODE_ONLY,table3_report_declared_present,,F3.05
+protection_level,filing_form_branch_grading_06_status,CODE_ONLY,table3_expert_state_present,,F3.06
+protection_level,filing_form_branch_grading_06_attachment,CODE_ONLY,table3_expert_review_completed,,F3.06
+responsible_entity,filing_form_branch_grading_07_status,CODE_ONLY,filing_form,,F3.07
+responsible_entity,filing_form_branch_grading_08_name,CODE_ONLY,table3_supervisory_department_exists,,F3.08 F3.07
+responsible_entity,filing_form_branch_grading_09_status,CODE_ONLY,table3_supervisory_department_exists,,F3.09 F3.07
+responsible_entity,filing_form_branch_grading_09_attachment,CODE_ONLY,table3_supervisory_review_completed,,F3.09 F3.07
+assets,filing_form_branch_materials_01_status,CODE_ONLY,level_3_or_above,,F5.01 F3.03
+assets,filing_form_branch_materials_01_attachment,CODE_ONLY,filing_form_branch_materials_01_status_present_at_level_3,,F5.01 F3.03
+responsible_entity,filing_form_branch_materials_02_status,CODE_ONLY,level_3_or_above,,F5.02 F3.03
+responsible_entity,filing_form_branch_materials_02_attachment,CODE_ONLY,filing_form_branch_materials_02_status_present_at_level_3,,F5.02 F3.03
+assets,filing_form_branch_materials_03_status,CODE_ONLY,level_3_or_above,,F5.03 F3.03
+assets,filing_form_branch_materials_03_attachment,CODE_ONLY,filing_form_branch_materials_03_status_present_at_level_3,,F5.03 F3.03
+assets,filing_form_branch_materials_04_status,CODE_ONLY,level_3_or_above,,F5.04 F3.03
+assets,filing_form_branch_materials_04_attachment,CODE_ONLY,filing_form_branch_materials_04_status_present_at_level_3,,F5.04 F3.03
+responsible_entity,filing_form_branch_materials_05_status,CODE_ONLY,level_3_or_above,,F5.05 F3.03
+responsible_entity,filing_form_branch_materials_05_attachment,CODE_ONLY,filing_form_branch_materials_05_status_present_at_level_3,,F5.05 F3.03
+responsible_entity,filing_form_branch_materials_06_status,CODE_ONLY,level_3_or_above,,F5.06 F3.03
+responsible_entity,filing_form_branch_materials_06_attachment,CODE_ONLY,filing_form_branch_materials_06_status_present_at_level_3,,F5.06 F3.03

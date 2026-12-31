@@ -53,6 +53,7 @@ paths:
                   profile: {type: string, description: 随审核规则及已启用模型配置变化的指纹}
                   textEnabled: {type: boolean}
                   imagesEnabled: {type: boolean}
+                  pdfEnabled: {type: boolean, description: 当前实例已配置 PDF 解析器，仍须逐案授权}
         '401': {description: 宿主服务鉴权失败}
         '409': {description: 审核构建版本不符}
   /v1/corrections:
@@ -427,8 +428,10 @@ components:
             fileName: {type: string, maxLength: 2048}
             scopeId: {type: string, maxLength: 128}
             location: {type: string, maxLength: 2048}
-        authorizeText: {type: boolean, default: false}
-        authorizeImages: {type: boolean, default: false, description: 开启必须同时授权文本}
+        authorizePDF: {type: boolean, default: false, description: 仅正式主审允许提交整份 PDF 给受控解析服务，单图补审禁用}
+        authorizeOCR: {type: boolean, default: false, description: 允许解析服务对 PDF 做 OCR，须同时授权 authorizePDF}
+        authorizeText: {type: boolean, default: false, description: 允许文本模型处理，授权 PDF 时也适用于解析服务}
+        authorizeImages: {type: boolean, default: false, description: 开启必须同时授权文本，授权 PDF 时也允许解析服务处理整页及上下文}
         unit:
           type: object
           additionalProperties: false
@@ -500,7 +503,7 @@ components:
         calls: {type: integer, format: int64}
         promptTokens: {type: integer, format: int64}
         completionTokens: {type: integer, format: int64}
-        checks: {type: array, items: {type: object}}
+        checks: {type: array, items: {type: object}, description: 全批 PDF 不能进入审核时为空数组，须查看解析状态和缺口}
         issues: {type: array, nullable: true, items: {type: object}}
         coverage:
           type: object
@@ -509,6 +512,23 @@ components:
             status: {type: string}
             gaps: {type: array, items: {type: object}}
             visionSkipReason: {type: string}
+            pdfParses:
+              type: array
+              description: 已授权 PDF 的逐件解析状态，按原附件、成员与合订范围区分。解析成功仍须查看审核覆盖缺口
+              items:
+                type: object
+                required: [attachmentId, status]
+                properties:
+                  attachmentId: {type: string}
+                  memberId: {type: string}
+                  scopeId: {type: string}
+                  job: {type: string}
+                  version: {type: string}
+                  status: {type: string, enum: [parsed, rejected, failed]}
+                  coverage: {type: string, enum: [OPEN, CLOSED]}
+                  code: {type: string, enum: [ZERO_CHECKBOX]}
+                  page: {type: integer, minimum: 1}
+                  quote: {type: string}
             ruleExecutions: {type: array, items: {type: object}}
             subchecks: {type: array, items: {type: object}}
             quality:

@@ -30,7 +30,7 @@ func semanticFilingNumber(doc Document) AuditSubcheck {
 // 参数 doc 为已按对象划定的报告原件。
 // 返回值 带 R14 结论出处的缺项，疑似日期或无法确认报告边界时不裁决。
 func semanticMissingReportDates(doc Document) (AuditSubcheck, bool) {
-	if !completeWordAuditReport(doc) || len(coreClassificationDates(doc)) != 0 {
+	if !completeAuditReport(doc) || len(coreClassificationDates(doc)) != 0 {
 		return AuditSubcheck{}, false
 	}
 	signatureDates := semanticReportSignatureDates(doc)
@@ -68,7 +68,7 @@ func semanticMissingReportDates(doc Document) (AuditSubcheck, bool) {
 // 参数 doc 为当前对象的完整报告。
 // 返回值 上线原句和带证据的缺项回执，存疑时交原流程核查。
 func semanticConstructionMissing(doc Document) (AuditSubcheck, bool) {
-	if !completeWordAuditReport(doc) || !slices.Contains(semanticSectionCodes(doc), "R02") ||
+	if !completeAuditReport(doc) || !slices.Contains(semanticSectionCodes(doc), "R02") ||
 		slices.ContainsFunc(doc.Lines, func(line Line) bool { return reportConstructionMention.MatchString(line.Text) }) {
 		return AuditSubcheck{}, false
 	}
@@ -85,10 +85,13 @@ func semanticConstructionMissing(doc Document) (AuditSubcheck, bool) {
 		"定级报告 R01 仅写明"+timeKind+"，缺失系统建设年月，请补充。", ref), true
 }
 
-// completeWordAuditReport 用途 确认可以判断 Word 报告的正文缺项。
+// completeAuditReport 用途 根据原件完整性判断能否核对报告的正文缺项。
 // 参数 doc 为一份范围已确认的报告。
 // 返回值 在已读到报告结论之后仍有可定位的正文时为真。
-func completeWordAuditReport(doc Document) bool {
+func completeAuditReport(doc Document) bool {
+	if doc.ParsedPDF != nil {
+		return doc.Kind == report && completePDFRange(doc) && len(reportConclusionNames(doc)) > 0
+	}
 	ext := strings.ToLower(filepath.Ext(doc.FileName))
 	if doc.Kind != report || doc.UnreadableReason != "" || (ext != ".doc" && ext != ".docx") {
 		return false

@@ -73,7 +73,8 @@ func actualProtectionLines(lines []Line) []Line {
 				sentences = append(sentences, sentence)
 			}
 		}
-		actual[i] = Line{Location: line.Location, Text: strings.Join(sentences, "；"), Structure: line.Structure}
+		actual[i] = Line{Location: line.Location, Text: strings.Join(sentences, "；"), Structure: line.Structure,
+			PDFScope: line.PDFScope, PDFBlockID: line.PDFBlockID, PDFAnchor: line.PDFAnchor}
 	}
 	return actual
 }
@@ -96,7 +97,7 @@ func readProtectionFields(doc Document, lines []Line) []protectionField {
 			}
 			quote := strings.TrimSpace(clause)
 			if key != "" && text == "" && len(clauses) == 1 && index+1 < len(lines) &&
-				protectionFieldValueFollows(line.Structure, lines[index+1].Structure) {
+				line.PDFScope == lines[index+1].PDFScope && protectionFieldValueFollows(line.Structure, lines[index+1].Structure) {
 				next := strings.TrimSpace(lines[index+1].Text)
 				if strings.IndexAny(next, ":：；;，,|｜") < 0 && protectionFieldKeys[next] == "" {
 					text, quote = next, quote+" "+next
@@ -161,6 +162,13 @@ func protectionFieldsWithFilingChecks(doc Document, out *evaluation) map[string]
 	fields := make(map[string][]value)
 	for _, item := range readProtectionFields(doc, actualProtectionLines(doc.Lines)) {
 		fields[item.key] = append(fields[item.key], item.value)
+	}
+	if doc.Kind == report && doc.ParsedPDF != nil {
+		for _, item := range pdfConclusionGrades(doc, doc.Lines) {
+			fields[item.key] = append(fields[item.key], item.value)
+		}
+		fields["object"] = append(fields["object"], pdfRecordValues(doc, "R00.cover", "objectNumber")...)
+		fields["system"] = append(fields["system"], pdfRecordValues(doc, "R00.cover", "objectName")...)
 	}
 	if doc.Kind == form {
 		structured := filingObjectFields(doc)
@@ -387,6 +395,9 @@ func readReportProtection(doc Document) (facts reportProtection) {
 // 参数 doc、lines 为报告原件和保留物理列位置的实际内容。
 // 返回值 能定位到唯一结论行的等级和原文。
 func reportConclusionGrades(doc Document, lines []Line) []protectionField {
+	if doc.ParsedPDF != nil {
+		return pdfConclusionGrades(doc, lines)
+	}
 	type row struct{ table, number int }
 	headers := make(map[row]map[int]string)
 	lastRows := make(map[int]int)
@@ -686,6 +697,10 @@ func checkMatrixSelection(out *evaluation, doc Document, table, subject, degree 
 	label := []string{"R09 表一", "R13 表二"}[table-1]
 	checkMatrixFixedText(out, doc, table, label)
 	selection := readMatrixSelection(doc, table)
+	if doc.ParsedPDF != nil && !completePDFRange(doc) {
+		out.Manual = append(out.Manual, label+" 识别范围不完整，请核对原件底纹")
+		return
+	}
 	if selection.ambiguous {
 		out.Manual = append(out.Manual, label+"有多张同名矩阵，底纹需按实际对象核验")
 		return

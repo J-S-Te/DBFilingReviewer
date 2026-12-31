@@ -99,8 +99,8 @@ func SealTargetPage(doc Document) int {
 	return evidencePageNumber(ref.Location)
 }
 
-// PlanLocalSealChecks 用途 在确认证据与单位一致时发布可定位的签章回执。
-// 参数 docs、unit 为当前对象的 PDF 原件和可信备案单位。
+// PlanLocalSealChecks 用途 对照图内印文和单位核验本地或解析服务提供的印章观察。
+// 参数 docs 为当前对象的 PDF 原件，unit 为可信备案单位。
 // 返回值 仅包含获得红章和属名双重依据的确定性回执。
 func PlanLocalSealChecks(docs []Document, unit Unit) []AuditSubcheck {
 	name := comparable(unit.Name)
@@ -109,6 +109,10 @@ func PlanLocalSealChecks(docs []Document, unit Unit) []AuditSubcheck {
 	}
 	var checks []AuditSubcheck
 	for _, doc := range docs {
+		if doc.ParsedPDF != nil {
+			checks = append(checks, pdfSealChecks(doc, unit)...)
+			continue
+		}
 		if !IsPDFSealMaterial(doc.FileName) || len(doc.SealObservations) == 0 || (doc.Kind != form && doc.Kind != report) {
 			continue
 		}

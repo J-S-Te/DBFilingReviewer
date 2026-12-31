@@ -15,7 +15,7 @@ var commissionDateSignals = []string{
 // 参数 doc 为与备案表配对的定级报告，含原始章节和定位信息。
 // 返回值 正文和结论均可定位且全文没有投运线索时为真，残缺材料和含糊表述仍需核对。
 func reportOmitsCommissionDate(doc Document) bool {
-	if doc.Kind != report || !readableDateMaterial(doc) {
+	if doc.Kind != report || !readableDateMaterial(doc) || doc.ParsedPDF != nil && !completePDFRange(doc) {
 		return false
 	}
 	var chapter string

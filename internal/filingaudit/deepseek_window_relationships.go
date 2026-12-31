@@ -51,7 +51,7 @@ type windowTableLinksKey struct{}
 // 返回值 按物理表行组织的续行关系，含无法可靠回溯的关系。
 // 仅处理带明确物理坐标的 DOCX，旧版 Word 等原有路径照常运行。
 func documentWindowTableLinks(doc Document, masked []string) windowTableLinks {
-	if doc.UnreadableReason != "" || !strings.EqualFold(filepath.Ext(doc.FileName), ".docx") {
+	if doc.UnreadableReason != "" || doc.ParsedPDF == nil && !strings.EqualFold(filepath.Ext(doc.FileName), ".docx") {
 		return nil
 	}
 	if !slices.ContainsFunc(doc.Lines, func(line Line) bool {

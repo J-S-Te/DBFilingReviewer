@@ -82,7 +82,7 @@ func routeDirectAuditDocument(doc filingaudit.Document, remaining int) []filinga
 	return []filingaudit.Document{doc}
 }
 
-// isolateDirectAuditDocument 划出单份可确认正文，并记录未确认标题的位置。
+// isolateDirectAuditDocument 用途 划出单份可确认正文，并记录未确认标题的位置。
 // 参数 doc、anchor、headings 为原件、已确认标题及按原件顺序的候选标题，first 表示首份已确认正文。
 // 返回值 只含已确认正文的材料，以及有疑义位置的说明。
 func isolateDirectAuditDocument(doc filingaudit.Document, anchor directAuditHeading,
@@ -110,6 +110,9 @@ func isolateDirectAuditDocument(doc filingaudit.Document, anchor directAuditHead
 	}
 	if start > 0 || end < len(doc.Lines) {
 		doc.Lines = doc.Lines[start:end:end]
+		if doc.ParsedPDF != nil {
+			filingaudit.RebasePDFRows(doc.Lines)
+		}
 		// 取证必须使用划分后的锚点，附件级证据无法对应裁剪后的正文。
 		doc.Images, doc.LocalTopologyText, doc.VisualGaps = nil, nil, nil
 	}

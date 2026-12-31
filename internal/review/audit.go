@@ -71,6 +71,20 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 	receipts *auditReceipts, prior *priorReview, events *auditStream,
 ) {
 	docs = filingaudit.FilingReviewMaterials(docs)
+	var stopped []filingaudit.Document
+	docs = slices.DeleteFunc(docs, func(doc filingaudit.Document) bool {
+		if !doc.StoppedPDF() {
+			return false
+		}
+		stopped = append(stopped, doc)
+		return true
+	})
+	publicationDocs := docs
+	certificate := func(doc filingaudit.Document) bool { return doc.Kind == "certificate" && doc.ParsedPDF != nil }
+	if slices.ContainsFunc(docs, certificate) {
+		ctx = filingaudit.WithPDFCertificates(ctx, docs)
+		docs = slices.DeleteFunc(slices.Clone(docs), certificate)
+	}
 	unit := reviewUnit(input)
 	directory := make(map[string]filingaudit.DirectoryAuditRecord, len(input.Directory))
 	for code, record := range input.Directory {
@@ -81,8 +95,9 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 	const missing = "未取得可审核的备案表或定级报告，本批无法核对材料内容"
 	var progress filingaudit.BatchProgress
 	if events != nil {
-		coverage, issues := filingaudit.InitialPreparedAuditReview(docs, plan)
-		if len(docs) == 0 {
+		coverage, issues := filingaudit.InitialPreparedAuditReview(publicationDocs, plan)
+		coverage.RecordPDFStops(stopped)
+		if len(docs) == 0 && len(stopped) == 0 {
 			coverage.AddKind(filingaudit.GapKindUnreadable, filingaudit.Document{}, "主材料", missing)
 		}
 		if events.send(auditEvent{Type: "initial", Coverage: coverage, ConfirmedIssues: issues}) != nil {
@@ -99,12 +114,14 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 	retryable := false
 	timedOut := false
 	previousProgress := receipts.completedCount()
-	if len(docs) == 0 && events != nil {
-		if input.AuthorizeText {
+	if len(docs) == 0 && (events != nil || len(stopped) > 0 || len(publicationDocs) > 0) {
+		if input.AuthorizeText || len(stopped) > 0 || len(publicationDocs) > 0 {
 			mode = "partial"
 		}
 		batch.Coverage = &filingaudit.Coverage{}
-		batch.Coverage.AddKind(filingaudit.GapKindUnreadable, filingaudit.Document{}, "主材料", missing)
+		if len(stopped) == 0 {
+			batch.Coverage.AddKind(filingaudit.GapKindUnreadable, filingaudit.Document{}, "主材料", missing)
+		}
 	} else if input.AuthorizeText && client != nil {
 		if input.AuthorizeImages {
 			ctx = filingaudit.WithTargetImageAuthorization(ctx)
@@ -160,13 +177,26 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 			input.Previous = prior.Coverage.Conclusions
 		}
 	}
+	if len(stopped) > 0 {
+		if batch.Coverage == nil {
+			batch.Coverage = &filingaudit.Coverage{}
+		}
+		batch.Coverage.RecordPDFStops(stopped)
+		if mode == "model" {
+			mode = "partial"
+		}
+	}
 	checks := batch.Checks
 	// 流式平台按模型执行状态续审，外部调用无回执时不得用整批本地结果代替。
 	modelRan := len(checks) > 0 || events != nil && input.AuthorizeText && len(docs) > 0
-	if !modelRan {
+	if !modelRan && (len(docs) > 0 || len(stopped)+len(publicationDocs) == 0) {
 		checks = filingaudit.Evaluate(docs, unit, time.Now().In(time.FixedZone("CST", 8*3600)))
 	}
-	result.publish(docs, plan, checks, batch, finished, input.Level, true, blocked, comprehensive, modelRan)
+	result.publish(publicationDocs, plan, checks, batch, finished, input.Level, true, blocked, comprehensive, modelRan)
+	if len(docs) == 0 && len(result.Coverage.PDFParses) > 0 && result.Checks == nil {
+		// 未进入审核的回执也满足快照的数组契约，避免伪造已执行的规则。
+		result.Checks = []filingaudit.Result{}
+	}
 	if mode == "model" && result.Comprehensive != nil && result.Comprehensive.Status == "partial" {
 		mode = "partial"
 	}
