@@ -174,7 +174,7 @@ def legacy_config():
     return model, {key: source[key] for key in CHANNELS if key in source}
 
 
-def validate(model, env):
+def validate(model, env, *, require_pdf=True):
     """用途 验证解析配置、模型类型、视觉开关、服务身份及脱敏明细政策。
     参数 model 为无内嵌密钥的审核策略，env 是本机服务配置。
     返回值 无，缺凭据或混用了不同通道则中止。
@@ -185,7 +185,7 @@ def validate(model, env):
             "审核服务配置不完整")
     enabled = env.get("DBFP_ENABLED", "true")
     require(enabled in {"true", "false"}, "PDF 解析开关须为布尔值")
-    if enabled == "true":
+    if enabled == "true" and require_pdf:
         require(env.get("DBFP_TOKEN") and env.get("DBFP_ENDPOINT", "").startswith("https://")
                 and re.fullmatch(r"[1-9][0-9]*", env.get("DBFP_MAX_CONCURRENCY", "2")),
                 "请核对 PDF 解析端点、服务令牌和并发配置")
@@ -310,7 +310,8 @@ def compose(record, *arguments):
     folder = HOME / record["folder"]
     env = settings(folder / "reviewer.env")
     config = json.loads(read(folder / "lan/filing-audit.json", private=False))
-    validate(config, env)
+    # 旧版本快照可能先于 PDF 解析默认开启生成，不能因其没有解析配置而阻止切版或回退。
+    validate(config, env, require_pdf=False)
     require(env["REVIEW_REVISION"] == record["sha"], "发布快照与版本不符")
     env["REVIEW_CONFIG_DIR"] = str(folder / "lan")
     return run(["docker", "compose", "--env-file", "/dev/null", "-p", "dbfilingreviewer-lan",

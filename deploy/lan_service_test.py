@@ -150,6 +150,7 @@ class LocalRelease(unittest.TestCase):
         env.pop("DBFP_ENDPOINT", None)
         env.pop("DBFP_TOKEN", None)
         env.pop("DBFP_ENABLED", None)
+        service.validate(self.legacy, env, require_pdf=False)
         with self.assertRaises(service.Failure):
             service.validate(self.legacy, env)
         env["DBFP_ENABLED"] = "false"
@@ -192,6 +193,25 @@ class LocalRelease(unittest.TestCase):
         runtime.chmod(0o644)
         with self.assertRaises(service.Failure):
             service.release("deploy", self.b, "")
+
+    # 用途 验证旧版本快照没有 DBFP 配置时仍可核对 Compose，缺失解析配置的新发布继续被拒绝。
+    # 参数 self 提供已发布版本快照和模拟服务。
+    # 返回值 无，旧快照被误拦、越权放宽或新发布放松校验时失败。
+    def test_legacy_snapshot_without_pdf_config(self):
+        service.release("deploy", self.a, "")
+        record = json.loads((self.home / "release.json").read_text())["current"]
+        folder = self.home / record["folder"]
+        snapshot = service.settings(folder / "reviewer.env")
+        for key in ("DBFP_ENDPOINT", "DBFP_TOKEN", "DBFP_ENABLED"):
+            snapshot.pop(key, None)
+        (folder / "reviewer.env").write_text(service.encode(snapshot))
+        service.compose(record, "config", "--quiet")
+        server = service.settings(self.home / "reviewer.env")
+        server.pop("DBFP_ENDPOINT", None)
+        server.pop("DBFP_TOKEN", None)
+        (self.home / "reviewer.env").write_text(service.encode(server))
+        with self.assertRaises(service.Failure):
+            service.provision(self.b)
 
     # 用途 检查旧单通道文件内凭据迁出以及双通道缺少密钥时中止。
     # 参数 self 提供合成通道配置。
