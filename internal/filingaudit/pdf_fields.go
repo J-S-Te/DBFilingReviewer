@@ -1,6 +1,7 @@
 package filingaudit
 
 import (
+	"sort"
 	"strings"
 
 	"dbfilingreviewer/internal/dbfpclient"
@@ -169,7 +170,7 @@ func (p *pdfProjection) readFields(records []dbfpclient.Record) {
 		if line.PDFUncertain {
 			line.Text = ""
 		} else if fields := p.fields[line.PDFBlockID]; len(fields) != 0 {
-			line.Text = pdfFieldText(line.Text, fields)
+			line.Text = pdfFieldText(line.PDFBlockID, line.Text, fields)
 		}
 	}
 }
@@ -229,7 +230,13 @@ func pdfMarkedOption(option *dbfpclient.Option, known bool) (string, bool) {
 // pdfFieldText 用途 沿用完整原文，仅在视觉读数优先或已证明空白时改用可核验字段。
 // 参数 original 为文字层内容，fields 为该原件块的实印值及选项。
 // 返回值 供规则读取的文字，不向原件添加缺少依据的标签或空位。
-func pdfFieldText(original string, fields []pdfBlockField) string {
+func pdfFieldText(blockID, original string, fields []pdfBlockField) string {
+	type textGroup struct {
+		label string
+		parts []string
+	}
+	var groups []*textGroup
+	byLabel := make(map[string]*textGroup)
 	var parts []string
 	rebuild := false
 	for _, item := range fields {
@@ -238,6 +245,16 @@ func pdfFieldText(original string, fields []pdfBlockField) string {
 		}
 		rebuild = rebuild || item.field.Option != nil || item.text == "" ||
 			!strings.Contains(original, item.text)
+		label := pdfFieldLabel(item)
+		group := byLabel[label]
+		if group == nil {
+			group = &textGroup{label: label}
+			byLabel[label] = group
+			groups = append(groups, group)
+		}
+		if item.text != "" {
+			group.parts = append(group.parts, item.text)
+		}
 	}
 	if fields[0].field.Slot > 0 {
 		if len(parts) < len(fields) {
@@ -253,9 +270,112 @@ func pdfFieldText(original string, fields []pdfBlockField) string {
 	if !rebuild {
 		return original
 	}
-	prefix := pdfPrintedLabel(original, pdfFieldLabel(fields[0]))
-	if prefix != "" && len(parts) != 0 {
-		return prefix + " " + strings.Join(parts, " ")
+	if synced, ok := pdfSyncedOptionText(blockID, original, fields); ok {
+		return synced
 	}
-	return strings.Join(parts, " ")
+	var rebuilt []string
+	for _, group := range groups {
+		if len(group.parts) == 0 {
+			continue
+		}
+		value := strings.Join(group.parts, " ")
+		if prefix := pdfFieldTextPrefix(original, group.label); prefix != "" {
+			value = prefix + " " + value
+		}
+		rebuilt = append(rebuilt, value)
+	}
+	return strings.Join(rebuilt, " ")
+}
+
+// pdfSyncedOptionText 用途 只在勾选状态有变化时替换原件勾选符号，保留“附件名称”等非字段原文。
+// 参数 blockID 为当前原文块，original 为原文，fields 为同块字段。
+// 返回值 同步后的原文及是否可以原地更新；选项证据不完整时退回整块重建。
+func pdfSyncedOptionText(blockID, original string, fields []pdfBlockField) (string, bool) {
+	type edit struct {
+		at   int
+		size int
+		text string
+	}
+	var edits []edit
+	options := 0
+	for _, item := range fields {
+		if item.field.Option == nil {
+			if item.text == "" || !strings.Contains(original, item.text) {
+				return "", false
+			}
+			continue
+		}
+		option := item.field.Option
+		if option.Selected != "YES" && option.Selected != "NO" {
+			return "", false
+		}
+		quote := ""
+		for _, anchor := range item.field.Reading.Evidence {
+			if anchor.Block == blockID && anchor.Quote != "" && strings.Contains(original, anchor.Quote) {
+				quote = anchor.Quote
+				break
+			}
+		}
+		if quote == "" {
+			return "", false
+		}
+		offset := strings.IndexAny(quote, "☑☒✓✔√□☐")
+		if offset < 0 {
+			return "", false
+		}
+		start := strings.Index(original, quote)
+		if start < 0 {
+			return "", false
+		}
+		marker := string([]rune(quote[offset:])[0])
+		mark := "□"
+		if option.Selected == "YES" {
+			mark = "☑"
+		}
+		edits = append(edits, edit{at: start + offset, size: len(marker), text: mark})
+		options++
+	}
+	if options == 0 || pdfCheckboxCount(original) != options {
+		return "", false
+	}
+	sort.Slice(edits, func(i, j int) bool { return edits[i].at < edits[j].at })
+	for i := 1; i < len(edits); i++ {
+		if edits[i].at < edits[i-1].at+edits[i-1].size {
+			return "", false
+		}
+	}
+	out := []byte(original)
+	for _, edit := range edits {
+		if edit.size != len(edit.text) || edit.at+edit.size > len(out) {
+			return "", false
+		}
+		copy(out[edit.at:edit.at+edit.size], edit.text)
+	}
+	return string(out), true
+}
+
+// pdfCheckboxCount 用途 核对原文实际勾选符号数量，避免原地更新遗漏未被字段覆盖的选项。
+// 参数 text 为原文。
+// 返回值 可识别勾选符号的数量。
+func pdfCheckboxCount(text string) int {
+	count := 0
+	for _, ch := range text {
+		if strings.ContainsRune("☑☒✓✔√□☐", ch) {
+			count++
+		}
+	}
+	return count
+}
+
+// pdfFieldTextPrefix 用途 重建文本时恢复原件中实际存在的栏名，避免同一块多字段丢失后续标签。
+// 参数 original 为原始文字层，label 为当前字段组对应栏名。
+// 返回值 可引用的栏名片段；原件未出现该栏名时为空，不伪造标签。
+func pdfFieldTextPrefix(original, label string) string {
+	if label == "" || !strings.Contains(original, label) {
+		return ""
+	}
+	if printed := pdfPrintedLabel(original, label); printed != "" {
+		return printed
+	}
+	return label
 }

@@ -133,6 +133,11 @@ func (result *Output) runAudit(ctx context.Context, input Input, docs []filingau
 			ctx = filingaudit.WithMathPrefilterResults(ctx, math)
 		}
 		ctx = observe(ctx, client.ModelBatchLimits(), &metrics, events, receipts)
+		if vision, ok := client.(interface {
+			VisionSealChecks(context.Context, []filingaudit.Document, filingaudit.Unit) []filingaudit.AuditSubcheck
+		}); ok {
+			plan = append(plan, vision.VisionSealChecks(ctx, docs, unit)...)
+		}
 		var err error
 		// 本机识别标签只用于发布阶段的原件证据，避免其进入模型或检查点。
 		modelDocs := slices.Clone(docs)

@@ -15,6 +15,7 @@ import (
 	"dbfilingreviewer/internal/filingaudit"
 	"dbfilingreviewer/internal/filingpolicy"
 	"dbfilingreviewer/internal/localwork"
+	"dbfilingreviewer/internal/reportextract"
 )
 
 type pdfPermissionKey struct{}
@@ -85,7 +86,9 @@ func shouldParsePDF(ctx context.Context, doc filingaudit.Document, name, kind st
 // readPDF 用途 在本批期限内提交原件，隔离执行错误、材料驳回与可用证据。
 // 参数 ctx 为读取授权，doc 为材料身份，src 和 size 为已限量的原件及其长度。
 // 返回值 附带受控缺口或可供共用审核的文档。
-func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.ReaderAt, size int64) filingaudit.Document {
+func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.ReaderAt, size int64,
+	model *filingaudit.ModelClient,
+) filingaudit.Document {
 	doc.PDFReceipt = &dbfpclient.Result{}
 	if s.pdf == nil {
 		doc.UnreadableReason = "未启用 PDF 解析服务，请核对服务配置"
@@ -114,12 +117,43 @@ func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.
 		doc.UnreadableReason = pdfFailure(err)
 		return doc
 	}
+	if result.Document != nil {
+		trimBlankPDFPages(ctx, data, result.Document)
+	}
 	doc.PDFReceipt = &result
 	if result.Rejected {
 		doc.UnreadableReason = "填表说明将复选标记显示为数字 0，请修复复选框字体后重新导出并提交备案表"
 		return doc
 	}
-	return filingaudit.ProjectPDF(doc, result.Document)
+	projected := filingaudit.ProjectPDF(doc, result.Document)
+	return attachPDFSealImage(ctx, projected, data, model)
+}
+
+// attachPDFSealImage 用途 在获准图像外发时准备待复核的盖章页，不在此阶段调用模型。
+// 参数 ctx 为办件上下文，doc 为已投影材料，data 为已验源 PDF，model 为可选视觉通道。
+// 返回值 附加了盖章页图像的材料；未获授权、未配置视觉或无法定位页面时不附加。
+func attachPDFSealImage(ctx context.Context, doc filingaudit.Document, data []byte,
+	model *filingaudit.ModelClient,
+) filingaudit.Document {
+	if model == nil || !model.FilingVisionEnabled() ||
+		!filingaudit.IsPDFSealMaterial(doc.FileName) || (doc.Kind != "filing_form" && doc.Kind != "classification_report") {
+		return doc
+	}
+	page := filingaudit.SealTargetPage(doc)
+	if page == 0 && doc.ParsedPDF != nil {
+		page = doc.ParsedPDF.Source.PageCount
+	}
+	if page < 1 {
+		return doc
+	}
+	picture, ok := reportextract.FilingPDFPageImage(ctx, bytes.NewReader(data), page)
+	if !ok {
+		return doc
+	}
+	doc.SealImages = append(doc.SealImages, filingaudit.Image{RuleID: "seals",
+		Location: fmt.Sprintf("第 %d 页", page), MIME: picture.MIME, Data: picture.Data,
+		PDFAnchor: filingaudit.PDFEvidenceAnchor{Page: page}})
+	return doc
 }
 
 // parse 用途 合并同案同源同授权的解析，普通请求与失败不跨调用复用。

@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"dbfilingreviewer/internal/dbfpclient"
 )
 
 // pdfContractRows 用途 读取交接契约的表头和逐项数据，不将检查点清单作为生产规则。
@@ -55,5 +57,33 @@ func TestPDFCheckpointContract(t *testing.T) {
 	}
 	if len(catalog) != 0 || len(groups) != 133 {
 		t.Fatalf("有 %d 个检查点未映射，字段组 %d", len(catalog), len(groups))
+	}
+}
+
+// TestPDFFormGroupsHaveProjectionRoute 用途 防止解析契约新增表单字段组或字段后没有对应投影入口。
+// 参数 t 为当前字段清单和投影标签的测试上下文。
+// 返回值 无；需直接读取记录或结构的分组单独登记，其余分组每个成员都必须有可路由栏名。
+func TestPDFFormGroupsHaveProjectionRoute(t *testing.T) {
+	// 封面、用章、表头由记录读取器或结构逻辑直接消费；表四证明及平台由证明读取器消费。
+	// 表四角色分支按物理表格实际印刷栏名定位，不依赖合成标签。
+	direct := map[string]bool{
+		"F0.cover": true, "F0.instructions": true, "F0.seal": true,
+		"F1.head": true, "F2.head": true, "F3.head": true,
+		"F4.head": true, "F5.head": true, "F6.head": true,
+		"F4.application": true, "F4.cloudProof": true, "F4.customer": true,
+		"F4.dataProof": true, "F4.platform": true, "F4.provider": true,
+	}
+	for _, row := range pdfContractRows(t, "fields.csv") {
+		group := row[0]
+		if !strings.HasPrefix(group, "F") || direct[group] {
+			continue
+		}
+		record := &dbfpclient.Record{Group: group}
+		for _, key := range strings.Fields(row[2]) {
+			label := pdfFieldLabel(pdfBlockField{record: record, field: &dbfpclient.Field{Key: key}})
+			if label == "" {
+				t.Errorf("表单字段组 %s 的成员 %s 没有投影标签", group, key)
+			}
+		}
 	}
 }

@@ -54,6 +54,7 @@ func ProjectPDF(doc Document, parsed *dbfpclient.Document) Document {
 	p.attachStructure()
 	p.attachMatrices()
 	doc.Lines, doc.ParsedPDF = p.lines, parsed
+	projectConclusionTableRows(&doc)
 	doc.proof = nil
 	projectPDFCertificateSlots(&doc)
 	return doc

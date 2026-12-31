@@ -70,15 +70,13 @@ func protectionMatrixPairOutcomes(formDoc, reportDoc Document, object string) [2
 		}
 		return outcomes
 	}
-	if formDoc.ParsedPDF != nil && !completePDFRange(formDoc) ||
-		reportDoc.ParsedPDF != nil && !completePDFRange(reportDoc) {
-		for i, field := range protectionMatrixPairFields {
-			outcomes[i].Manual = []string{field.reportLabel + " 或表三识别范围不完整，请核对实际勾选和灰格是否唯一"}
-		}
-		return outcomes
-	}
 	parts := filingMatrixAlignmentParts(formDoc)
 	for i := range protectionMatrixPairFields {
+		if reportDoc.ParsedPDF != nil && !pdfMatrixComplete(reportDoc, i+1) {
+			outcomes[i].Manual = []string{protectionMatrixPairFields[i].reportLabel +
+				" 矩阵底纹、坐标或等级未完整识别，请核对实际勾选和灰格是否唯一"}
+			continue
+		}
 		selected := reportGrayMatrixSelection(reportDoc, i+1)
 		outcomes[i] = compareProtectionMatrixSelection(formDoc, parts[i], selected, i, object)
 	}
@@ -150,10 +148,11 @@ func reportGrayMatrixSelection(doc Document, table int) reportMatrixSelection {
 // 参数 fill 为原件读取的 RGB 或已确认的灰色读数。
 // 返回值 实际明确为灰色时为真，黑白不计。
 func grayMatrixFill(fill string) bool {
-	if fill == "灰色" {
+	fill = strings.TrimSpace(fill)
+	if fill == "灰色" || strings.EqualFold(fill, "GRAY") {
 		return true
 	}
-	fill = strings.ToUpper(fill)
+	fill = strings.TrimPrefix(strings.ToUpper(fill), "#")
 	return len(fill) == 6 && fill != "000000" && fill != "FFFFFF" &&
 		strings.Trim(fill, "0123456789ABCDEF") == "" && fill[:2] == fill[2:4] && fill[:2] == fill[4:]
 }

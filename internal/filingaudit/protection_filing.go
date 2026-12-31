@@ -63,11 +63,15 @@ func filingTableProtectionParts(doc Document, table filingSubcheckRows) [3]filin
 	var parts [3]filingProtectionPart
 	current := -1
 	for _, row := range table.rows {
+		var rowLabels [3]bool
 		for _, cell := range row.Cells {
 			if next := filingProtectionPartIndex(cell.Text); next >= 0 {
 				current = next
 				parts[current].label = filingCellEvidence(doc, cell)
-				parts[current].labelsRead++
+				if !rowLabels[next] {
+					parts[current].labelsRead++
+					rowLabels[next] = true
+				}
 				continue
 			}
 			if current >= 0 && containsOne(cell.Text, []string{"定级时间", "定级报告", "评审情况", "上级行业主管"}) {

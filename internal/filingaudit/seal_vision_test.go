@@ -1,0 +1,50 @@
+package filingaudit
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+)
+
+// TestVisionSealChecksMatchAndMismatch 用途 验证盖章页使用现有视觉通道，
+// 仅红章清晰且印文与备案单位一致时生成已核回执，印文不同则保持待核。
+// 参数 t 为测试上下文。
+// 返回值 无。
+func TestVisionSealChecksMatchAndMismatch(t *testing.T) {
+	var mismatch atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture-key" {
+			t.Error("未复用已有视觉凭据")
+		}
+		content := `{"red_seal":true,"readable":true,"seal_text":"合成测试单位","reason":"红色圆章清晰"}`
+		if mismatch.Load() {
+			content = `{"red_seal":true,"readable":true,"seal_text":"其他单位","reason":"印文不一致"}`
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{
+			"message": map[string]string{"content": content}, "finish_reason": "stop"}},
+			"usage": map[string]int{"prompt_tokens": 60, "completion_tokens": 25}})
+	}))
+	defer server.Close()
+	model := newDeepSeek(DeepSeekConfig{Model: "fixture", VisionModel: "fixture-vision", TimeoutSeconds: 2}, "fixture-key")
+	model.endpoint = server.URL
+	model.config.IncludeImages = true
+	doc := Document{Kind: form, AttachmentID: "form", FileName: "备案表.pdf"}
+	doc.SealImages = []Image{{RuleID: "seals", Location: "第 1 页", MIME: "image/jpeg",
+		Data: []byte("fixture-seal-page"), PDFAnchor: PDFEvidenceAnchor{Page: 1}}}
+	ctx := WithTargetImageAuthorization(t.Context())
+	checks := PlanVisionSealChecks(ctx, []Document{doc}, model, Unit{Name: "合成测试单位"})
+	if len(checks) != 1 || checks[0].Status != "checked" || len(checks[0].Evidence) != 1 ||
+		checks[0].Evidence[0].Quote != "合成测试单位" || checks[0].Evidence[0].Kind != "image" ||
+		checks[0].Evidence[0].PDFAnchor.Page != 1 {
+		t.Fatalf("清晰一致的印章复核回执错误: %+v", checks)
+	}
+	mismatch.Store(true)
+	if denied := PlanVisionSealChecks(ctx, []Document{doc}, model, Unit{Name: "合成测试单位"}); len(denied) != 0 {
+		t.Fatalf("印文不一致时不得生成已核回执: %+v", denied)
+	}
+	if denied := PlanVisionSealChecks(t.Context(), []Document{doc}, model, Unit{Name: "合成测试单位"}); len(denied) != 0 {
+		t.Fatal("未授权外发图像时不得调用或生成已核回执")
+	}
+}

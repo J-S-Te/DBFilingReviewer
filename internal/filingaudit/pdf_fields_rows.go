@@ -129,6 +129,14 @@ func (p *pdfProjection) attachFormRow(indexes []int, sheets map[string]int) {
 // 参数 row 为当前行，cell 为所在原件格，fields 为同一块对应的字段。
 // 返回值 无，同一字段的单位和数量合读，不同记录不相互借值。
 func (p *pdfProjection) appendFormCell(row *filingFormRow, cell filingFormCell, fields []pdfBlockField) {
+	// PDF 合并标签栏的续行没有第一列格位，首字段位于后续物理列时不得补造首栏标签，
+	// 否则会把表一 14/15 等按标签合并的数量块拆成多个块。
+	inferLabel := len(row.Cells) == 0
+	if inferLabel && cell.Line >= 0 && cell.Line < len(p.lines) {
+		if position := p.lines[cell.Line].Structure; position != nil && position.Table > 0 && position.Column > 1 {
+			inferLabel = false
+		}
+	}
 	split := false
 	for len(fields) > 0 {
 		label := pdfFieldLabel(fields[0])
@@ -139,11 +147,11 @@ func (p *pdfProjection) appendFormCell(row *filingFormRow, cell filingFormCell, 
 		}
 		split = split || end < len(fields)
 		if split {
-			cell.Text = maskPersonalData(pdfFieldText("", fields[:end]))
+			cell.Text = maskPersonalData(pdfFieldText("", "", fields[:end]))
 		}
 		digits := p.numbers[record]
 		if len(digits) == 0 || digits[0].Line == cell.Line {
-			appendPDFFormValue(row, cell, label, split, digits)
+			appendPDFFormValue(row, cell, label, split, inferLabel, digits)
 		}
 		fields = fields[end:]
 	}
@@ -152,7 +160,7 @@ func (p *pdfProjection) appendFormCell(row *filingFormRow, cell filingFormCell, 
 // appendPDFFormValue 用途 对同格标签与值分栏，缺少印刷标签时仅添加内部匹配键。
 // 参数 row 为当前行，cell 为值格，label 为路由键，split 表示多栏，digits 为编号槽。
 // 返回值 无，路由键没有原件引证，槽位则保留各自物理块。
-func appendPDFFormValue(row *filingFormRow, cell filingFormCell, label string, split bool,
+func appendPDFFormValue(row *filingFormRow, cell filingFormCell, label string, split, inferLabel bool,
 	digits []filingFormCell,
 ) {
 	printed := pdfPrintedLabel(cell.Text, label)
@@ -162,7 +170,7 @@ func appendPDFFormValue(row *filingFormRow, cell filingFormCell, label string, s
 		heading.Text = printed
 		row.Cells = append(row.Cells, heading)
 		cell.Text = strings.TrimLeft(cell.Text[len(printed):], " ：:\t　")
-	case (split || len(row.Cells) == 0) && label != "":
+	case (split || inferLabel) && label != "":
 		row.Cells = append(row.Cells, filingFormCell{Text: label, Line: -1, End: -1})
 	}
 	if len(digits) > 0 {

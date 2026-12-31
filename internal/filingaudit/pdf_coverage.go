@@ -3,6 +3,7 @@ package filingaudit
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	v1 "dbfilingreviewer/api/v1"
 )
@@ -46,10 +47,15 @@ func (coverage *Coverage) RecordPDFStops(docs []Document) {
 // 返回值 已完整识别且页面、各章和读数均可用时为真。
 func completePDFRange(doc Document) bool {
 	d := doc.ParsedPDF
-	if d == nil || doc.UnreadableReason != "" || d.Coverage != "CLOSED" || len(d.Gaps) > 0 || len(doc.Lines) == 0 {
+	if d == nil || doc.UnreadableReason != "" || d.Coverage != "CLOSED" || len(doc.Lines) == 0 {
 		return false
 	}
+	headingOnly := make(map[string]bool)
 	for _, s := range d.Scopes {
+		if s.Code == "UNKNOWN" && headingOnlyPDFScope(doc, s.ID) {
+			headingOnly[s.ID] = true
+			continue
+		}
 		if s.Coverage != "CLOSED" || s.Code == "UNKNOWN" {
 			return false
 		}
@@ -64,7 +70,95 @@ func completePDFRange(doc Document) bool {
 			return false
 		}
 	}
+	blockScope := make(map[string]string, len(d.Blocks))
+	for _, block := range d.Blocks {
+		blockScope[block.ID] = block.Scope
+	}
+	for _, gap := range d.Gaps {
+		if headingOnly[gap.Target] || headingOnly[blockScope[gap.Target]] {
+			continue
+		}
+		return false
+	}
 	return !slices.ContainsFunc(doc.Lines, func(l Line) bool { return l.PDFUncertain })
+}
+
+// headingOnlyPDFScope 用途 识别只含标题的 UNKNOWN scope，避免解析器未归类标题永久阻断整件完整性。
+// 参数 doc 为审核文档，scopeID 为解析范围 ID。
+// 返回值 该范围至少有一个块且所有块都是标题、题签或页码时为真。
+func headingOnlyPDFScope(doc Document, scopeID string) bool {
+	if doc.ParsedPDF == nil {
+		return false
+	}
+	seen := false
+	for _, block := range doc.ParsedPDF.Blocks {
+		if block.Scope != scopeID {
+			continue
+		}
+		seen = true
+		switch block.Type {
+		case "HEADING", "TITLE", "PAGE_MARK":
+		default:
+			return false
+		}
+	}
+	return seen
+}
+
+// pdfMatrixComplete 用途 只按当前等级矩阵已识别交叉格的等级和底纹读数判断矩阵完整性。
+// 参数 doc 为报告材料，table 为 1 业务信息矩阵或 2 系统服务矩阵。
+// 返回值 矩阵交叉格的等级、底纹可确认时为真；不要求整份报告其他页完整。
+func pdfMatrixComplete(doc Document, table int) bool {
+	if doc.ParsedPDF == nil {
+		return true
+	}
+	cells := 0
+	scopes := make(map[string]bool)
+	pages := make(map[int]bool)
+	for _, line := range doc.Lines {
+		cell := line.Matrix
+		if cell == nil || cell.Table != table || cell.X == 0 || cell.Y == 0 {
+			continue
+		}
+		cells++
+		if line.PDFUncertain || line.PDFBlockID == "" || cell.ActualText == "" || levelValue(cell.ActualText) == "" {
+			return false
+		}
+		scopes[line.PDFScope] = true
+		pages[line.PDFAnchor.Page] = true
+	}
+	if cells == 0 {
+		return false
+	}
+	if cells == 9 {
+		return true
+	}
+	// 片段矩阵只在自身 scope、页面明确闭合且没有被指向矩阵格的缺口时才可信。
+	for _, scope := range doc.ParsedPDF.Scopes {
+		if scopes[scope.ID] && scope.Coverage != "CLOSED" {
+			return false
+		}
+	}
+	for _, page := range doc.ParsedPDF.Pages {
+		if pages[page.Page] && page.Coverage != "CLOSED" {
+			return false
+		}
+	}
+	blockScope := make(map[string]string, len(doc.ParsedPDF.Blocks))
+	for _, block := range doc.ParsedPDF.Blocks {
+		blockScope[block.ID] = block.Scope
+	}
+	for _, gap := range doc.ParsedPDF.Gaps {
+		if scopes[gap.Target] || scopes[blockScope[gap.Target]] {
+			return false
+		}
+		if page, ok := strings.CutPrefix(gap.Target, "page:"); ok {
+			if number, err := strconv.Atoi(page); err == nil && pages[number] {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // recordPDFCoverage 用途 复用块级证据，避免把单个空白值或图块判断为整页扫描缺口。

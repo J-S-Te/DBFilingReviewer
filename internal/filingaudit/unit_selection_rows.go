@@ -41,6 +41,18 @@ func planUnitSelectionSubchecks(docs []Document) []AuditSubcheck {
 		if doc.Kind != form {
 			continue
 		}
+		if doc.ParsedPDF != nil {
+			for _, table := range filingSubcheckTables(doc, 1) {
+				row := readUnitSelectionRow(doc, table, unitTypeSelection)
+				if row.heading != "" {
+					plan = append(plan, unitSelectionSubcheck(doc, row))
+				}
+			}
+			if row, ok := pdfIndustrySelectionRow(doc); ok && !(row.complete && len(row.marks) > 1) {
+				plan = append(plan, unitSelectionSubcheck(doc, row))
+			}
+			continue
+		}
 		for _, table := range filingSubcheckTables(doc, 1) {
 			for _, field := range []unitSelectionField{unitTypeSelection, unitIndustrySelection} {
 				row := readUnitSelectionRow(doc, table, field)
@@ -107,9 +119,6 @@ func readUnitSelectionRow(doc Document, table filingSubcheckRows, field unitSele
 	result.valueLines = physicalUnitSelectionLines(doc, cells, *label)
 	if len(result.valueLines) > 0 {
 		result.marks, result.complete = parseUnitSelectionOptions(doc, field, result.valueLines)
-		if doc.ParsedPDF != nil && !completePDFRange(doc) {
-			result.complete = false
-		}
 	}
 	return result
 }

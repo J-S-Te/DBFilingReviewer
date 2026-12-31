@@ -57,7 +57,7 @@ func (s *Service) read(ctx context.Context, item Attachment, file io.ReaderAt, m
 	var originals []filingaudit.Line
 	read := func(ctx context.Context, doc filingaudit.Document, name string, source io.ReaderAt, size int64) (filingaudit.Document, error) {
 		if withEvidence && shouldParsePDF(ctx, doc, name, item.Kind) {
-			return s.readPDF(ctx, doc, source, size), nil
+			return s.readPDF(ctx, doc, source, size, model), nil
 		}
 		lines, err := model.ParsePreparedReviewMaterial(ctx, name, source, size, reportextract.FilingPDFText, reportextract.AttachFilingPDFBoxes)
 		doc.Lines = lines
