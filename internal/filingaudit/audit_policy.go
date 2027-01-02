@@ -10,10 +10,10 @@ import (
 
 // AuditPolicyVersion 是当前业务规则前提配置的版本。修改任何规则前提时必须递增版本，
 // 并在回归测试中保留旧版本行为，避免静默改变审核口径。
-const AuditPolicyVersion = "2027-01-02.1"
+const AuditPolicyVersion = "2027-01-02.2"
 
 // AuditPolicy 保存可在进程启动时注入的业务规则前提；不是模型提示词。
-// 未设置环境变量时使用保守默认：保留既有业务口径。
+// Word 与 PDF 共用一份策略。表内与关联核验默认开启，可分别显式关闭。
 type AuditPolicy struct {
 	Version string `json:"version"`
 	// ResponsibilityNameMatchRequired 为真时，定级报告“直接负责的主管人员”姓名必须与
@@ -26,9 +26,12 @@ type AuditPolicy struct {
 
 // DefaultAuditPolicy 用途 返回未配置时使用的业务规则前提。
 // 参数 无。
-// 返回值 保留既有口径，新增表内和关联核验均须显式开启。
+// 返回值 默认启用主管姓名核对、表内实填核验和关联核验的策略。
 func DefaultAuditPolicy() AuditPolicy {
-	return AuditPolicy{Version: AuditPolicyVersion, ResponsibilityNameMatchRequired: true}
+	return AuditPolicy{
+		Version: AuditPolicyVersion, ResponsibilityNameMatchRequired: true,
+		FilingValueChecks: true, FilingRelationChecks: true,
+	}
 }
 
 var (
@@ -59,7 +62,7 @@ func SetAuditPolicy(policy AuditPolicy) error {
 	return nil
 }
 
-// LoadAuditPolicyJSON 用途 从配置文本加载有版本的业务规则前提。
+// LoadAuditPolicyJSON 用途 按版本加载策略，未指定的扩展检查继承服务默认值。
 // 参数 raw 为一份带版本的 JSON，不允许未知字段或尾随内容。
 // 返回值 校验后的策略；空文本返回默认策略。
 func LoadAuditPolicyJSON(raw string) (AuditPolicy, error) {
@@ -70,8 +73,10 @@ func LoadAuditPolicyJSON(raw string) (AuditPolicy, error) {
 	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
 		return AuditPolicy{}, fmt.Errorf("解析审核业务策略失败: %w", err)
 	}
-	// 纯旧配置保留历史默认值。使用新开关时，未声明的主管核对沿用服务默认策略。
-	var policy AuditPolicy
+	policy := DefaultAuditPolicy()
+	// 用户配置必须自带版本。仅含旧字段的配置保留原主管姓名匹配的缺省行为。
+	policy.Version = ""
+	policy.ResponsibilityNameMatchRequired = false
 	for key, value := range fields {
 		if string(value) == "null" {
 			return AuditPolicy{}, fmt.Errorf("审核策略字段不可为 null")

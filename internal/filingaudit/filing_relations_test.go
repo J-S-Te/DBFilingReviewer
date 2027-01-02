@@ -58,11 +58,10 @@ func relationReportPDF(doc Document) Document {
 	return ProjectPDF(Document{Kind: report, AttachmentID: "r-pdf", FileName: "合成定级报告.pdf"}, parsed)
 }
 
-// TestFilingRelationGrades 用途 在对象数量未变时复核表三实选和表一分级声明，避免借用报告等级。
+// TestFilingRelationGrades 用途 验证默认复核表三与表一等级分布及显式关闭行为。
 // 参数 t 为合成的多对象表单测试上下文。
 // 返回值 无，漏判分布矛盾、误用重复材料或不完整等级时失败。
 func TestFilingRelationGrades(t *testing.T) {
-	useBusinessPolicy(t, relationPolicy)
 	tables := batchCrossFixtureTables()
 	tables[2].rows = append(tables[2].rows, []string{"定级对象名称", "合成甲系统"})
 	tables[6].rows = append(tables[6].rows, []string{"定级对象名称", "合成乙系统"})
@@ -70,6 +69,12 @@ func TestFilingRelationGrades(t *testing.T) {
 	for _, doc := range []Document{inventoryWordFixture(t, "", tables), relationPDF(tables)} {
 		assertExtensionChecks(t, []Document{doc}, map[string]string{"relation_grades": "issue_found"})
 	}
+	t.Run("显式关闭关联核验", func(t *testing.T) {
+		useBusinessPolicy(t, `{"version":"rel-off","filingRelationChecks":false}`)
+		for _, doc := range []Document{inventoryWordFixture(t, "", tables), relationPDF(tables)} {
+			assertExtensionChecks(t, []Document{doc}, nil)
+		}
+	})
 	tables[6].rows[0][1] = "☑第二级"
 	assertExtensionChecks(t, []Document{inventoryWordFixture(t, "", tables)}, nil)
 	tables[6].rows[0][1] = "□第二级 □第三级"

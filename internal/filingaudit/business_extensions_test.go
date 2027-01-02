@@ -25,7 +25,7 @@ func useBusinessPolicy(t *testing.T, raw string) {
 	}
 }
 
-// TestFilingValueChecks 用途 验证表二、表六的矛盾通过两种原件入口得到一致结论。
+// TestFilingValueChecks 用途 验证两种格式默认核对表二、表六，单独关闭后回到旧口径。
 // 参数 t 为合成 Word 与解析回包的测试上下文。
 // 返回值 无，漏判、缺少证据、改变旧口径或误报时失败。
 func TestFilingValueChecks(t *testing.T) {
@@ -36,10 +36,6 @@ func TestFilingValueChecks(t *testing.T) {
 		{"数据总量", "100GB 个人信息 10万条"}, {"数据月增长量", "500GB"}}
 	network := []Document{branchWordFixture(t, "表二 定级对象情况", rows), pdfBranchForm("F2", rows)}
 	units := []Document{branchWordFixture(t, "表六 数据摸底调查表", data), pdfBranchForm("F6", data)}
-	for _, doc := range append(slices.Clone(network), units...) {
-		assertExtensionChecks(t, []Document{doc}, nil)
-	}
-	useBusinessPolicy(t, `{"version":"new","filingValueChecks":true}`)
 	for _, doc := range network {
 		assertExtensionChecks(t, []Document{doc}, map[string]string{
 			"value_province": "issue_found", "value_city": "insufficient_evidence",
@@ -48,6 +44,10 @@ func TestFilingValueChecks(t *testing.T) {
 	for _, doc := range units {
 		assertExtensionChecks(t, []Document{doc}, map[string]string{
 			"value_personal": "issue_found", "value_growth": "insufficient_evidence"})
+	}
+	useBusinessPolicy(t, `{"version":"values-off","filingValueChecks":false}`)
+	for _, doc := range append(slices.Clone(network), units...) {
+		assertExtensionChecks(t, []Document{doc}, nil)
 	}
 }
 
@@ -119,19 +119,23 @@ func TestValueCheckUnits(t *testing.T) {
 	}
 }
 
-// TestExtensionPolicyBoundaries 用途 验证旧策略、空配置、显式关闭姓名匹配和配置错误的边界。
+// TestExtensionPolicyBoundaries 用途 验证空配置和旧策略默认启用，显式关闭互不干扰。
 // 参数 t 为隔离策略解析测试上下文。
 // 返回值 无，改变原有开关或接受无效配置时失败。
 func TestExtensionPolicyBoundaries(t *testing.T) {
 	for _, raw := range []string{"", `{"version":"old","responsibilityNameMatchRequired":true}`} {
 		policy, err := LoadAuditPolicyJSON(raw)
-		if err != nil || !policy.ResponsibilityNameMatchRequired || policy.FilingValueChecks || policy.FilingRelationChecks {
-			t.Fatalf("旧策略不兼容 %v", err)
+		if err != nil || !policy.ResponsibilityNameMatchRequired || !policy.FilingValueChecks || !policy.FilingRelationChecks {
+			t.Fatalf("未指定新开关时应同时核对数值和关联 %v", err)
 		}
 	}
-	p, err := LoadAuditPolicyJSON(`{"version":"new","responsibilityNameMatchRequired":false,"filingRelationChecks":true}`)
+	p, err := LoadAuditPolicyJSON(`{"version":"new","responsibilityNameMatchRequired":false,"filingValueChecks":false}`)
 	if err != nil || p.ResponsibilityNameMatchRequired || p.FilingValueChecks || !p.FilingRelationChecks {
 		t.Fatalf("开关相互影响 %v", err)
+	}
+	p, err = LoadAuditPolicyJSON(`{"version":"rel-off","filingRelationChecks":false}`)
+	if err != nil || !p.ResponsibilityNameMatchRequired || !p.FilingValueChecks || p.FilingRelationChecks {
+		t.Fatalf("关闭关联核验时影响其他检查 %v", err)
 	}
 	for _, raw := range []string{`{"version":"bad","filingRelationChecks":"false"}`, `{"version":"bad"} {}`, `{"version":"bad","filingValueChecks":null}`} {
 		if _, err := LoadAuditPolicyJSON(raw); err == nil {

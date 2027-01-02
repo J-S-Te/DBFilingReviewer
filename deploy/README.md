@@ -16,17 +16,19 @@
 ## 可选的业务审核策略
 
 在审核服务的私有环境文件中配置单行 `FILING_AUDIT_POLICY_JSON`，服务启动时读取。
-两组[业务核验](../docs/pdf-review.md#可选业务规则)默认关闭，对 Word、PDF 与混合办件统一生效。
-`filingValueChecks` 开启 2.1 表内核验，`filingRelationChecks` 开启 2.2 关联核验。
-两项可以单独切换。以下示例保留默认主管人员姓名核对，并开启两组扩展。
+两组[业务核验](../docs/pdf-review.md#可选业务规则)默认开启，对 Word、PDF 与混合办件统一生效。
+未配置策略或旧策略没有指定新开关时，2.1 表内核验和 2.2 关联核验均会执行。
+如需单独关闭，将对应字段 `filingValueChecks` 或 `filingRelationChecks` 设为 `false`。
+以下示例显式写出默认配置。
 
 ```dotenv
-FILING_AUDIT_POLICY_JSON={"version":"2027-01-02.1","responsibilityNameMatchRequired":true,"filingValueChecks":true,"filingRelationChecks":true}
+FILING_AUDIT_POLICY_JSON={"version":"2027-01-02.2","responsibilityNameMatchRequired":true,"filingValueChecks":true,"filingRelationChecks":true}
 ```
 
 已有策略请保留实际使用的 `responsibilityNameMatchRequired` 值，更新版本号并显式指定新开关。
 版本号建议使用字母、数字、短横线或点。开关只接受布尔值，未知字段会导致启动失败。
-变更策略后沿用旧续审键会产生范围冲突，需按新策略重新发起审核。回退时恢复原策略配置。
+变更策略后沿用旧续审键会产生范围冲突，需按新策略重新发起审核。
+在新版中恢复扩展前的审核口径时，需把两个新开关都显式设为 `false`。
 
 ## 可选的 PDF 解析服务
 
