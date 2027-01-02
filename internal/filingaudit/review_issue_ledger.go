@@ -152,7 +152,7 @@ func (ledger *reviewIssueLedger) routePendingKinds(gaps []CoverageGap) {
 	priority := map[string]int{"material": 1, "external": 2, "technical": 3}
 	kinds := make(map[scope]string, len(gaps))
 	for _, gap := range gaps {
-		if gap.SubcheckKey == "" || gap.SubcheckScopeKey == "" {
+		if gap.ScopeOnly || gap.SubcheckKey == "" || gap.SubcheckScopeKey == "" {
 			continue
 		}
 		key := scope{gap.SubcheckRuleID, gap.SubcheckKey, gap.SubcheckScopeKey}

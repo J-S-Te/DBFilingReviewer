@@ -19,6 +19,7 @@ const (
 // Document 是备案附件或其归档成员中已读取的正文。
 type Document struct {
 	// 仅供本次审核按原文块取证，禁止序列化解析服务回包。
+	PDFInitialJob     string               `json:"-"`
 	PDFMemberID       string               `json:"-"`
 	PDFReceipt        *dbfpclient.Result   `json:"-"`
 	ParsedPDF         *dbfpclient.Document `json:"-"`

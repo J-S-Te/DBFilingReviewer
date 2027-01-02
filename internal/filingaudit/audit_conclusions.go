@@ -300,7 +300,7 @@ func collectAuditConclusions(coverage *Coverage, issues []Issue, checks []Result
 		add(item)
 	}
 	for _, item := range coverage.Subchecks {
-		if item.Status == "checked" || item.Status == "not_applicable" ||
+		if item.Status == "checked" || item.Status == "not_applicable" || item.pdfScopeOnly(coverage.Gaps) ||
 			item.RuleID == "seals" && !sealEvidenceApplies(docs, append(slices.Clone(item.Evidence), item.target)) {
 			continue
 		}
@@ -335,7 +335,7 @@ func collectAuditConclusions(coverage *Coverage, issues []Issue, checks []Result
 		add(finding)
 	}
 	for _, gap := range coverage.Gaps {
-		if !sealFormatGapApplies(gap, docs) {
+		if gap.ScopeOnly || !sealFormatGapApplies(gap, docs) {
 			continue
 		}
 		domain, label := auditConclusionDomain(gap.SubcheckRuleID)

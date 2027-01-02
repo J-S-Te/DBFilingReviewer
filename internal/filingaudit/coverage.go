@@ -95,6 +95,7 @@ func IsKnownGapKind(kind GapKind) bool {
 
 // CoverageGap 指向未完成核验的原件、区域和原因。
 type CoverageGap struct {
+	ScopeOnly        bool    `json:"scopeOnly,omitempty"`  // 仅保留在未执行范围，不生成业务待核。
 	ReviewKind       string  `json:"reviewKind,omitempty"` // 终审分流，不改变原缺口类别和业务覆盖状态。
 	PublicationKey   string  `json:"publicationKey,omitempty"`
 	AttachmentID     string  `json:"attachmentId,omitempty"`
@@ -253,9 +254,6 @@ func RecordUnexecutedModelRules(coverage *Coverage, missing []Rule) {
 // 参数 coverage、doc、batch、checks 为覆盖记录、原件、逐件过程及终审结论。
 // 返回值 无，非 PDF 的签章图像不登记覆盖缺口。
 func recordMaterialCoverage(coverage *Coverage, doc Document, batch BatchResult, checks []Result) {
-	for _, gap := range doc.ParseGaps {
-		coverage.AddKind(gap.Kind, doc, gap.Location, gap.Reason)
-	}
 	for _, gap := range doc.VisualGaps {
 		gap.Kind = GapKindVisualUnverified
 		gap.AttachmentID, gap.FileName, gap.ScopeID = doc.AttachmentID, doc.FileName, doc.ScopeID

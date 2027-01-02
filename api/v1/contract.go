@@ -147,6 +147,8 @@ type PDFParseStatus struct {
 	MemberID     string `json:"memberId,omitempty"`
 	ScopeID      string `json:"scopeId,omitempty"`
 	Job          string `json:"job,omitempty"`
+	InitialJob   string `json:"initialJob,omitempty"` // 普通 422 补偿前的可用作业号。
+	Incomplete   bool   `json:"incomplete,omitempty"` // 解析成功但不能据此推断整件完整。
 	Version      string `json:"version,omitempty"`
 	Status       string `json:"status"`
 	Coverage     string `json:"coverage,omitempty"`

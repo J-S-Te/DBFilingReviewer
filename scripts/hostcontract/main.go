@@ -156,7 +156,7 @@ func projectPDFFields(spec *ast.TypeSpec) {
 			return false
 		}
 		switch spec.Name.Name + "." + field.Names[0].Name {
-		case "Document.PDFReceipt", "Document.ParsedPDF", "Document.PDFMemberID", "Line.PDFRawText":
+		case "Document.PDFReceipt", "Document.ParsedPDF", "Document.PDFMemberID", "Document.PDFInitialJob", "Line.PDFRawText":
 			return true
 		case "Coverage.PDFParses":
 			field.Type.(*ast.ArrayType).Elt = ast.NewIdent("PDFParseStatus")

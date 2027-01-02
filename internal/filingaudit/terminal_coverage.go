@@ -21,6 +21,7 @@ func settleTerminalCoverage(coverage *Coverage, checks []Result, docs []Document
 	before := len(coverage.Gaps)
 	settleInapplicableRuleGaps(coverage, checks)
 	settleSemanticHeadingGaps(coverage, docs)
+	coverage.markPDFScopeGaps(docs)
 	if len(coverage.Gaps) < before && len(coverage.Gaps) == 0 &&
 		len(coverage.ReadGaps) == 0 && len(coverage.ContractGaps) == 0 &&
 		!slices.ContainsFunc(coverage.RuleExecutions, func(entry RuleExecution) bool {

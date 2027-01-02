@@ -18,6 +18,14 @@ func (coverage *Coverage) classifyReviewGaps(objects ...semanticObject) bool {
 	}
 	for i := range coverage.Gaps {
 		gap := &coverage.Gaps[i]
+		// 已验源的 PDF 驳回在进入字段审核前就已确定为材料问题。
+		if gap.Kind == GapKindUnreadable && gap.ReviewKind == "material" {
+			continue
+		}
+		if gap.ScopeOnly {
+			gap.ReviewKind = "technical"
+			continue
+		}
 		gap.ReviewKind = gap.reviewKind(coverage.Subchecks)
 		if kind, found := unpaired[gap.SubcheckScopeKey]; found && gap.needsCounterpart(kind) {
 			gap.ReviewKind = "material"

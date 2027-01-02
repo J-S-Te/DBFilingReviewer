@@ -15,6 +15,64 @@ go run ./cmd/filing-audit-benchmark -expected labels.json -actual conclusions.js
 
 基准对照命令读取结论数组，省略 `-reviews` 可只比较预审结果。使用 Word 合成工具时，需要已安装 `python-docx` 的环境。用 `python3 -m unittest scripts.benchmark.test_docx_patcher` 检查补丁和原文坐标。坐标文件可能含原文，使用 `docx_patcher.py extract --out` 指定仅当前用户可读的本地输出目录，切勿提交。
 
+## Word 和 PDF 同源对照
+
+用同一版材料、同一审核策略、相同名录和相同模型设置，分别保留 Word 版和 PDF 版的
+`POST /v1/audits` 最终 JSON。流式请求只取末条成功的结果对象。文字 PDF 和扫描 PDF 分两次对照。
+用已有回执即可，不需要原件、解析凭据或再次调用审核。两份回执和位置标注仅保存在受控本地目录。
+
+```bash
+go run ./tests/filing_audit_parity word.json pdf.json mapping.json
+```
+
+第三个文件由验收者按同源原件独立标注。下面示例核对一份报告中个人信息处理的双边依据。
+
+```json
+{
+  "keys": ["business_use_personal"],
+  "documents": [
+    {
+      "wordId": "report",
+      "pdfId": "p-report",
+      "pageLabels": ["I", "II", "1", "2", "3"],
+      "positions": {
+        "5": {"page": 2, "label": "II"},
+        "8": {"page": 3, "label": "1"}
+      }
+    }
+  ]
+}
+```
+
+- `documents` 逐份对应附件 ID。拆分范围时同时填入 `wordScope`、`pdfScope`，取自各自的 `scopeId`。
+  同侧的附件和范围组合须唯一。多个归档成员无法靠这两项区分时，先按单件导出，不以文件名猜配。
+- `keys` 可省略，默认对照全部业务卡。指定时只比较选中检查点的卡片，双方都缺少指定卡片会记录未核实。
+  共享子项执行状态、技术缺口、重复审核回执仍按整份快照核对。
+- `positions` 用 Word 的 `wordAnchor.paragraph` 段号标出预期物理页与逻辑页。
+  `pageLabels` 按物理页顺序填入平台实际读取的 PDF 页标签，第一页对应数组首项。无页签填空字符串。
+  位置预期需独立查看原件确认。工具检查 `pdfAnchor.page` 及映射后的标签，不代替平台点击验收。
+
+结果只以 `coverage.conclusions` 为已发布的问题来源。按规则、检查点、附件范围和去空白的原文引文逐条配对，
+不依赖卡片 ID、引文顺序或格式专属坐标。无直接引文时参考待核位置及标签，并记录未核实。
+同一检查点有多条不确定候选时，保留单侧结果。只计引文和状态能对应的业务卡，实体签章及技术待核分开统计。
+
+| 输出 | 含义 |
+|---|---|
+| `matchedChecks` | 两边同规则、同子项且执行状态与数量分布相同的子项数。跨格式不直接比较范围键 |
+| `matched`、`verifiedLocations` | 配对后判定和原因一致的卡片数、逐条核实的段页位置数 |
+| `wordOnly`、`pdfOnly` | 仅一侧出现的事项，需结合原件及缺口复核，不能直接认定漏报或误报 |
+| `conclusionChanged`、`reasonChanged`、`evidenceChanged` | 判定、原因或同一检查点的引文有差异 |
+| `pageMismatch`、`labelMismatch` | 物理页或对应的逻辑标签不符 |
+| `duplicateCard`、`duplicateCheck`、`duplicateParse` | 同侧重复发布、同范围重复子项或重复解析回执 |
+| `checkChanged` | 共享检查的执行状态或数量有变化。能对应到唯一卡片差异时附注在该条记录上 |
+
+`differences` 的 `word`、`pdf` 序号从 1 开始，分别回查两份快照中的卡片。
+重复子项和重复解析按对应的 `subchecks`、`pdfParses` 序号回查。报告不输出原文、文件名和审核理由。
+`consistent` 表示所选范围对照一致，`different` 表示有差异，`incomplete` 表示暂未发现差异但证据不足。
+有差异时也要查看 `limitations`。部分覆盖、缺解析回执、缺页码标注或双方都没有可比卡片不能判为一致。
+编译后的命令退出码分别为 0（一致）、1（差异或未完成）、2（输入输出错误）。
+同源对照无法证明两边都正确，真实误报率和召回率仍需独立人工标注。
+
 ## 采集实际业务结果
 
 1. 使用经授权的脱敏业务样本建立独立标注集。样本集应包含无缺陷的对照样本，记录每处缺陷的规则、对象、字段、脱敏附件号和原件位置。ZIP 成员另外填写 `memberPath`。在运行模型前固定标注、材料版本和评测口径。

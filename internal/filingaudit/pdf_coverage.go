@@ -25,20 +25,22 @@ func (coverage *Coverage) RecordPDFStops(docs []Document) {
 		}
 		if doc.ParsedPDF != nil {
 			coverage.recordPDFCoverage(doc)
-			coverage.AddKind(GapKindUnreadable, doc, "PDF 解析", doc.UnreadableReason)
+			coverage.addPDFScopeGap(GapKindUnreadable, doc, "PDF 解析", doc.UnreadableReason)
 			continue
 		}
 		receipt := doc.PDFReceipt
 		status := v1.PDFParseStatus{AttachmentID: doc.AttachmentID, MemberID: doc.PDFMemberID, ScopeID: doc.ScopeID,
-			Job: receipt.Job, Status: "failed"}
-		kind, location := GapKindExecutionFailed, "PDF 解析"
+			InitialJob: doc.PDFInitialJob, Job: receipt.Job, Status: "failed"}
 		if receipt.Rejected {
-			kind, location = GapKindUnreadable, pdfEvidenceLocation(receipt.Page)
 			status.Status, status.Code = "rejected", "ZERO_CHECKBOX"
 			status.Page, status.Quote = receipt.Page, evidenceQuote(receipt.Quote)
+			coverage.recordGap(CoverageGap{Kind: GapKindUnreadable, AttachmentID: doc.AttachmentID,
+				FileName: doc.FileName, ScopeID: doc.ScopeID, Location: pdfEvidenceLocation(receipt.Page),
+				Reason: doc.UnreadableReason, ReviewKind: "material"})
+		} else {
+			coverage.addPDFScopeGap(GapKindExecutionFailed, doc, "PDF 解析", doc.UnreadableReason)
 		}
 		coverage.PDFParses = append(coverage.PDFParses, status)
-		coverage.AddKind(kind, doc, location, doc.UnreadableReason)
 	}
 }
 
@@ -111,6 +113,14 @@ func headingOnlyPDFScope(doc Document, scopeID string) bool {
 	return seen
 }
 
+// addPDFScopeGap 用途 独立登记解析器未完成的范围，避免进入业务补正。
+// 参数 kind 为缺口类别，doc 为原件，location 为位置，reason 为受控说明。
+// 返回值 无，保留每份材料的真实覆盖状态。
+func (coverage *Coverage) addPDFScopeGap(kind GapKind, doc Document, location, reason string) {
+	coverage.recordGap(CoverageGap{Kind: kind, AttachmentID: doc.AttachmentID, FileName: doc.FileName,
+		ScopeID: doc.ScopeID, Location: location, Reason: reason, ReviewKind: "technical", ScopeOnly: true})
+}
+
 // recordPDFCoverage 用途 复用块级证据，避免把单个空白值或图块判断为整页扫描缺口。
 // 参数 doc 为经范围隔离的 PDF 原件。
 // 返回值 无，只登记本范围内的缺口。
@@ -119,10 +129,15 @@ func (coverage *Coverage) recordPDFCoverage(doc Document) {
 	if d == nil {
 		return
 	}
+	// 首版、终审和无可审正文的停止回执共用一次登记。
+	for _, gap := range doc.ParseGaps {
+		coverage.addPDFScopeGap(gap.Kind, doc, gap.Location, gap.Reason)
+	}
 	if r := doc.PDFReceipt; r != nil {
 		visualTasks, visualDone, visualPages := pdfVisualTaskCounts(doc)
 		coverage.PDFParses = append(coverage.PDFParses, v1.PDFParseStatus{AttachmentID: doc.AttachmentID,
-			MemberID: doc.PDFMemberID, ScopeID: doc.ScopeID, Job: r.Job, Version: d.Version, Status: "parsed", Coverage: d.Coverage,
+			MemberID: doc.PDFMemberID, ScopeID: doc.ScopeID, InitialJob: doc.PDFInitialJob, Job: r.Job,
+			Version: d.Version, Status: "parsed", Coverage: d.Coverage, Incomplete: !completePDFRange(doc),
 			VisualTasks: visualTasks, VisualDone: visualDone, VisualPages: visualPages})
 	}
 	before := len(coverage.Gaps)
@@ -138,9 +153,9 @@ func (coverage *Coverage) recordPDFCoverage(doc Document) {
 	// 限制超长回包产生的提示数量，原始逐项明细仍随回执保留。
 	add := func(kind GapKind, location, reason string) {
 		if len(coverage.Gaps)-before < 128 {
-			coverage.AddKind(kind, doc, location, reason)
+			coverage.addPDFScopeGap(kind, doc, location, reason)
 		} else if len(coverage.Gaps)-before == 128 {
-			coverage.AddKind(GapKindFieldUnverified, doc, "PDF 解析", "其余未核实项目请按原件与解析作业复核")
+			coverage.addPDFScopeGap(GapKindFieldUnverified, doc, "PDF 解析", "其余未核实项目请按原件与解析作业复核")
 		}
 	}
 	if d.Coverage != "CLOSED" {

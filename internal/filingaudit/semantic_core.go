@@ -79,6 +79,8 @@ func semanticCoreMatrix(object semanticObject) []AuditSubcheck {
 	return semanticCoreMatrixWithDatePolicy(object, false)
 }
 
+const unverifiedCoreField = "待核实该字段的同对象双边原件及坐标"
+
 // semanticCoreMatrixWithDatePolicy 用途 为同对象的材料生成字段矩阵和独立的落款时序。
 // 参数 object 为原件范围，useSignature 表示报告无独立定级日期时允许采用实际落款。
 // 返回值 逐项核验结果，保留双方实际原文与定位。
@@ -90,7 +92,7 @@ func semanticCoreMatrixWithDatePolicy(object semanticObject, useSignature bool) 
 			continue
 		}
 		item := AuditSubcheck{RuleID: field.rule, Key: field.key, Title: field.title,
-			Status: "insufficient_evidence", Message: "待核实该字段的同对象双边原件及坐标"}
+			Status: "insufficient_evidence", Message: unverifiedCoreField}
 		setFieldOccurrence(&item, scope, "")
 		if field.key == "core_object_number" && scope.Kind == form {
 			item = semanticFilingNumber(scope)

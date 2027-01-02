@@ -119,7 +119,7 @@ func AuditIssues(checks []Result, coverage *Coverage) []Issue {
 	issues = coalesceInterconnectionIssues(issues, coverage)
 	if coverage != nil {
 		for _, gap := range coverage.Gaps {
-			if topologyGapRepresented(gap, coverage.Gaps, issues) {
+			if gap.ScopeOnly || topologyGapRepresented(gap, coverage.Gaps, issues) {
 				continue
 			}
 			issue := Issue{publicationScope: gap.SubcheckScopeKey, Kind: "coverage", Status: "pending", Source: "coverage", Message: gap.Reason}

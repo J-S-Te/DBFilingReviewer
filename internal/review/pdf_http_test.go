@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,6 +107,9 @@ func pdfTestEndpoint(t *testing.T, scenario string, count *atomic.Int32) string 
 			t.Error("授权或单件身份错误")
 		}
 		w.Header().Set("X-DBFP-Job", "job-123")
+		if in.AllowOCR && (scenario == "failed" || scenario == "ocr-fallback") {
+			w.Header().Set("X-DBFP-Job", "job-456")
+		}
 		w.Header().Set("Content-Type", "application/json")
 		switch scenario {
 		case "impact":
@@ -195,6 +199,9 @@ func TestPDFReviewHTTP(t *testing.T) {
 			}
 			receipt := out.Coverage.PDFParses[0]
 			rejected := receipt.Code == "ZERO_CHECKBOX" && receipt.Quote != "" && receipt.Page == 1
+			if scenario == "failed" && receipt.InitialJob != "job-456" {
+				t.Error("补偿失败时丢失首次作业号")
+			}
 			if scenario == "failed" && receipt.Job != "job-123" {
 				t.Errorf("失败时丢失了已校验格式的作业号 %q", receipt.Job)
 			}
@@ -231,6 +238,23 @@ func TestPDFReviewHTTPOCRFallback(t *testing.T) {
 	if count.Load() != 2 || w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil ||
 		out.Coverage == nil || len(out.Coverage.PDFParses) != 1 || out.Coverage.PDFParses[0].Status != "parsed" || len(out.Checks) == 0 {
 		t.Fatalf("OCR 降级未完成审核 %d 次数 %d %.150s", w.Code, count.Load(), w.Body.String())
+	}
+	receipt := out.Coverage.PDFParses[0]
+	if receipt.Job != "job-123" || receipt.InitialJob != "job-456" ||
+		!receipt.Incomplete {
+		t.Error("补偿回执缺少首次作业、最终作业或解析不完整标记")
+	}
+	defects := 0
+	for _, card := range out.Coverage.Conclusions {
+		if strings.Contains(card.Reason, "HTTP 422") {
+			t.Error("解析故障不应作为业务待核发布")
+		}
+		if card.Conclusion == "defect" && strings.Contains(card.Reason, "定级时间") {
+			defects++
+		}
+	}
+	if defects != 1 {
+		t.Errorf("已取证的日期缺陷应仅保留一次，得到 %d", defects)
 	}
 	found := false
 	for _, gap := range out.Coverage.Gaps {
@@ -278,6 +302,10 @@ func TestPDFOnlyRejectionStream(t *testing.T) {
 		}
 		if c == nil || c.Status != "partial" || len(c.PDFParses) != 1 || c.PDFParses[0].Code != "ZERO_CHECKBOX" {
 			t.Errorf("事件 %s 遗失驳回", event.Type)
+		} else if !slices.ContainsFunc(c.Gaps, func(g filingaudit.CoverageGap) bool {
+			return g.AttachmentID == "pdf" && g.ReviewKind == "material" && !g.ScopeOnly
+		}) {
+			t.Errorf("事件 %s 验源驳回应保留为材料事项", event.Type)
 		}
 		seen[event.Type] = true
 	}
