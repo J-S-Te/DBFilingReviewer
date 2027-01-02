@@ -86,7 +86,7 @@ func pdfDateFixture(id, digest string) dbfpclient.Document {
 	return d
 }
 
-// pdfTestEndpoint 用途 在回环地址核对出站范围并模拟表单扩展、标准、驳回或异常应答。
+// pdfTestEndpoint 用途 在回环地址核对出站范围并模拟表单、报告、驳回或异常应答。
 // 参数 t 为测试上下文，scenario 为回执类型，count 统计实际请求次数。
 // 返回值 测试结束时自动关闭的独立模拟端点。
 func pdfTestEndpoint(t *testing.T, scenario string, count *atomic.Int32) string {
@@ -108,6 +108,10 @@ func pdfTestEndpoint(t *testing.T, scenario string, count *atomic.Int32) string 
 		w.Header().Set("X-DBFP-Job", "job-123")
 		w.Header().Set("Content-Type", "application/json")
 		switch scenario {
+		case "impact":
+			json.NewEncoder(w).Encode(impactReportFixture(in.AttachmentID, in.SHA))
+		case "business-data":
+			json.NewEncoder(w).Encode(businessReportFixture(in.AttachmentID, in.SHA))
 		case "values":
 			doc := pdfDateFixture(in.AttachmentID, in.SHA)
 			doc.Scopes[0].Code = "F2"
@@ -473,6 +477,137 @@ func TestBusinessRelationsTerminalPublication(t *testing.T) {
 		}
 		if found != 1 {
 			t.Errorf("终态路径 %d 双边缺陷数量 %d", i, found)
+		}
+	}
+}
+
+// businessReportFixture 用途 构造含重复动作、用户规模矛盾与独立疑点的合成解析回包。
+// 参数 id、digest 为单份附件标识及原件摘要。
+// 返回值 带报告标题、业务与承载数据原文位置的合成 PDF 结果。
+func businessReportFixture(id, digest string) dbfpclient.Document {
+	d := pdfDateFixture(id, digest)
+	d.Scopes[0].Code = "R03"
+	d.Scopes = append(d.Scopes, dbfpclient.Scope{ID: "data", Code: "R04", Coverage: "OPEN", Binding: []string{}, NotObserved: []string{}})
+	d.Gaps = append(d.Gaps, dbfpclient.Gap{Target: "data", Reason: "UNCOVERED", Detail: "合成数据片段"})
+	for i, text := range []string{"网络安全等级保护定级报告", "本系统查询用户手机号，但不保存。本系统查询用户手机号。", "本系统维护学生档案。本系统共有注册用户5000人。其中审批子系统有独立注册用户8000人。", "本系统不涉及个人信息。本系统仅保存系统日志。"} {
+		b := &d.Blocks[i]
+		b.Text, b.Cell, b.Type = text, nil, "TEXT"
+		if i == 0 {
+			b.Type = "TITLE"
+		}
+		if i == 3 {
+			b.Scope = "data"
+		}
+	}
+	return d
+}
+
+// TestBusinessDataPublication 用途 通过实际主审和合成模型回执路径核实问题、疑点、页码及旧 Word 缺陷。
+// 参数 t 为使用本地回环解析端点和合成办件的测试环境。
+// 返回值 无，重复解析、回执遗漏或重复发布时失败。
+func TestBusinessDataPublication(t *testing.T) {
+	var calls atomic.Int32
+	h, token := pdfTestHandler(t, pdfTestEndpoint(t, "business-data", &calls))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, pdfTestRequest(t, token, true))
+	var out Output
+	if w.Code != 200 || calls.Load() != 1 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Coverage == nil {
+		t.Fatalf("主审返回%d，调用%d次", w.Code, calls.Load())
+	}
+	parsed := businessReportFixture("r", "")
+	doc := filingaudit.ProjectPDF(filingaudit.Document{AttachmentID: "r", FileName: "合成.pdf", Kind: "classification_report"}, &parsed)
+	final := reviewReceipts(t, []filingaudit.Document{doc}, v1.Unit{}, &receiptModel{})
+	for i, result := range []Output{out, final} {
+		if result.Coverage == nil {
+			t.Fatal("缺少主审回执")
+		}
+		defect, pending, scale, word := 0, 0, 0, false
+		for _, card := range result.Coverage.Conclusions {
+			for _, ref := range card.Evidence {
+				if card.Conclusion == "defect" && strings.Contains(card.Reason, "定级时间") && ref.WordAnchor.Paragraph > 0 {
+					word = true
+				}
+			}
+			if card.CheckKey != "business_use_personal" && card.CheckKey != "business_use_inventory" &&
+				card.CheckKey != "business_context_users" {
+				continue
+			}
+			if len(card.Evidence) < 2 || card.Evidence[0].PDFAnchor.Page != 1 || card.Evidence[1].PDFAnchor.Page != 1 {
+				t.Error("PDF 两侧位置丢失")
+			}
+			if card.CheckKey == "business_context_users" && card.Conclusion == "defect" {
+				scale++
+			}
+			if card.CheckKey == "business_use_personal" && card.Conclusion == "defect" {
+				defect++
+			}
+			if card.CheckKey == "business_use_inventory" && card.Conclusion == "pending" {
+				pending++
+			}
+		}
+		if defect != 1 || pending != 1 || scale != 1 || i == 0 && !word {
+			t.Errorf("路径%d，个人信息缺陷%d，数据待核%d，用户规模缺陷%d，原Word问题%v", i, defect, pending, scale, word)
+		}
+	}
+}
+
+// impactReportFixture 用途 模拟仅有章节范围、没有显式 R 编号标题的定级报告解析回包。
+// 参数 id 为当前附件，digest 为合成文件摘要。
+// 返回值 含有明确受损程度和实际业务后果的开放范围 PDF 片段。
+func impactReportFixture(id, digest string) dbfpclient.Document {
+	d := pdfDateFixture(id, digest)
+	d.Scopes[0].Code = "R11"
+	d.Scopes = append(d.Scopes, dbfpclient.Scope{ID: "effect", Code: "R12", Coverage: "OPEN", Binding: []string{}, NotObserved: []string{}})
+	d.Gaps = append(d.Gaps, dbfpclient.Gap{Target: "effect", Reason: "UNCOVERED", Detail: "合成影响分析片段"})
+	for i, text := range []string{"网络安全等级保护定级报告", "侵害的客体为社会秩序、公共利益。", "侵害程度为一般损害。", "将导致大范围业务瘫痪并造成重大经济损失。"} {
+		b := &d.Blocks[i]
+		b.Text, b.Cell, b.Type = text, nil, "TEXT"
+		if i == 0 {
+			b.Type = "TITLE"
+		}
+		if i >= 2 {
+			b.Scope = "effect"
+		}
+	}
+	return d
+}
+
+// TestImpactReasoningPublication 用途 通过主审 HTTP 和合成终审验证新待核不覆盖原有 Word 问题。
+// 参数 t 为独立回环解析服务与合成办件的测试上下文。
+// 返回值 无，重复解析、重复提示、错误定级或丢失物理页时失败。
+func TestImpactReasoningPublication(t *testing.T) {
+	var calls atomic.Int32
+	h, token := pdfTestHandler(t, pdfTestEndpoint(t, "impact", &calls))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, pdfTestRequest(t, token, true))
+	var out Output
+	if w.Code != 200 || calls.Load() != 1 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Coverage == nil {
+		t.Fatalf("主审返回%d，解析%d次", w.Code, calls.Load())
+	}
+	parsed := impactReportFixture("r", "")
+	doc := filingaudit.ProjectPDF(filingaudit.Document{AttachmentID: "r", FileName: "合成.pdf", Kind: "classification_report"}, &parsed)
+	final := reviewReceipts(t, []filingaudit.Document{doc}, v1.Unit{}, &receiptModel{})
+	for i, result := range []Output{out, final} {
+		if result.Coverage == nil {
+			t.Fatal("未生成审核回执")
+		}
+		n, word := 0, false
+		for _, card := range result.Coverage.Conclusions {
+			if card.Conclusion == "defect" && strings.Contains(card.Reason, "定级时间") {
+				for _, ref := range card.Evidence {
+					word = word || ref.WordAnchor.Paragraph > 0
+				}
+			}
+			if card.CheckKey != "impact_review_service_degree" {
+				continue
+			}
+			n++
+			if card.Conclusion != "pending" || len(card.Evidence) != 2 || card.Evidence[0].PDFAnchor.Page != 1 || card.Evidence[1].PDFAnchor.Page != 1 {
+				t.Errorf("定级待核状态或双边页码错误 %s 引文%d", card.Conclusion, len(card.Evidence))
+			}
+		}
+		if n != 1 || i == 0 && !word {
+			t.Errorf("路径%d 定级疑点%d 原有Word日期缺陷%v", i, n, word)
 		}
 	}
 }

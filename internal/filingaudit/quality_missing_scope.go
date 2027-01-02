@@ -32,7 +32,7 @@ var qualityReportFields = map[string]qualityReportField{
 var qualityMissingTerm = regexp.MustCompile(`未见|缺少|缺失|未说明|未载明|未明确|未记载`)
 var qualityMissingFieldSeparator = regexp.MustCompile(`以及|和|与|及|、`)
 
-// filterQualityPublicationFindings 用途 在发布前用完整报告和已验收回执剔除窗口误报。
+// filterQualityPublicationFindings 用途 在发布前根据报告及已核回执剔除重复业务矛盾和窗口误报。
 // 参数 review、passedGroups、docs、issues 为质量意见、终审检查点、同批原件和已核实问题。
 // 返回值 已过滤的质量审核结果，保留原始回包供复用。
 func filterQualityPublicationFindings(review *QualityReview, passedGroups []AuditSubcheck, docs []Document,
@@ -49,6 +49,12 @@ func filterQualityPublicationFindings(review *QualityReview, passedGroups []Audi
 	}
 	sections := make(map[int][]string)
 	findings := slices.DeleteFunc(slices.Clone(review.Findings), func(finding QualityFinding) bool {
+		if finding.Type == "fact_conflict" && slices.ContainsFunc(passedGroups, func(check AuditSubcheck) bool {
+			return (check.Status == "issue_found" || check.Status == "insufficient_evidence" && finding.Severity != "defect") &&
+				repeatsBusinessCheck(check, finding.Message, finding.Evidence)
+		}) {
+			return true
+		}
 		if !keepQualityAtPublication(finding) || repeatsLocalDataFloor(finding, issues) ||
 			repeatsVerifiedFilingArithmetic(finding, docs, passed) {
 			return true

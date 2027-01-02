@@ -45,7 +45,7 @@ func relationReportPDF(doc Document) Document {
 			continue
 		}
 		kind := "TEXT"
-		if strings.HasPrefix(line.Text, "R0") {
+		if strings.HasPrefix(line.Text, "R0") || strings.HasPrefix(line.Text, "R1") {
 			scope = line.Text[:3]
 			parsed.Scopes = append(parsed.Scopes, dbfpclient.Scope{ID: scope, Code: scope, Coverage: "OPEN"})
 			kind = "HEADING"

@@ -39,14 +39,21 @@ func extensionField(sheet filingTableSheet, group, key string, labels ...string)
 func extensionNotice(sheet filingTableSheet, key, title, message string,
 	defect bool, refs ...Evidence,
 ) AuditSubcheck {
+	return businessNotice(*sheet.doc, sheet.group.first, key, title, message, defect, refs...)
+}
+
+// businessNotice 用途 为表单或定级报告生成一项带原文依据的本地业务核验。
+// 参数 doc、location 为主原件与登记位置，key、title、message 为规则标识及反馈，defect 为是否确证，refs 为双方原文。
+// 返回值 按原件范围登记的缺陷或待核回执。
+func businessNotice(doc Document, location, key, title, message string, defect bool, refs ...Evidence) AuditSubcheck {
 	out := evaluation{Evidence: refs}
 	if defect {
 		out.Failed = []string{message}
 	} else {
 		out.Manual = []string{message}
 	}
-	check := plannedFieldSubcheck(*sheet.doc, codeCheckpointKeys[key], key, title, out)
-	setFieldOccurrence(&check, *sheet.doc, sheet.group.first)
+	check := plannedFieldSubcheck(doc, codeCheckpointKeys[key], key, title, out)
+	setFieldOccurrence(&check, doc, location)
 	if defect && check.Status == "issue_found" {
 		check.finding = reviewFinding{Kind: "defect", Field: key, CheckKey: key, AuditScope: check.ScopeKey, Place: title}
 		for _, ref := range refs[1:] {

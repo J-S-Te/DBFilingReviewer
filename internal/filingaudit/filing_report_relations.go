@@ -78,16 +78,22 @@ func exclusiveSelection(ref Evidence, options ...string) bool {
 	return slices.Contains(options, value)
 }
 
+// serviceAudience 用途 统一识别表二服务对象实际勾选的内部人员范围。
+// 参数 sheet 为本对象表二。
+// 返回值 服务对象格原文和是否仅勾选内部人员。
+func serviceAudience(sheet filingTableSheet) (Evidence, bool) {
+	ref := extensionField(sheet, "F2.05", "audience", "服务对象", "网络服务对象")
+	return ref, exclusiveSelection(ref, "单位内部人员", "本单位内部人员", "仅单位内部人员", "仅本单位内部人员", "内部人员")
+}
+
 // serviceRelationChecks 用途 只比较明确互斥的服务对象与覆盖范围。
 // 参数 sheet 为表二，clauses 为同对象报告正文。
 // 返回值 可由双方实填直接核实的差异，职业细分和服务子集不参与判断。
 func serviceRelationChecks(sheet filingTableSheet, clauses []batchReportClause) []AuditSubcheck {
 	var plan []AuditSubcheck
 	sections := []string{"R03", "R10"}
-	audience := extensionField(sheet, "F2.05", "audience", "服务对象", "网络服务对象")
+	audience, internal := serviceAudience(sheet)
 	direction, ref := reportOpposite(clauses, sections, externalAudience, internalAudience)
-	internal := exclusiveSelection(audience, "单位内部人员", "本单位内部人员",
-		"仅单位内部人员", "仅本单位内部人员", "内部人员")
 	if direction == 1 && internal ||
 		direction == -1 && exclusiveSelection(audience, "社会公众", "仅社会公众") {
 		plan = append(plan, extensionNotice(sheet, "relation_audience", "服务对象比对",

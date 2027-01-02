@@ -193,7 +193,8 @@ func recordRequiredFieldGaps(coverage *Coverage) {
 			reason = check.Title + "：" + check.Message
 		} else if check.Key == topologyAssetIdentityField && check.Message != "" && topologyImageObservation(target) {
 			reason = check.Message
-		} else if strings.HasPrefix(check.Key, "value_") || strings.HasPrefix(check.Key, "relation_") ||
+		} else if isBusinessCheck(check.Key) ||
+			strings.HasPrefix(check.Key, "value_") || strings.HasPrefix(check.Key, "relation_") ||
 			strings.HasPrefix(check.Key, filingTableCountPrefix) || check.Key == reportConclusionNameField ||
 			check.Key == filingUnitNameSpec.key || check.Key == filingBranchPrefix+"grading_09_status" ||
 			strings.HasPrefix(check.Key, "filing_directory_") {
@@ -222,7 +223,7 @@ func ApplyProvenFieldSubchecks(checks []Result, plan []AuditSubcheck) {
 	}
 }
 
-// applyProvenFieldSubcheck 用途 保留一项待发布的独立字段缺陷与原件依据。
+// applyProvenFieldSubcheck 用途 合并同因反馈，保留独立字段缺陷及原件依据。
 // 参数 check 为所属终审规则，item 为字段级本地复算结果。
 // 返回值 无。原有同字段同位置的已证实问题继续复用。
 func applyProvenFieldSubcheck(check *Result, item AuditSubcheck) {
@@ -237,6 +238,11 @@ func applyProvenFieldSubcheck(check *Result, item AuditSubcheck) {
 	if check.Status != "fail" {
 		check.findings = preservePendingFieldIssues(*check)
 		check.Status, check.Message = "fail", item.Message
+	}
+	if isBusinessCheck(item.Key) {
+		check.findings = slices.DeleteFunc(slices.Clone(check.findings), func(prior reviewFinding) bool {
+			return prior.Source != "human" && prior.Source != "local_rules" && repeatsBusinessCheck(item, prior.Text, prior.Evidence)
+		})
 	}
 	if finding.Field == interconnectionConsistencyField {
 		check.findings = slices.DeleteFunc(slices.Clone(check.findings), func(prior reviewFinding) bool {

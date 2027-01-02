@@ -66,7 +66,7 @@ func PublishEvidenceLocations(docs []Document, checks []Result, coverage *Covera
 		selection := issue.RuleID == UnitInformationRuleID &&
 			(unitSelectionFieldMatches(issue.Field, unitTypeSelection) ||
 				unitSelectionFieldMatches(issue.Field, unitIndustrySelection))
-		issue.Evidence = deduplicateEvidence(locator.locate(issue.Evidence), selection)
+		issue.Evidence = deduplicateEvidence(locator.locate(issue.Evidence), selection || isReasoningCheck(issue.Field))
 	}
 	if coverage != nil {
 		for i := range coverage.Subchecks {
@@ -75,7 +75,7 @@ func PublishEvidenceLocations(docs []Document, checks []Result, coverage *Covera
 			selection := item.RuleID == UnitInformationRuleID &&
 				(unitSelectionFieldMatches(item.Key, unitTypeSelection) ||
 					unitSelectionFieldMatches(item.Key, unitIndustrySelection))
-			item.Evidence = deduplicateEvidence(locator.locate(item.Evidence), item.RuleID == "assets" || selection)
+			item.Evidence = deduplicateEvidence(locator.locate(item.Evidence), item.RuleID == "assets" || selection || isReasoningCheck(item.Key))
 		}
 	}
 	return appendUnlocatedEvidenceIssues(issues, checks), locator.counts()

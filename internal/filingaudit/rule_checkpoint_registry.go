@@ -7,6 +7,7 @@ type checkpointPlanning struct {
 	unit     Unit
 	hasMain  bool
 	hasForm  bool
+	prior    []AuditSubcheck
 }
 
 // checkpointPlanner 为一个规则生成原子审核子项。
@@ -96,8 +97,11 @@ func planFilingBranchFamily(input checkpointPlanning) []AuditSubcheck {
 	return planFilingBranchSubchecks(input.docs)
 }
 
+// planFilingTableFamily 用途 复用已登记的字段回执，规划同对象的表格与业务核验。
+// 参数 input 为本批原件、单位及前序本地检查。
+// 返回值 当前表格和业务核验新增的回执。
 func planFilingTableFamily(input checkpointPlanning) []AuditSubcheck {
-	return planFilingTableCoverage(input.docs, input.unit)
+	return planFilingTableCoverage(input.docs, input.unit, input.prior)
 }
 
 // planCheckpointFamily 用途 按名称读取计划族；未知名称返回空。

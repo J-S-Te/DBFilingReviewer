@@ -88,6 +88,9 @@ func (d *DeepSeek) ruleRelevantToSources(ruleID string, sources []preparedSource
 	return false
 }
 
+// pendingAuditChecks 用途 仅登记尚需模型执行的审核职责和可引用原文。
+// 参数 sources、rules、phase 为当前原件、规则及阶段，serverItems、serverComparisons 为本地已核的独立项及比对项。
+// 返回值 尚待执行的模型核验，不重复下发本地定级论证回执。
 func (d *DeepSeek) pendingAuditChecks(sources []preparedSource, rules []Rule, phase string,
 	serverItems, serverComparisons []string,
 ) []ModelPendingCheck {
@@ -113,6 +116,9 @@ func (d *DeepSeek) pendingAuditChecks(sources []preparedSource, rules []Rule, ph
 		}
 	}
 	for _, check := range d.auditSubcheckPlan {
+		if strings.HasPrefix(check.Key, impactReviewPrefix) {
+			continue
+		}
 		if d.board != nil && d.board.entries[phase2CheckpointInstance(check)] != checkpointNeedAI {
 			continue
 		}

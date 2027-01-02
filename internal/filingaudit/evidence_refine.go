@@ -311,11 +311,12 @@ func (locator *evidenceLocator) rollAndFallback(ref Evidence) (Evidence, bool) {
 
 // DeduplicateConclusionEvidence 用途 在结论合并完成后只清理自身证据，不跨子项借用。
 // 参数 conclusions 为统一结论。
-// 返回值 结论及各自证据。同一位置的质量事实冲突保留两边原文。
+// 返回值 结论及各自证据。同一位置的质量事实冲突和业务比对保留两边原文。
 func DeduplicateConclusionEvidence(conclusions []AuditConclusion) []AuditConclusion {
 	for i := range conclusions {
 		item := &conclusions[i]
-		item.Evidence = deduplicateEvidence(item.Evidence, item.qualityFactConflict || auditConclusionRule(*item) == "assets")
+		item.Evidence = deduplicateEvidence(item.Evidence, item.qualityFactConflict ||
+			auditConclusionRule(*item) == "assets" || isReasoningCheck(item.CheckKey))
 	}
 	return conclusions
 }

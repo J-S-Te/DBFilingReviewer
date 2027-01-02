@@ -28,6 +28,7 @@ func newReviewIssueLedger(items []AuditConclusion) *reviewIssueLedger {
 // 参数 无，使用台账中的终审结论。
 // 返回值 无，原地替换台账条目。
 func (ledger *reviewIssueLedger) consolidateRepeated() {
+	ledger.mergeBusinessReviews()
 	result := make([]AuditConclusion, 0, len(ledger.items))
 	titles := make(map[int][]string)
 	for _, item := range ledger.items {
@@ -73,6 +74,51 @@ func (ledger *reviewIssueLedger) consolidateRepeated() {
 		}
 	}
 	ledger.items = result
+}
+
+// mergeBusinessReviews 用途 归并同一事实的业务待核，已确认的定级问题保留原判和原始标识。
+// 参数 无，读取当前台账，人工结论、历史项和证据不同的事项保持独立。
+// 返回值 无，先固定本地检查依据，来源顺序不影响匹配。
+func (ledger *reviewIssueLedger) mergeBusinessReviews() {
+	var merged []bool
+	for i := range ledger.items {
+		prior := &ledger.items[i]
+		if !isReasoningCheck(prior.CheckKey) || prior.CarriedOver ||
+			prior.Conclusion != "pending" && prior.Conclusion != "defect" {
+			continue
+		}
+		check := AuditSubcheck{Key: prior.CheckKey, Evidence: prior.Evidence}
+		for j, item := range ledger.items {
+			if i == j || merged != nil && merged[j] || isBusinessCheck(item.CheckKey) ||
+				item.CarriedOver || item.Conflict != "" || item.Conclusion != "pending" && item.Conclusion != "defect" ||
+				(!slices.Contains(item.Sources, "AI") && !slices.Contains(item.Sources, "全面审核")) ||
+				slices.Contains(item.Sources, "human") || !repeatsBusinessCheck(check, item.Reason, item.Evidence) {
+				continue
+			}
+			if prior.Conclusion == "pending" && item.Conclusion == "defect" {
+				if !strings.HasPrefix(check.Key, impactReviewPrefix) {
+					continue
+				}
+				mergeRepeatedConclusion(&item, *prior, false)
+				*prior = item
+			} else {
+				mergeRepeatedConclusion(prior, item, false)
+			}
+			if merged == nil {
+				merged = make([]bool, len(ledger.items))
+			}
+			merged[j] = true
+		}
+	}
+	if merged != nil {
+		out := ledger.items[:0]
+		for i, item := range ledger.items {
+			if !merged[i] {
+				out = append(out, item)
+			}
+		}
+		ledger.items = out
+	}
 }
 
 // mergeRepeatedConclusion 用途 将同一问题的新来源并入首个结论，保留首个 ID 和证据定位。

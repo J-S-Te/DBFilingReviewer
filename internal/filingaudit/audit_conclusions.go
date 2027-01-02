@@ -728,7 +728,7 @@ func issueNeedsManual(issue Issue) bool {
 		strings.Contains(issue.Message, unlocatedDefectMessage)
 }
 
-// suppressDefectShadowedPending 用途 同一规则同一原件的确定性缺陷吞并同语义的覆盖/摘要待核。
+// suppressDefectShadowedPending 用途 合并同义的覆盖待核，保留同段的不同业务检查。
 // 参数 items 为质量收敛后的统一结论，multipleObjects 表示该批含多个对象。
 // 返回值 保留缺陷，删除同位置的重复待核。
 func suppressDefectShadowedPending(items []AuditConclusion, multipleObjects ...bool) []AuditConclusion {
@@ -755,6 +755,11 @@ func suppressDefectShadowedPending(items []AuditConclusion, multipleObjects ...b
 		return slices.ContainsFunc(defects, func(defect AuditConclusion) bool {
 			if conclusionScopesConflict(defect, item) || auditConclusionRule(defect) == "" ||
 				auditConclusionRule(defect) != auditConclusionRule(item) {
+				return false
+			}
+			// 同一段可能同时声明数据清单和个人信息范围，位置相交不足以核销独立问题。
+			if item.CheckKey != defect.CheckKey && (isBusinessCheck(item.CheckKey) ||
+				isBusinessCheck(defect.CheckKey)) {
 				return false
 			}
 			if !auditConclusionSameLocation(defect.Evidence, item.Evidence) &&

@@ -64,7 +64,7 @@ func TestAuditResumeBoundary(t *testing.T) {
 	}
 }
 
-// TestResumeIdentity 用途 确认原件、策略、模型与授权变化不能命中相同审核范围。
+// TestResumeIdentity 用途 确认原件、策略版本、业务开关、模型与授权变化不能命中相同审核范围。
 // 参数 t 为合成附件和服务端档案测试上下文。
 // 返回值 无，摘要只看部分附件或忽略授权时失败。
 func TestResumeIdentity(t *testing.T) {
@@ -95,6 +95,30 @@ func TestResumeIdentity(t *testing.T) {
 	previous := filingaudit.ActiveAuditPolicy()
 	t.Cleanup(func() { _ = filingaudit.SetAuditPolicy(previous) })
 	changedPolicy := previous
+	changedPolicy.BusinessDataChecks = !previous.BusinessDataChecks
+	if err := filingaudit.SetAuditPolicy(changedPolicy); err != nil {
+		t.Fatal(err)
+	}
+	if key(raw, "model", true, false) == base {
+		t.Fatal("切换业务数据核验后复用了旧回执")
+	}
+	changedPolicy = previous
+	changedPolicy.BusinessContextChecks = !previous.BusinessContextChecks
+	if err := filingaudit.SetAuditPolicy(changedPolicy); err != nil {
+		t.Fatal(err)
+	}
+	if key(raw, "model", true, false) == base {
+		t.Fatal("切换业务合理性核验后复用了旧回执")
+	}
+	changedPolicy = previous
+	changedPolicy.ImpactReasoningChecks = !previous.ImpactReasoningChecks
+	if err := filingaudit.SetAuditPolicy(changedPolicy); err != nil {
+		t.Fatal(err)
+	}
+	if key(raw, "model", true, false) == base {
+		t.Fatal("切换定级论证核验后复用了旧回执")
+	}
+	changedPolicy = previous
 	changedPolicy.Version = "policy-changed"
 	if err := filingaudit.SetAuditPolicy(changedPolicy); err != nil {
 		t.Fatal(err)

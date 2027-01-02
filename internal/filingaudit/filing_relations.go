@@ -13,18 +13,6 @@ import (
 func filingRelationChecks(inventory filingTableInventory, population filingDeclaredPopulation,
 	batch []filingBatchObject,
 ) []AuditSubcheck {
-	if inventory.multipleUnits || len(batch) == 0 {
-		return nil
-	}
-	numbers := make(map[string]int)
-	for _, sheet := range inventory.sheets[2] {
-		numbers[sheet.object.number]++
-	}
-	batch = slices.DeleteFunc(slices.Clone(batch), func(object filingBatchObject) bool {
-		number := object.identity.id.number
-		return len(object.sheets[2]) != 1 || number != "" && numbers[number] != 1 ||
-			!relationIdentityReadable(object.primary)
-	})
 	plan := gradeDistributionChecks(inventory, population, batch)
 	for _, object := range batch {
 		plan = append(plan, supervisorChecks(object)...)
@@ -34,18 +22,47 @@ func filingRelationChecks(inventory filingTableInventory, population filingDecla
 		if len(object.reports) != 1 {
 			continue
 		}
-		other := object.reports[0]
-		id := filingInventoryReportObject(other)
-		left := object.identity.id
-		// 原有弱名称配对只用于旧的人工线索，新增确定性比对要求唯一相同身份。
-		if !compatibleFilingBranchObjects(left, id) ||
-			!(left.name != "" && left.name == id.name || left.number != "" && left.number == id.number) ||
-			interconnectionDifferentPeriod(*object.primary.doc, other) {
-			continue
-		}
-		plan = append(plan, reportRelationChecks(object, platform, other)...)
+		plan = append(plan, reportRelationChecks(object, platform, object.reports[0])...)
 	}
 	return plan
+}
+
+// uniqueRelationObjects 用途 统一排除表二重复、单位混杂和身份冲突的关联候选。
+// 参数 inventory 为物理表清单，batch 为与表二绑定的对象。
+// 返回值 有可读唯一身份的对象，不改变原清单。
+func uniqueRelationObjects(inventory filingTableInventory, batch []filingBatchObject) []filingBatchObject {
+	if inventory.multipleUnits || len(batch) == 0 {
+		return nil
+	}
+	numbers := make(map[string]int)
+	for _, sheet := range inventory.sheets[2] {
+		numbers[sheet.object.number]++
+	}
+	objects := slices.DeleteFunc(slices.Clone(batch), func(object filingBatchObject) bool {
+		number := object.identity.id.number
+		return len(object.sheets[2]) != 1 || number != "" && numbers[number] != 1 ||
+			!relationIdentityReadable(object.primary)
+	})
+	// 旧的人工线索保留宽松配对。增量核验只在副本上保留可用于确定性比对的报告。
+	for i := range objects {
+		if !exactRelationReport(objects[i]) {
+			objects[i].reports = nil
+		}
+	}
+	return objects
+}
+
+// exactRelationReport 用途 只接受与表二编号或名称一致且无已知日期冲突的唯一报告。
+// 参数 object 为身份可读且不重复的表二对象。
+// 返回值 是否可用于确定性关联。
+func exactRelationReport(object filingBatchObject) bool {
+	if len(object.reports) != 1 {
+		return false
+	}
+	other := object.reports[0]
+	id, left := filingInventoryReportObject(other), object.identity.id
+	matches := left.name != "" && left.name == id.name || left.number != "" && left.number == id.number
+	return matches && compatibleFilingBranchObjects(left, id) && !interconnectionDifferentPeriod(*object.primary.doc, other)
 }
 
 // relationIdentityReadable 用途 排除同一表二中未决的对象标识或不可读原件。

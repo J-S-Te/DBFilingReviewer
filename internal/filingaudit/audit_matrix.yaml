@@ -40,6 +40,21 @@ checkpoints:
   - {rule: assets, id: relation_platform, mode: CODE_ONLY, bundle: B, when: same_object_form_and_report, report: R02-08}
   - {rule: carried_data, id: relation_jurisdiction, mode: CODE_ONLY, bundle: E, when: same_object_form_and_report, report: R04}
   - {rule: carried_data, id: relation_records, mode: CODE_ONLY, bundle: E, when: same_object_form_and_report, report: R04}
+  - {rule: carried_data, id: business_use_inventory, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: carried_data, id: business_use_personal, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: carried_data, id: business_use_source, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: carried_data, id: business_use_flow, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: carried_data, id: business_use_storage, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: business_description, id: business_context_users, mode: CODE_ONLY, bundle: C, when: main_material, report: R03-04}
+  - {rule: carried_data, id: business_context_records, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: carried_data, id: business_context_retention, mode: CODE_ONLY, bundle: E, when: main_material, report: R04}
+  - {rule: business_description, id: business_context_volume, mode: CODE_ONLY, bundle: C, when: main_material, report: R03-04}
+  - {rule: business_description, id: business_context_access, mode: CODE_ONLY, bundle: C, when: main_material, report: R03-03}
+  - {rule: business_description, id: business_context_dependency, mode: CODE_ONLY, bundle: C, when: main_material, report: R03-01}
+  - {rule: business_description, id: business_context_placeholder, mode: CODE_ONLY, bundle: C, when: classification_report, report: R03}
+  - {rule: business_description, id: business_context_mismatch, mode: CODE_ONLY, bundle: C, when: classification_report, report: R03}
+  - {rule: business_description, id: business_context_impact, mode: CODE_ONLY, bundle: C, when: classification_report, report: R03}
+  - {rule: business_description, id: business_context_copied, mode: CODE_ONLY, bundle: C, when: classification_report, report: R03}
   # math_engine：本地实体对齐/CROSS_NEW_TECH_CONFLICT/CROSS_DATA_FLOW_CONFLICT。
   # DeepSeek A-E 与视觉局部核验依赖上述规则通过后再执行。
   - {rule: object_number, id: filing_batch_object_count, mode: CODE_ONLY, bundle: A, when: filing_form}
@@ -151,6 +166,13 @@ checkpoints:
   - {rule: protection_level, id: filing_business_grade, mode: CODE_ONLY, bundle: D, when: filing_form}
   - {rule: protection_level, id: filing_service_grade, mode: CODE_ONLY, bundle: D, when: filing_form}
   - {rule: protection_level, id: filing_final_grade, mode: CODE_ONLY, bundle: D, when: filing_form}
+  - {rule: protection_level, id: impact_review_business_subject, mode: CODE_ONLY, bundle: D, when: classification_report, report: R08-03}
+  - {rule: protection_level, id: impact_review_business_degree, mode: CODE_ONLY, bundle: D, when: classification_report, report: R08-03}
+  - {rule: protection_level, id: impact_review_business_basis, mode: CODE_ONLY, bundle: D, when: classification_report, report: R08-03}
+  - {rule: protection_level, id: impact_review_service_subject, mode: CODE_ONLY, bundle: D, when: classification_report, report: R12-02}
+  - {rule: protection_level, id: impact_review_service_degree, mode: CODE_ONLY, bundle: D, when: classification_report, report: R12-02}
+  - {rule: protection_level, id: impact_review_service_basis, mode: CODE_ONLY, bundle: D, when: classification_report, report: R12-02}
+  - {rule: protection_level, id: impact_review_reuse, mode: CODE_ONLY, bundle: D, when: classification_report, report: R08-03}
   - {rule: protection_level, id: business_subject, mode: AI_EXTRACT, bundle: D, when: classification_report, report: R07}
   - {rule: protection_level, id: business_impact_subject, mode: AI_SEMANTIC, bundle: D, when: classification_report, report: R08-01}
   - {rule: protection_level, id: business_degree, mode: AI_EXTRACT, bundle: D, when: classification_report, report: R08-02}

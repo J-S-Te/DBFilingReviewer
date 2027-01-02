@@ -251,3 +251,26 @@ func semanticCertificateSourceReady(job semanticJob, spec checkpointRegistration
 			src.Prompt.CertificateTechnology == technology && src.Prompt.Text != ""
 	})
 }
+
+// impactBasisReceipt 用途 同报告已判定论证空泛或混用时，不把另一分项的后果当作通过依据。
+// 参数 spec 为当前因果职责，object 为已匹配的审核对象，plan 为本次原件的本地回执。
+// 返回值 仅复用有直接引文的同一分项待核结果；独立客体、程度、矩阵和其他报告仍走原流程。
+func impactBasisReceipt(spec checkpointRegistration, object semanticObject, plan []AuditSubcheck) (semanticReceipt, bool) {
+	part, ok := strings.CutSuffix(spec.CheckpointID, "_impact_reason")
+	if !ok || object.unresolved || part != "business" && part != "service" {
+		return semanticReceipt{}, false
+	}
+	for _, c := range plan {
+		if c.Key != impactReviewPrefix+part+"_basis" || c.Status != "insufficient_evidence" || len(c.Evidence) < 2 {
+			continue
+		}
+		if !slices.ContainsFunc(object.documents, func(doc Document) bool {
+			return doc.Kind == report && doc.materialKey() == c.Evidence[0].materialKey()
+		}) {
+			continue
+		}
+		return semanticReceipt{spec: spec, result: Result{RuleID: spec.RuleID, Status: "manual",
+			Message: c.Message, Evidence: c.Evidence, CheckKeys: []string{spec.CheckpointID}, structuredOnly: true}}, true
+	}
+	return semanticReceipt{}, false
+}

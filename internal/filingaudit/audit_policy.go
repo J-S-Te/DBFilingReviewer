@@ -10,10 +10,10 @@ import (
 
 // AuditPolicyVersion 是当前业务规则前提配置的版本。修改任何规则前提时必须递增版本，
 // 并在回归测试中保留旧版本行为，避免静默改变审核口径。
-const AuditPolicyVersion = "2027-01-02.2"
+const AuditPolicyVersion = "2027-01-02.5"
 
 // AuditPolicy 保存可在进程启动时注入的业务规则前提；不是模型提示词。
-// Word 与 PDF 共用一份策略。表内与关联核验默认开启，可分别显式关闭。
+// Word 与 PDF 共用一份策略。表内、关联、业务数据、业务合理性及定级论证核验默认开启，可分别显式关闭。
 type AuditPolicy struct {
 	Version string `json:"version"`
 	// ResponsibilityNameMatchRequired 为真时，定级报告“直接负责的主管人员”姓名必须与
@@ -22,15 +22,23 @@ type AuditPolicy struct {
 	ResponsibilityNameMatchRequired bool `json:"responsibilityNameMatchRequired"`
 	FilingValueChecks               bool `json:"filingValueChecks"`
 	FilingRelationChecks            bool `json:"filingRelationChecks"`
+	BusinessDataChecks              bool `json:"businessDataChecks"`
+	BusinessContextChecks           bool `json:"businessContextChecks"`
+	ImpactReasoningChecks           bool `json:"impactReasoningChecks"`
 }
 
 // DefaultAuditPolicy 用途 返回未配置时使用的业务规则前提。
 // 参数 无。
-// 返回值 默认启用主管姓名核对、表内实填核验和关联核验的策略。
+// 返回值 默认启用主管姓名核对、表内实填核验、关联核验、业务数据、业务合理性及定级论证核验的策略。
 func DefaultAuditPolicy() AuditPolicy {
 	return AuditPolicy{
-		Version: AuditPolicyVersion, ResponsibilityNameMatchRequired: true,
-		FilingValueChecks: true, FilingRelationChecks: true,
+		Version:                         AuditPolicyVersion,
+		ResponsibilityNameMatchRequired: true,
+		FilingValueChecks:               true,
+		FilingRelationChecks:            true,
+		BusinessDataChecks:              true,
+		BusinessContextChecks:           true,
+		ImpactReasoningChecks:           true,
 	}
 }
 
@@ -81,7 +89,9 @@ func LoadAuditPolicyJSON(raw string) (AuditPolicy, error) {
 		if string(value) == "null" {
 			return AuditPolicy{}, fmt.Errorf("审核策略字段不可为 null")
 		}
-		if strings.EqualFold(key, "filingRelationChecks") || strings.EqualFold(key, "filingValueChecks") {
+		if strings.EqualFold(key, "filingRelationChecks") || strings.EqualFold(key, "filingValueChecks") ||
+			strings.EqualFold(key, "businessDataChecks") || strings.EqualFold(key, "businessContextChecks") ||
+			strings.EqualFold(key, "impactReasoningChecks") {
 			policy.ResponsibilityNameMatchRequired = DefaultAuditPolicy().ResponsibilityNameMatchRequired
 		}
 	}

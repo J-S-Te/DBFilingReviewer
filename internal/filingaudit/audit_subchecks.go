@@ -25,7 +25,7 @@ type AuditSubcheck struct {
 	cloudProof         cloudCertificateObservation
 }
 
-// PlanAuditSubchecks 用途 在调用模型前独立登记必核字段、日期及拓扑范围。
+// PlanAuditSubchecks 用途 在调用模型前登记必核字段、日期和拓扑，结合已核事项规划业务比对。
 // 参数 docs 为同版本原件，unit 为同批关联单位名录。
 // 返回值 本批待核清单，同时保留本地完成的核对。
 func PlanAuditSubchecks(docs []Document, unit Unit) []AuditSubcheck {
@@ -55,6 +55,7 @@ func PlanAuditSubchecks(docs []Document, unit Unit) []AuditSubcheck {
 	plan = append(plan, planRuleCheckpoints("object_number", input)...)
 	plan = append(plan, planCheckpointFamily("filing_detail", input)...)
 	plan = append(plan, planCheckpointFamily("filing_branch", input)...)
+	input.prior = plan
 	plan = append(plan, planCheckpointFamily("filing_table", input)...)
 	attachRequiredReads(plan)
 	return plan

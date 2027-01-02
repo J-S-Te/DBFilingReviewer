@@ -217,10 +217,26 @@ func (row ComprehensiveItem) publicationID(refs []Evidence) string {
 	return "comprehensive:" + usageDigest([]byte(strings.Join(parts, "\x00")))
 }
 
-// mergeExisting 用途 保留同图一张待核卡，复用已有同类别、同位置的确定性结论。
+// mergeExisting 用途 复用同一对原文的业务疑点、同图待核和已有数据核验。
 // 参数 cards 为已发布卡片，next 为本条明细生成的候选卡。
 // 返回值 已有卡片接收该条事实时为真。
 func (row ComprehensiveItem) mergeExisting(cards []AuditConclusion, next AuditConclusion) bool {
+	if row.Key == "business_data" && row.Status == "pending" && len(next.Evidence) == 2 {
+		for i := range cards {
+			prior := &cards[i]
+			if prior.CarriedOver ||
+				(prior.CheckKey != businessDataPrefix+"inventory" && prior.CheckKey != businessDataPrefix+"personal") {
+				continue
+			}
+			// 覆盖记录还会附加一个无引文的位置，不能把它当作第三条事实。
+			if slices.ContainsFunc(prior.Evidence, func(e Evidence) bool { return sameBusinessQuote(e, next.Evidence[0]) }) &&
+				slices.ContainsFunc(prior.Evidence, func(e Evidence) bool { return sameBusinessQuote(e, next.Evidence[1]) }) {
+				mergeRepeatedConclusion(prior, next, false)
+				return true
+			}
+		}
+		return false
+	}
 	if row.Domain != "topology" && row.Domain != "data" {
 		return false
 	}

@@ -22,11 +22,16 @@ type filingTableRequirement struct {
 }
 
 // planFilingTableCoverage 用途 按同批原件核对各表适用性、张数和可唯一关联的业务事实。
-// 参数 docs、unit 为当前材料快照及关联备案单位。
-// 返回值 可独立发布的六张表回执；没有任何备案表文件时沿用主材料缺失处理。
-func planFilingTableCoverage(docs []Document, unit Unit) []AuditSubcheck {
+// 参数 docs、unit、prior 为当前材料、关联备案单位和已完成的字段核验。
+// 返回值 表格清点及关联回执，单独的报告仍可核实自身实文。
+func planFilingTableCoverage(docs []Document, unit Unit, prior []AuditSubcheck) []AuditSubcheck {
+	policy := ActiveAuditPolicy()
+	business := policy.BusinessDataChecks || policy.BusinessContextChecks || policy.ImpactReasoningChecks
 	inventory := readFilingTableInventory(docs, unit)
 	if inventory.primary == nil {
+		if business {
+			return planBusinessChecks(policy, docs, nil, prior)
+		}
 		return nil
 	}
 	population := readFilingDeclaredPopulation(inventory.sheets[1])
@@ -41,8 +46,14 @@ func planFilingTableCoverage(docs []Document, unit Unit) []AuditSubcheck {
 	}
 	batch := bindFilingBatchObjects(inventory, docs)
 	plan = append(plan, planBatchCrossChecks(batch)...)
-	if ActiveAuditPolicy().FilingRelationChecks {
+	if policy.FilingRelationChecks || business {
+		batch = uniqueRelationObjects(inventory, batch)
+	}
+	if policy.FilingRelationChecks {
 		plan = append(plan, filingRelationChecks(inventory, population, batch)...)
+	}
+	if business {
+		plan = append(plan, planBusinessChecks(policy, docs, batch, prior, plan)...)
 	}
 	return plan
 }

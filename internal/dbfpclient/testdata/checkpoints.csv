@@ -236,3 +236,25 @@ assets,relation_deployment,CODE_ONLY,same_object_form_and_report,R02-02,F2.06 R0
 assets,relation_platform,CODE_ONLY,same_object_form_and_report,R02-08,F4.cloud F4.customer R02.tech
 carried_data,relation_jurisdiction,CODE_ONLY,same_object_form_and_report,R04,F6.01 F6.12 R04.data
 carried_data,relation_records,CODE_ONLY,same_object_form_and_report,R04,F6.01 F6.07 R04.data
+carried_data,business_use_inventory,CODE_ONLY,main_material,R04,F2.04 R03.business R04.data
+carried_data,business_use_personal,CODE_ONLY,main_material,R04,F2.04 F6.01 F6.06 R03.business R04.data
+carried_data,business_use_source,CODE_ONLY,main_material,R04,F2.04 F6.01 F6.09 R03.call R04.flow
+carried_data,business_use_flow,CODE_ONLY,main_material,R04,F2.04 F6.01 F6.10 F6.11 R03.call R04.flow
+carried_data,business_use_storage,CODE_ONLY,main_material,R04,F2.04 F6.01 F6.12 R03.business R04.data
+business_description,business_context_users,CODE_ONLY,main_material,R03-04,F2.04 R03.business R03.subsystem
+carried_data,business_context_records,CODE_ONLY,main_material,R04,F2.04 R03.business R04.data R06.data
+carried_data,business_context_retention,CODE_ONLY,main_material,R04,F2.04 R03.business R04.data R06.data
+business_description,business_context_volume,CODE_ONLY,main_material,R03-04,F2.04 R03.business
+business_description,business_context_access,CODE_ONLY,main_material,R03-03,F2.04 F2.05 R02.system R03.business R10.service
+business_description,business_context_dependency,CODE_ONLY,main_material,R03-01,F2.04 R02.system R03.business R10.service
+business_description,business_context_placeholder,CODE_ONLY,classification_report,R03,R01.owner R02.system R03.business R04.data R06.data R08.impact R10.service R12.impact
+business_description,business_context_mismatch,CODE_ONLY,classification_report,R03,R02.system R03.business R10.service
+business_description,business_context_impact,CODE_ONLY,classification_report,R03,R03.business R08.impact R10.service R12.impact
+business_description,business_context_copied,CODE_ONLY,classification_report,R03,R01.owner R02.system R03.business R08.impact R12.impact
+protection_level,impact_review_business_subject,CODE_ONLY,classification_report,R08-03,R07.impact R08.impact
+protection_level,impact_review_business_degree,CODE_ONLY,classification_report,R08-03,R07.impact R08.impact
+protection_level,impact_review_business_basis,CODE_ONLY,classification_report,R08-03,R07.impact R08.impact R09.grade R14.row R14.result
+protection_level,impact_review_service_subject,CODE_ONLY,classification_report,R12-02,R11.impact R12.impact
+protection_level,impact_review_service_degree,CODE_ONLY,classification_report,R12-02,R11.impact R12.impact
+protection_level,impact_review_service_basis,CODE_ONLY,classification_report,R12-02,R11.impact R12.impact R13.grade R14.row R14.result
+protection_level,impact_review_reuse,CODE_ONLY,classification_report,R08-03,R07.impact R08.impact R11.impact R12.impact

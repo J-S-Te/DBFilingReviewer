@@ -323,6 +323,12 @@ func (d *DeepSeek) planSemanticJobs(object semanticObject, sources []preparedSou
 					continue
 				}
 			}
+			if checkpointEvidenceKinds[spec.CheckpointID] == "causal" {
+				if receipt, ok := impactBasisReceipt(spec, object, d.auditSubcheckPlan); ok {
+					job.local = append(job.local, receipt)
+					continue
+				}
+			}
 			if spec.CheckpointID == topologyOCRCheck {
 				if job.compact {
 					job.local = append(job.local, localTopologyTextReceipts(spec, job, sources)...)
