@@ -274,3 +274,26 @@ func TestPDFUnusableContent(t *testing.T) {
 		t.Error("截断 PDF 外发")
 	}
 }
+
+// TestPDFTechnicalFailures 用途 核实不同 HTTP 异常的排障提示和降级失败的真实状态。
+// 参数 t 为无外部请求的读取测试上下文。
+// 返回值 无，错误分类不明或泄露未核实的材料原因时失败。
+func TestPDFTechnicalFailures(t *testing.T) {
+	for code, want := range map[int]string{400: "格式", 403: "授权", 413: "大小", 429: "限流", 504: "超时"} {
+		if reason := pdfFailure(dbfpclient.HTTPError{Status: code}); !strings.Contains(reason, want) {
+			t.Errorf("HTTP %d 未指出排障方向 %s", code, reason)
+		}
+	}
+	data := []byte(filingPackagePDF)
+	item := Attachment{"f", "测试.pdf", directAuditForm, int64(len(data))}
+	p := &pdfProbe{ocrErr: dbfpclient.HTTPError{Status: 422}, noOCRErr: dbfpclient.HTTPError{Status: 403}}
+	reader := &Service{}
+	reader.SetPDFParser(p)
+	budget := int64(maxAuditInputBytes)
+	ctx := WithPDFPermission(t.Context(), "", true, false, false)
+	docs := reader.Read(ctx, item, bytes.NewReader(data), nil, 32, &budget)
+	reason := docs[0].UnreadableReason
+	if !strings.Contains(reason, "HTTP 422") || !strings.Contains(reason, "HTTP 403") || strings.Contains(reason, "重新导出") {
+		t.Errorf("二次错误丢失或分类错误 %s", reason)
+	}
+}

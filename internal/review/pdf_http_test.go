@@ -16,6 +16,7 @@ import (
 	v1 "dbfilingreviewer/api/v1"
 	"dbfilingreviewer/client"
 	"dbfilingreviewer/internal/dbfpclient"
+	"dbfilingreviewer/internal/filingaudit"
 	"dbfilingreviewer/internal/material"
 )
 
@@ -85,7 +86,7 @@ func pdfDateFixture(id, digest string) dbfpclient.Document {
 	return d
 }
 
-// pdfTestEndpoint 用途 在回环地址核对出站范围并模拟标准、驳回或异常应答。
+// pdfTestEndpoint 用途 在回环地址核对出站范围并模拟表单扩展、标准、驳回或异常应答。
 // 参数 t 为测试上下文，scenario 为回执类型，count 统计实际请求次数。
 // 返回值 测试结束时自动关闭的独立模拟端点。
 func pdfTestEndpoint(t *testing.T, scenario string, count *atomic.Int32) string {
@@ -107,6 +108,22 @@ func pdfTestEndpoint(t *testing.T, scenario string, count *atomic.Int32) string 
 		w.Header().Set("X-DBFP-Job", "job-123")
 		w.Header().Set("Content-Type", "application/json")
 		switch scenario {
+		case "values":
+			doc := pdfDateFixture(in.AttachmentID, in.SHA)
+			doc.Scopes[0].Code = "F2"
+			for i, value := range []string{"地理服务范围", "☑跨地市 1 个地市", "网络性质", "☑互联网"} {
+				doc.Blocks[i].Text = value
+			}
+			for i, value := range []string{"主要协议及端口", "HTTPS/99999"} {
+				block := doc.Blocks[i]
+				cell := *block.Cell
+				cell.Row = 3
+				block.Cell = &cell
+				block.ID, block.Text = "port"+block.ID, value
+				doc.Pages[0].Blocks = append(doc.Pages[0].Blocks, block.ID)
+				doc.Blocks = append(doc.Blocks, block)
+			}
+			json.NewEncoder(w).Encode(doc)
 		case "parsed":
 			json.NewEncoder(w).Encode(pdfDateFixture(in.AttachmentID, in.SHA))
 		case "ocr-fallback":
@@ -174,6 +191,9 @@ func TestPDFReviewHTTP(t *testing.T) {
 			}
 			receipt := out.Coverage.PDFParses[0]
 			rejected := receipt.Code == "ZERO_CHECKBOX" && receipt.Quote != "" && receipt.Page == 1
+			if scenario == "failed" && receipt.Job != "job-123" {
+				t.Errorf("失败时丢失了已校验格式的作业号 %q", receipt.Job)
+			}
 			if receipt.Status != scenario || strings.Contains(w.Body.String(), "PRIVATE-ERROR") ||
 				(scenario == "rejected") != rejected {
 				t.Fatalf("回执错误 %+v", receipt)
@@ -210,7 +230,8 @@ func TestPDFReviewHTTPOCRFallback(t *testing.T) {
 	}
 	found := false
 	for _, gap := range out.Coverage.Gaps {
-		if strings.Contains(gap.Reason, "OCR 不可用") {
+		if gap.Kind == "execution_failed" && strings.Contains(gap.Reason, "HTTP 422") &&
+			strings.Contains(gap.Reason, "关闭 OCR") && !strings.Contains(gap.Reason, "OCR 不可用") {
 			found = true
 			break
 		}
@@ -357,6 +378,101 @@ func TestPDFHostReceivesStop(t *testing.T) {
 			if out.Mode != "partial" || out.Checks == nil || len(out.Checks) != 0 || out.Coverage.Status != "partial" || len(out.Coverage.PDFParses) != 1 || out.Coverage.PDFParses[0].Status != scenario {
 				t.Fatal("宿主未收到明确的解析中止快照")
 			}
+		}
+	}
+}
+
+// TestPDFBusinessExtensions 用途 经正式主审接口验证 PDF 的确定错误和疑点，以及同批 Word 的原日期缺陷。
+// 参数 t 为仅使用回环解析服务和合成材料的测试上下文。
+// 返回值 无，漏报、重复调用、证据错位或误判待核时失败。
+func TestPDFBusinessExtensions(t *testing.T) {
+	old := filingaudit.ActiveAuditPolicy()
+	t.Cleanup(func() { _ = filingaudit.SetAuditPolicy(old) })
+	t.Setenv("FILING_AUDIT_POLICY_JSON", `{"version":"both","filingValueChecks":true,"filingRelationChecks":true}`)
+	if err := filingaudit.ApplyAuditPolicyFromEnv(); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	h, token := pdfTestHandler(t, pdfTestEndpoint(t, "values", &calls))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, pdfTestRequest(t, token, true))
+	var out Output
+	if w.Code != 200 || calls.Load() != 1 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Coverage == nil {
+		t.Fatalf("审核失败 %d 调用 %d", w.Code, calls.Load())
+	}
+	word, port, city := false, 0, 0
+	for _, c := range out.Coverage.Conclusions {
+		for _, ref := range c.Evidence {
+			if c.Conclusion == "defect" && strings.Contains(c.Reason, "定级时间") && ref.WordAnchor.Paragraph > 0 {
+				word = true
+			}
+			if ref.PDFAnchor.Page != 1 {
+				continue
+			}
+			if strings.Contains(ref.Quote, "99999") && c.Conclusion == "defect" && strings.Contains(c.Reason, "端口") {
+				port++
+			}
+			if strings.Contains(ref.Quote, "跨地市") && c.Conclusion == "pending" && strings.Contains(c.Reason, "计数口径") {
+				city++
+			}
+		}
+	}
+	if !word || port != 1 || city != 1 {
+		t.Errorf("Word 原问题 %v，端口缺陷 %d，范围待核 %d", word, port, city)
+		for _, c := range out.Coverage.Conclusions {
+			if strings.Contains(c.Reason, "端口") || strings.Contains(c.Reason, "地市") {
+				t.Logf("%s %s %s 证据 %d", c.CheckKey, c.Conclusion, c.Reason, len(c.Evidence))
+			}
+		}
+	}
+}
+
+// TestBusinessRelationsTerminalPublication 用途 验证双边缺陷通过本地及模型核验后的终态发布路径。
+// 参数 t 为合成 PDF 表二和 Word 报告的审核上下文。
+// 返回值 无，报告证据丢失、缺陷被覆盖或重复发布时失败。
+func TestBusinessRelationsTerminalPublication(t *testing.T) {
+	previous := filingaudit.ActiveAuditPolicy()
+	t.Cleanup(func() { _ = filingaudit.SetAuditPolicy(previous) })
+	policy := filingaudit.DefaultAuditPolicy()
+	policy.FilingRelationChecks = true
+	if err := filingaudit.SetAuditPolicy(policy); err != nil {
+		t.Fatal(err)
+	}
+	parsed := pdfDateFixture("form", "")
+	parsed.Scopes[0].Code = "F2"
+	for i, value := range []string{"定级对象名称", "合成甲系统", "服务对象", "☑仅单位内部人员"} {
+		parsed.Blocks[i].Text = value
+	}
+	doc := filingaudit.ProjectPDF(filingaudit.Document{AttachmentID: "form", FileName: "合成备案表.pdf", Kind: "filing_form"}, &parsed)
+	other := filingaudit.Document{AttachmentID: "report", FileName: "合成报告.docx", Kind: "classification_report", Lines: []filingaudit.Line{
+		{Location: "第 1 段", Text: "R02 定级对象构成"}, {Location: "第 2 段", Text: "定级对象名称：合成甲系统"},
+		{Location: "第 3 段", Text: "R03 承载业务情况"}, {Location: "第 4 段", Text: "本系统面向社会公众提供服务。"},
+	}}
+	docs := []filingaudit.Document{doc, other}
+	for i, out := range []Output{Audit(t.Context(), Input{}, docs, nil), reviewReceipts(t, docs, v1.Unit{}, &receiptModel{})} {
+		if out.Coverage == nil {
+			t.Fatal("缺少正式审核回执")
+		}
+		found := 0
+		for _, card := range out.Coverage.Conclusions {
+			if card.Conclusion != "defect" || !strings.Contains(card.Reason, "社会公众") {
+				continue
+			}
+			pdf, word := false, false
+			for _, ref := range card.Evidence {
+				if ref.AttachmentID == "form" && ref.PDFAnchor.Page == 1 {
+					pdf = true
+				}
+				if ref.AttachmentID == "report" && strings.Contains(ref.Quote, "社会公众") {
+					word = true
+				}
+			}
+			if pdf && word {
+				found++
+			}
+		}
+		if found != 1 {
+			t.Errorf("终态路径 %d 双边缺陷数量 %d", i, found)
 		}
 	}
 }

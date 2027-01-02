@@ -218,3 +218,21 @@ responsible_entity,filing_form_branch_materials_05_status,CODE_ONLY,level_3_or_a
 responsible_entity,filing_form_branch_materials_05_attachment,CODE_ONLY,filing_form_branch_materials_05_status_present_at_level_3,,F5.05 F3.03
 responsible_entity,filing_form_branch_materials_06_status,CODE_ONLY,level_3_or_above,,F5.06 F3.03
 responsible_entity,filing_form_branch_materials_06_attachment,CODE_ONLY,filing_form_branch_materials_06_status_present_at_level_3,,F5.06 F3.03
+business_description,value_province,CODE_ONLY,table2_cross_province_selected,,F2.05
+business_description,value_city,CODE_ONLY,table2_cross_city_selected,,F2.05
+assets,value_ip,CODE_ONLY,table2_internet_selected,,F2.06
+assets,value_port,CODE_ONLY,table2_internet_selected,,F2.06
+system_information,value_parent,CODE_ONLY,filing_form,,F2.09 F2.10 F2.11
+carried_data,value_personal,CODE_ONLY,level_2_or_above_data_unit,,F6.06 F6.07
+carried_data,value_growth,CODE_ONLY,level_2_or_above_data_unit,,F6.07 F6.08
+object_number,relation_grades,CODE_ONLY,filing_form,,F1.14 F2.01 F2.02 F3.head F3.03
+responsible_entity,relation_supervisor,CODE_ONLY,level_3_or_above,,F3.03 F3.07 F5.06
+assets,relation_technology,CODE_ONLY,filing_form,,F2.03 F2.04 F4.cloud F4.mobile F4.iot F4.industrial F4.bigdata
+assets,relation_hosting,CODE_ONLY,filing_form,,F2.06 F4.cloud F4.customer F6.12
+business_description,relation_audience,CODE_ONLY,same_object_form_and_report,R03-03,F2.05 R03.business R10.service
+business_description,relation_scope,CODE_ONLY,same_object_form_and_report,R10-01,F2.05 R03.business R10.service
+system_information,relation_parent,CODE_ONLY,same_object_form_and_report,R02,F2.09 R02.system R03.business
+assets,relation_deployment,CODE_ONLY,same_object_form_and_report,R02-02,F2.06 R02.system R02.tech
+assets,relation_platform,CODE_ONLY,same_object_form_and_report,R02-08,F4.cloud F4.customer R02.tech
+carried_data,relation_jurisdiction,CODE_ONLY,same_object_form_and_report,R04,F6.01 F6.12 R04.data
+carried_data,relation_records,CODE_ONLY,same_object_form_and_report,R04,F6.01 F6.07 R04.data

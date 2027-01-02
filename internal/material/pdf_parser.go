@@ -85,7 +85,7 @@ func shouldParsePDF(ctx context.Context, doc filingaudit.Document, name, kind st
 }
 
 // readPDF 用途 在本批期限内提交原件，隔离执行错误、材料驳回与可用证据。
-// 参数 ctx 为读取授权，doc 为材料身份，src 和 size 为已限量的原件及其长度。
+// 参数 ctx 为读取授权，doc 为材料身份，src 和 size 为已限量的原件及其长度，model 为视觉通道。
 // 返回值 附带受控缺口或可供共用审核的文档。
 func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.ReaderAt, size int64,
 	model *filingaudit.ModelClient,
@@ -113,17 +113,23 @@ func (s *Service) readPDF(ctx context.Context, doc filingaudit.Document, src io.
 		doc.UnreadableReason = "PDF 原件格式错误或内容不完整，未提交解析"
 		return doc
 	}
-	result, ocrUnavailable, err := s.pdf.parse(ctx, permission, in, data)
+	result, fallback, err := s.pdf.parse(ctx, permission, in, data)
 	if err != nil {
+		var status dbfpclient.HTTPError
+		if errors.As(err, &status) {
+			doc.PDFReceipt.Job = status.Job
+		}
 		doc.UnreadableReason = pdfFailure(err)
+		if fallback {
+			doc.UnreadableReason = "首次请求返回 HTTP 422，关闭 OCR 后仍未完成。" + doc.UnreadableReason
+		}
 		return doc
 	}
-	if ocrUnavailable {
-		slog.Warn("PDF 解析 OCR 不可用，已关闭 OCR 降级解析",
-			"attachmentId", doc.AttachmentID, "job", result.Job)
+	if fallback && !result.Rejected {
+		slog.Warn("PDF 解析首次返回 HTTP 422，已关闭 OCR 重试", "job", result.Job)
 		doc.ParseGaps = append(doc.ParseGaps, filingaudit.CoverageGap{
-			Kind: filingaudit.GapKindFieldUnverified, Location: "PDF 解析",
-			Reason: "解析服务 OCR 不可用，已关闭 OCR 降级解析，扫描页文字、字段和印章可能未识别，请核对原件",
+			Kind: filingaudit.GapKindExecutionFailed, Location: "PDF 解析",
+			Reason: "首次解析返回 HTTP 422，已关闭 OCR 重试。请核对解析作业及扫描页识别范围",
 		})
 	}
 	if result.Document != nil {
@@ -184,22 +190,19 @@ func (p *pdfProcessor) parse(ctx context.Context, permission pdfPermission,
 		})
 	}
 	result, err := parseOnce(in)
-	if err == nil || !in.AllowOCR || !isPDFUnprocessable(err) {
+	if err == nil || !in.AllowOCR || ctx.Err() != nil || !isPDFUnprocessable(err) {
 		return result, false, err
 	}
-	// 解析服务已定稿：其 OCR 依赖不可用时会对带 OCR 的请求返回普通 422。
+	// 普通 422 不足以确认故障原因。保留现有一次无 OCR 补偿，不把技术失败判作材料驳回。
 	// 审核器关闭 OCR 保留文本与视觉授权重试，降级结果按其自身授权键缓存，
 	// 避免污染 OCR 可用时的请求快照。
 	fallback := in
 	fallback.AllowOCR = false
 	result, fallbackErr := parseOnce(fallback)
-	if fallbackErr != nil {
-		return dbfpclient.Result{}, false, errors.Join(err, fallbackErr)
-	}
-	return result, true, nil
+	return result, true, fallbackErr
 }
 
-// isPDFUnprocessable 用途 识别解析服务执行 OCR 失败时返回的普通 HTTP 422 回执。
+// isPDFUnprocessable 用途 识别允许尝试无 OCR 补偿的普通 HTTP 422。
 // 参数 err 为解析器返回的错误。
 // 返回值 HTTP 422 时为真；已验源的 ZERO_CHECKBOX 驳回以结果返回，不属于错误。
 func isPDFUnprocessable(err error) bool {
@@ -218,7 +221,22 @@ func pdfFailure(err error) string {
 	case errors.Is(err, context.Canceled):
 		return "PDF 解析已取消"
 	case errors.As(err, &status):
-		return fmt.Sprintf("PDF 解析服务返回 HTTP %d，请核对作业状态", status.Status)
+		hint := "请核对解析作业状态"
+		switch status.Status {
+		case http.StatusBadRequest:
+			hint = "请核对请求格式及材料标识"
+		case http.StatusUnauthorized, http.StatusForbidden:
+			hint = "请核对服务鉴权配置和办件授权"
+		case http.StatusRequestEntityTooLarge:
+			hint = "请核对 PDF 和请求体大小限制"
+		case http.StatusUnprocessableEntity:
+			hint = "请核对请求及回包契约"
+		case http.StatusTooManyRequests:
+			hint = "服务限流，请核对作业状态后再试"
+		case http.StatusGatewayTimeout, http.StatusRequestTimeout:
+			hint = "服务超时，请先核对作业是否已执行"
+		}
+		return fmt.Sprintf("PDF 解析服务返回 HTTP %d，%s", status.Status, hint)
 	default:
 		return "PDF 解析未完成，服务不可用或回包未通过契约校验"
 	}

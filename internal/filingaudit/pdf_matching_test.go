@@ -176,12 +176,10 @@ func TestPDFUnitSelectionIgnoresUnrelatedOpenRange(t *testing.T) {
 	}
 }
 
-// TestPDFMatrixIgnoresUnrelatedOpenRange 用途 验证无关页或 scope 为 OPEN 时，
-// 已识别且底纹完整的报告矩阵仍可参与表三对拍。
-// 参数 t 为测试上下文。
-// 返回值 无。
-func TestPDFMatrixIgnoresUnrelatedOpenRange(t *testing.T) {
-	left, _ := matrixAlignmentDocuments("☑对公民、法人和其他组织的合法权益造成严重损害", "☑第二级", "☑第二级")
+// pdfOpenMatrixSample 用途 构造含九格和无关章节缺口的 PDF 矩阵。
+// 参数 无。
+// 返回值 每次新建的解析回包，允许用例独立修改读数。
+func pdfOpenMatrixSample() *dbfpclient.Document {
 	fill := func(block, raw string) *dbfpclient.Reading {
 		return &dbfpclient.Reading{State: "OK", Raw: &raw,
 			Evidence: []dbfpclient.Anchor{{Block: block, Origin: "PDF_TEXT", Quote: ""}}}
@@ -215,7 +213,7 @@ func TestPDFMatrixIgnoresUnrelatedOpenRange(t *testing.T) {
 	}
 	other := dbfpclient.Block{ID: "other", Scope: "o", Type: "TEXT", Use: "CONTENT", Text: "其他章节"}
 	blocks = append(blocks, other)
-	parsed := &dbfpclient.Document{
+	return &dbfpclient.Document{
 		Coverage: "OPEN",
 		Pages: []dbfpclient.Page{{Page: 1, Blocks: matrixBlocks, Coverage: "OPEN"},
 			{Page: 2, Blocks: []string{"other"}, Coverage: "OPEN"}},
@@ -223,6 +221,58 @@ func TestPDFMatrixIgnoresUnrelatedOpenRange(t *testing.T) {
 		Blocks: blocks,
 		Gaps:   []dbfpclient.Gap{{Target: "o", Reason: "UNCOVERED", Detail: "无关范围未闭合"}, {Target: "page:2", Reason: "AMBIGUOUS", Detail: "无关页面"}},
 	}
+}
+
+// TestPDFLocalMatrixEvidence 用途 确认无关缺口不掩盖报告正文与灰格的矛盾，局部缺口仍阻止定论。
+// 参数 t 为合成定级报告的测试上下文。
+// 返回值 无，丢失可确认矛盾或将不完整矩阵用于判错时失败。
+func TestPDFLocalMatrixEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*dbfpclient.Document)
+	}{
+		{"无关章节开放", nil},
+		{"未提供非选中格底纹", func(d *dbfpclient.Document) { d.Blocks[4].Cell.Fill = nil }},
+		{"交叉格有冲突", func(d *dbfpclient.Document) {
+			d.Gaps = append(d.Gaps, dbfpclient.Gap{Target: "v00", Reason: "DISAGREEMENT"})
+		}},
+		{"重复坐标不能凑足九格", func(d *dbfpclient.Document) {
+			d.Blocks[4].Cell.Column = 3
+		}},
+		{"缺口指向矩阵记录", func(d *dbfpclient.Document) {
+			d.Records = []dbfpclient.Record{{ID: "grid", Scope: "m", Group: "R09.matrix"}}
+			d.Gaps = append(d.Gaps, dbfpclient.Gap{Target: "grid", Reason: "AMBIGUOUS"})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parsed := pdfOpenMatrixSample()
+			if tc.change != nil {
+				tc.change(parsed)
+			}
+			doc := ProjectPDF(Document{Kind: report, AttachmentID: "r", FileName: "报告.pdf"}, parsed)
+			var out evaluation
+			checkMatrixSelection(&out, doc, 1, 1, 1, "正文选择社会秩序、公共利益")
+			if tc.change == nil {
+				if len(out.Failed) != 1 || !strings.Contains(out.Failed[0], "正文论证不一致") ||
+					len(out.Evidence) == 0 || out.Evidence[0].PDFAnchor.Page != 1 {
+					t.Fatalf("应保留有原件位置的错标结论 %+v", out)
+				}
+				return
+			}
+			if pdfMatrixComplete(doc, 1) || len(out.Failed) != 0 || len(out.Manual) == 0 {
+				t.Fatalf("有缺口的矩阵必须待核 %+v", out)
+			}
+		})
+	}
+}
+
+// TestPDFMatrixIgnoresUnrelatedOpenRange 用途 验证无关页或 scope 为 OPEN 时，
+// 已识别且底纹完整的报告矩阵仍可参与表三对拍。
+// 参数 t 为测试上下文。
+// 返回值 无。
+func TestPDFMatrixIgnoresUnrelatedOpenRange(t *testing.T) {
+	left, _ := matrixAlignmentDocuments("☑对公民、法人和其他组织的合法权益造成严重损害", "☑第二级", "☑第二级")
+	parsed := pdfOpenMatrixSample()
 	right := ProjectPDF(Document{Kind: report, AttachmentID: "r", FileName: "报告.pdf"}, parsed)
 	if !pdfMatrixComplete(right, 1) {
 		t.Fatal("已完整识别的 R09 矩阵被无关缺口判为不完整")
@@ -401,4 +451,50 @@ func TestPDFIndustrySelectionAcrossPages(t *testing.T) {
 		}
 	}
 	t.Fatalf("未生成行业类别回执: %+v", checks)
+}
+
+// TestPDFPartialMatrixNotCounted 用途 防止把未闭合矩阵的单个灰格当成唯一等级参与统计。
+// 参数 t 为合成报告测试上下文。
+// 返回值 无，片段影响等级统计或提前发布矩阵结论时失败。
+func TestPDFPartialMatrixNotCounted(t *testing.T) {
+	doc := ProjectPDF(Document{Kind: report, AttachmentID: "r", FileName: "报告.pdf"}, projectionSample(t, "report"))
+	if tally := reportGradeFrequency(doc, reportProtection{}, 0); len(tally.positions) != 0 {
+		t.Error("未闭合矩阵影响了报告内等级统计")
+	}
+	if issues := mathMatrixIssues([]Document{doc}); len(issues) > 0 {
+		t.Fatalf("局部读数不能用于预判矩阵或重复报告未选中 %+v", issues)
+	}
+}
+
+// TestPDFBoundCellsOnPartiallyBoundPage 用途 确认页内存在未归属内容时仍可核对已绑定的完整矩阵。
+// 参数 t 为单页局部归属和格级归属的测试上下文。
+// 返回值 无，页级提示覆盖可靠格子或误用未归属的矩阵格时失败。
+func TestPDFBoundCellsOnPartiallyBoundPage(t *testing.T) {
+	parsed := pdfOpenMatrixSample()
+	parsed.Gaps = append(parsed.Gaps, dbfpclient.Gap{Target: "page:1", Reason: "UNBOUND"},
+		dbfpclient.Gap{Target: "m", Reason: "UNBOUND"})
+	for _, unbound := range []bool{false, true} {
+		if unbound {
+			parsed.Gaps = append(parsed.Gaps, dbfpclient.Gap{Target: "v01", Reason: "UNBOUND"})
+		}
+		doc := ProjectPDF(Document{Kind: report, FileName: "定级报告.pdf"}, parsed)
+		if pdfMatrixComplete(doc, 1) == unbound || completePDFRange(doc) {
+			t.Errorf("未区分矩阵格与页面归属，交叉格未归属=%v", unbound)
+		}
+	}
+}
+
+// TestPDFLocalMatrixFixedText 用途 核对一格底纹缺失时仍保留其他可定位格的模板文字差异。
+// 参数 t 为合成矩阵的测试上下文。
+// 返回值 无，独立文字错误丢失或未决底纹用于定论时失败。
+func TestPDFLocalMatrixFixedText(t *testing.T) {
+	parsed := pdfOpenMatrixSample()
+	parsed.Blocks[4].Cell.Fill = nil
+	parsed.Blocks[6].Text = "第五级"
+	doc := ProjectPDF(Document{Kind: report, AttachmentID: "r", FileName: "报告.pdf"}, parsed)
+	var out evaluation
+	checkMatrixSelection(&out, doc, 1, 1, 1, "正文")
+	if len(out.Manual) == 0 || len(out.Failed) != 1 || !strings.Contains(out.Failed[0], "固定文字") {
+		t.Fatalf("应分别核对文字与底纹 %+v", out)
+	}
 }

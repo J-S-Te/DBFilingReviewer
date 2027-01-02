@@ -39,6 +39,9 @@ func TestLANServiceBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := spec.Services["reviewer"]
+	if s.Environment["FILING_AUDIT_POLICY_JSON"] != "${FILING_AUDIT_POLICY_JSON:-}" {
+		t.Fatal("未透传可选审核规则策略")
+	}
 	if !s.ReadOnly || s.User != "65532:65532" ||
 		!slices.Equal(s.Ports, []string{"127.0.0.1:18446:18446"}) ||
 		spec.Networks["default"].Name != "filing-review-lan" {

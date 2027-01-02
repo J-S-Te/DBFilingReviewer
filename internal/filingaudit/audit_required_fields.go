@@ -167,7 +167,7 @@ func setFieldOccurrence(check *AuditSubcheck, doc Document, location string) {
 	check.target = doc.evidenceAt(location, "")
 }
 
-// recordRequiredFieldGaps 用途 把缺少独立核对回执的必审字段带入覆盖状态和人工复核。
+// recordRequiredFieldGaps 用途 把未决字段与业务疑点带入覆盖状态，并保留具体核实原因。
 // 参数 coverage 为当前批次的覆盖及字段台账。
 // 返回值 无。字段级缺口按原件和位置记录。
 func recordRequiredFieldGaps(coverage *Coverage) {
@@ -193,7 +193,8 @@ func recordRequiredFieldGaps(coverage *Coverage) {
 			reason = check.Title + "：" + check.Message
 		} else if check.Key == topologyAssetIdentityField && check.Message != "" && topologyImageObservation(target) {
 			reason = check.Message
-		} else if strings.HasPrefix(check.Key, filingTableCountPrefix) || check.Key == reportConclusionNameField ||
+		} else if strings.HasPrefix(check.Key, "value_") || strings.HasPrefix(check.Key, "relation_") ||
+			strings.HasPrefix(check.Key, filingTableCountPrefix) || check.Key == reportConclusionNameField ||
 			check.Key == filingUnitNameSpec.key || check.Key == filingBranchPrefix+"grading_09_status" ||
 			strings.HasPrefix(check.Key, "filing_directory_") {
 			reason = check.Message

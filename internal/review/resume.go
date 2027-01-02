@@ -45,7 +45,7 @@ func newResumeCache() *resumeCache {
 	return &resumeCache{cases: make(map[[32]byte]*resumeCase)}
 }
 
-// resumeScope 用途 将审核授权、名录、模型档案、构建版本及全部原件绑定到同一版审核。
+// resumeScope 用途 将业务策略、授权、名录、模型档案、构建版本及原件绑定到同一版审核。
 // 参数 r 为已校验的上传请求，in 为对应清单，profile 为当前模型档案或本地标识。
 // 返回值 只保留不可逆摘要，原件无法完整读取时返回错误。
 func resumeScope(r *http.Request, in Input, profile string) ([32]byte, error) {
@@ -56,7 +56,8 @@ func resumeScope(r *http.Request, in Input, profile string) ([32]byte, error) {
 	// 宿主可能仅重排附件，摘要按唯一身份排序，真实主审仍按原清单处理。
 	in.Attachments = slices.Clone(in.Attachments)
 	slices.SortFunc(in.Attachments, func(a, b v1.Attachment) int { return strings.Compare(a.ID, b.ID) })
-	if err := enc.Encode([]any{revision, profile, filingaudit.RulesDictDigest(), in}); err != nil {
+	scope := []any{revision, profile, filingaudit.RulesDictDigest(), filingaudit.ActiveAuditPolicy(), in}
+	if err := enc.Encode(scope); err != nil {
 		return [32]byte{}, err
 	}
 	for _, item := range in.Attachments {

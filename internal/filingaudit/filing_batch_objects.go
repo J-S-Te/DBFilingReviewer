@@ -19,7 +19,7 @@ type filingBatchObject struct {
 	data     []value
 }
 
-// bindFilingBatchObjects 用途 按表二对象身份归集表三、表四、表六和定级报告，表一仍保留在批次清单。
+// bindFilingBatchObjects 用途 按表二身份归集表三至表六和报告，表一仍保留在批次清单。
 // 参数 inventory、docs 为同批物理表和报告原件。
 // 返回值 实际归集的对象，即使声明数量不符也保留已确认对象。
 func bindFilingBatchObjects(inventory filingTableInventory, docs []Document) []filingBatchObject {
@@ -96,7 +96,7 @@ func bindBatchReports(objects []filingBatchObject, identities []filingInventoryO
 // 参数 objects、identities、inventory 为已读对象、身份索引和批次原件清单。
 // 返回值 无，歧义表不进入任何对象的规则证据。
 func bindBatchSheets(objects []filingBatchObject, identities []filingInventoryObject, inventory filingTableInventory) {
-	for _, number := range []int{3, 4, 6} {
+	for _, number := range []int{3, 4, 5, 6} {
 		for _, sheet := range inventory.sheets[number] {
 			index := batchSheetOwner(objects, identities, inventory, sheet)
 			if index >= 0 {

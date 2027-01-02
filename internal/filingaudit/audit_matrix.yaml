@@ -22,6 +22,24 @@ bundles:
   E: [R03, R04, R06, R08, R09]
 # 新增地方子项时复用现有执行模式、章节包和适用条件。
 checkpoints:
+  - {rule: business_description, id: value_province, mode: CODE_ONLY, bundle: C, when: table2_cross_province_selected}
+  - {rule: business_description, id: value_city, mode: CODE_ONLY, bundle: C, when: table2_cross_city_selected}
+  - {rule: assets, id: value_ip, mode: CODE_ONLY, bundle: B, when: table2_internet_selected}
+  - {rule: assets, id: value_port, mode: CODE_ONLY, bundle: B, when: table2_internet_selected}
+  - {rule: system_information, id: value_parent, mode: CODE_ONLY, bundle: A, when: filing_form}
+  - {rule: carried_data, id: value_personal, mode: CODE_ONLY, bundle: E, when: level_2_or_above_data_unit}
+  - {rule: carried_data, id: value_growth, mode: CODE_ONLY, bundle: E, when: level_2_or_above_data_unit}
+  - {rule: object_number, id: relation_grades, mode: CODE_ONLY, bundle: A, when: filing_form}
+  - {rule: responsible_entity, id: relation_supervisor, mode: CODE_ONLY, bundle: A, when: level_3_or_above}
+  - {rule: assets, id: relation_technology, mode: CODE_ONLY, bundle: B, when: filing_form}
+  - {rule: assets, id: relation_hosting, mode: CODE_ONLY, bundle: B, when: filing_form}
+  - {rule: business_description, id: relation_audience, mode: CODE_ONLY, bundle: C, when: same_object_form_and_report, report: R03-03}
+  - {rule: business_description, id: relation_scope, mode: CODE_ONLY, bundle: C, when: same_object_form_and_report, report: R10-01}
+  - {rule: system_information, id: relation_parent, mode: CODE_ONLY, bundle: A, when: same_object_form_and_report, report: R02}
+  - {rule: assets, id: relation_deployment, mode: CODE_ONLY, bundle: B, when: same_object_form_and_report, report: R02-02}
+  - {rule: assets, id: relation_platform, mode: CODE_ONLY, bundle: B, when: same_object_form_and_report, report: R02-08}
+  - {rule: carried_data, id: relation_jurisdiction, mode: CODE_ONLY, bundle: E, when: same_object_form_and_report, report: R04}
+  - {rule: carried_data, id: relation_records, mode: CODE_ONLY, bundle: E, when: same_object_form_and_report, report: R04}
   # math_engine：本地实体对齐/CROSS_NEW_TECH_CONFLICT/CROSS_DATA_FLOW_CONFLICT。
   # DeepSeek A-E 与视觉局部核验依赖上述规则通过后再执行。
   - {rule: object_number, id: filing_batch_object_count, mode: CODE_ONLY, bundle: A, when: filing_form}

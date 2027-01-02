@@ -30,7 +30,7 @@ func reportGradeFrequency(doc Document, facts reportProtection, field int) grade
 	if field < 2 {
 		positions = facts.parts[field].grade
 		selected := readMatrixSelection(doc, field+1).grades
-		if len(selected) == 1 {
+		if len(selected) == 1 && pdfMatrixComplete(doc, field+1) {
 			index := selected[0]
 			cell := doc.Lines[index].Matrix
 			if grade := levelValue(cell.ActualText); cell.X <= 3 && cell.Y <= 3 && grade != "" &&

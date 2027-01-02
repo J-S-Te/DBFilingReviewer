@@ -126,3 +126,118 @@ func TestPDFWordMatrixPair(t *testing.T) {
 		t.Fatalf("混合原件差异核对错误 %s %s", check.Status, check.Message)
 	}
 }
+
+// TestPDFCoverageSpecificGaps 用途 核对字段冲突、任务失败和授权不足各自只发布一次。
+// 参数 t 为合成冲突回包的测试上下文。
+// 返回值 无，重复提醒、分类错误或遗漏独立问题时失败。
+func TestPDFCoverageSpecificGaps(t *testing.T) {
+	doc := ProjectPDF(Document{Kind: form, FileName: "表.pdf", AttachmentID: "f"}, projectionSample(t, "conflict"))
+	first, _ := InitialPreparedAuditReview([]Document{doc}, nil)
+	final := AuditCoverage([]Document{doc}, BatchResult{}, nil, false)
+	for _, c := range []*Coverage{first, final} {
+		conflicts, failures, unauthorized := 0, 0, 0
+		for _, g := range c.Gaps {
+			if g.AttachmentID != "f" {
+				continue
+			}
+			switch {
+			case strings.Contains(g.Reason, "冲突") && strings.Contains(g.Reason, "数据总量"):
+				conflicts++
+			case g.Kind == GapKindExecutionFailed && strings.Contains(g.Reason, "视觉"):
+				failures++
+			case g.Kind == GapKindVisualUnverified && strings.Contains(g.Reason, "授权"):
+				unauthorized++
+			case strings.Contains(g.Reason, "原文块归属或读数") || strings.Contains(g.Reason, "执行未完成") ||
+				strings.Contains(g.Reason, "该处识别未获得") || strings.Contains(g.Reason, "任务未执行"):
+				t.Errorf("重复缺口 %s", g.Reason)
+			}
+		}
+		if conflicts != 1 || failures != 1 || unauthorized != 1 {
+			t.Errorf("冲突 %d，执行失败 %d，授权不足 %d", conflicts, failures, unauthorized)
+		}
+	}
+}
+
+// TestPDFOptionEvidenceStaysPartial 用途 确认同块内不同的未决选项也会阻止推断整件缺失。
+// 参数 t 为模拟页和范围均闭合的测试上下文。
+// 返回值 无，遗漏字段或把无关字段合并时失败。
+func TestPDFOptionEvidenceStaysPartial(t *testing.T) {
+	doc := pdfBranchForm("F2", [][]string{{"网络性质", "☑互联网"}}, pdfUnknownOption("F2.06", "nature"), pdfUnknownOption("F2.09", "choice"))
+	d := doc.ParsedPDF
+	d.Coverage, d.Pages[0].Coverage, d.Scopes[0].Coverage = "CLOSED", "CLOSED", "CLOSED"
+	var c Coverage
+	c.recordPDFCoverage(doc)
+	if completePDFRange(doc) || len(c.Gaps) != 2 {
+		t.Errorf("两个独立条件均需核实且不能据此断缺 %+v", c.Gaps)
+	}
+}
+
+// TestPDFMixedFindingsKeepWordDefect 用途 防止一条 PDF 缺项抹除同一检查点已证实的 Word 问题。
+// 参数 t 为混合材料的测试上下文。
+// 返回值 无，丢失已证实缺陷或继续显示未经证实的缺项时失败。
+func TestPDFMixedFindingsKeepWordDefect(t *testing.T) {
+	pdf := ProjectPDF(Document{Kind: form, AttachmentID: "p", FileName: "表.pdf"}, projectionSample(t, "form"))
+	word := Document{Kind: report, AttachmentID: "w", FileName: "报告.docx"}
+	missing := reviewFinding{Kind: "defect", FindingType: "missing", Text: "无依据缺项", Evidence: []Evidence{pdf.evidenceAt("第 1 页", "栏目")}}
+	confirmed := reviewFinding{Kind: "defect", FindingType: "missing", Text: "报告实填格为空", Evidence: []Evidence{word.evidenceAt("第 3 段", "实填格")}}
+	for _, findings := range [][]reviewFinding{{missing, confirmed}, {confirmed, missing}} {
+		receipt := semanticReceipt{result: Result{Status: "fail", RuleID: "assets", Message: missing.Text, findings: findings}}
+		guardPDFMissing(&receipt, []Document{pdf, word})
+		got := receipt.result
+		if got.Status != "fail" || len(got.findings) != 2 || !strings.Contains(got.Message, confirmed.Text) ||
+			strings.Contains(got.Message, missing.Text) || !slices.ContainsFunc(got.findings, func(f reviewFinding) bool {
+			return f.Kind == "pending" && len(f.Evidence) == 1 && f.Evidence[0].AttachmentID == "p"
+		}) {
+			t.Errorf("未按问题保留原件证据 %s %s", got.Status, got.Message)
+		}
+	}
+}
+
+// TestPDFDegradedRange 用途 核对曾关闭 OCR 补偿的结果只用于局部实证。
+// 参数 t 为模拟解析服务声明完整的测试上下文。
+// 返回值 无，补偿识别结果用于推断整件缺失时失败。
+func TestPDFDegradedRange(t *testing.T) {
+	doc := pdfBranchForm("F2", [][]string{{"网络性质", "☑互联网"}})
+	d := doc.ParsedPDF
+	d.Coverage, d.Pages[0].Coverage, d.Scopes[0].Coverage = "CLOSED", "CLOSED", "CLOSED"
+	if !completePDFRange(doc) {
+		t.Fatal("闭合对照组不完整")
+	}
+	doc.ParseGaps = []CoverageGap{{Kind: GapKindExecutionFailed, Location: "PDF 解析"}}
+	if completePDFRange(doc) {
+		t.Error("技术降级后不能推断全文缺失")
+	}
+}
+
+// TestPDFTaskFailureSurvivesLimit 用途 确保长文档的大量页级提示不挤掉解析任务失败。
+// 参数 t 为超过单件提示上限的测试上下文。
+// 返回值 无，丢失技术失败或提示数量超过原有上限时失败。
+func TestPDFTaskFailureSurvivesLimit(t *testing.T) {
+	doc := ProjectPDF(Document{Kind: form, AttachmentID: "a"}, projectionSample(t, "conflict"))
+	for i := 3; i <= 150; i++ {
+		page := doc.ParsedPDF.Pages[0]
+		page.Page, page.Coverage, page.Blocks = i, "OPEN", nil
+		doc.ParsedPDF.Pages = append(doc.ParsedPDF.Pages, page)
+	}
+	var coverage Coverage
+	coverage.recordPDFCoverage(doc)
+	if len(coverage.Gaps) > 129 || !slices.ContainsFunc(coverage.Gaps, func(g CoverageGap) bool { return g.Kind == GapKindExecutionFailed }) {
+		t.Error("任务失败被大批页级提示覆盖")
+	}
+}
+
+// TestPDFTechnologyFieldGaps 用途 避免将同块中的角色和部署模式读数问题误报为是否采用云计算。
+// 参数 t 为两个字段共用原件位置的测试上下文。
+// 返回值 无，字段提示被错误合并或标签不符时失败。
+func TestPDFTechnologyFieldGaps(t *testing.T) {
+	cloud := pdfUnknownOption("F4.cloud", "role")
+	cloud.Fields = append(cloud.Fields, pdfUnknownOption("F4.cloud", "deployment").Fields...)
+	doc := pdfBranchForm("F4", [][]string{{"是否采用云计算", "☑是 □否"}}, cloud)
+	var c Coverage
+	c.recordPDFCoverage(doc)
+	for _, name := range []string{"责任主体类型", "部署模式"} {
+		if !slices.ContainsFunc(c.Gaps, func(g CoverageGap) bool { return strings.Contains(g.Reason, name) }) {
+			t.Errorf("缺少%s的独立提示", name)
+		}
+	}
+}

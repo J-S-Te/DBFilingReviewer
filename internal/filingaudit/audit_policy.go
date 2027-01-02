@@ -10,7 +10,7 @@ import (
 
 // AuditPolicyVersion 是当前业务规则前提配置的版本。修改任何规则前提时必须递增版本，
 // 并在回归测试中保留旧版本行为，避免静默改变审核口径。
-const AuditPolicyVersion = "2026-12-16.1"
+const AuditPolicyVersion = "2027-01-02.1"
 
 // AuditPolicy 保存可在进程启动时注入的业务规则前提；不是模型提示词。
 // 未设置环境变量时使用保守默认：保留既有业务口径。
@@ -20,11 +20,13 @@ type AuditPolicy struct {
 	// 备案表表一 06 单位负责人、08 网络安全责任部门联系人、10 数据安全管理部门联系人
 	// 任一已填姓名相同；为假时不因姓名不同判缺陷。角色责任本身仍按其他规则核对。
 	ResponsibilityNameMatchRequired bool `json:"responsibilityNameMatchRequired"`
+	FilingValueChecks               bool `json:"filingValueChecks"`
+	FilingRelationChecks            bool `json:"filingRelationChecks"`
 }
 
 // DefaultAuditPolicy 用途 返回未配置时使用的业务规则前提。
 // 参数 无。
-// 返回值 保留既有口径的 v2026-12-16.1 策略。
+// 返回值 保留既有口径，新增表内和关联核验均须显式开启。
 func DefaultAuditPolicy() AuditPolicy {
 	return AuditPolicy{Version: AuditPolicyVersion, ResponsibilityNameMatchRequired: true}
 }
@@ -58,15 +60,28 @@ func SetAuditPolicy(policy AuditPolicy) error {
 }
 
 // LoadAuditPolicyJSON 用途 从配置文本加载有版本的业务规则前提。
-// 参数 raw 为 JSON，不允许未知字段，避免配置拼写错误静默退回默认值。
+// 参数 raw 为一份带版本的 JSON，不允许未知字段或尾随内容。
 // 返回值 校验后的策略；空文本返回默认策略。
 func LoadAuditPolicyJSON(raw string) (AuditPolicy, error) {
 	if strings.TrimSpace(raw) == "" {
 		return DefaultAuditPolicy(), nil
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
+		return AuditPolicy{}, fmt.Errorf("解析审核业务策略失败: %w", err)
+	}
+	// 纯旧配置保留历史默认值。使用新开关时，未声明的主管核对沿用服务默认策略。
+	var policy AuditPolicy
+	for key, value := range fields {
+		if string(value) == "null" {
+			return AuditPolicy{}, fmt.Errorf("审核策略字段不可为 null")
+		}
+		if strings.EqualFold(key, "filingRelationChecks") || strings.EqualFold(key, "filingValueChecks") {
+			policy.ResponsibilityNameMatchRequired = DefaultAuditPolicy().ResponsibilityNameMatchRequired
+		}
+	}
 	decoder := json.NewDecoder(strings.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	var policy AuditPolicy
 	if err := decoder.Decode(&policy); err != nil {
 		return AuditPolicy{}, fmt.Errorf("解析审核业务策略失败: %w", err)
 	}

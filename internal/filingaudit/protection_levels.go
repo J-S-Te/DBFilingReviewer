@@ -696,11 +696,11 @@ func protectionPartCriteria(doc Document, part protectionNarrative) (subject, de
 func checkMatrixSelection(out *evaluation, doc Document, table, subject, degree int, basis string) {
 	label := []string{"R09 表一", "R13 表二"}[table-1]
 	checkMatrixFixedText(out, doc, table, label)
-	selection := readMatrixSelection(doc, table)
-	if doc.ParsedPDF != nil && !completePDFRange(doc) {
-		out.Manual = append(out.Manual, label+" 识别范围不完整，请核对原件底纹")
+	if !pdfMatrixComplete(doc, table) {
+		out.Manual = append(out.Manual, label+" 矩阵坐标、等级或底纹未完整确认，请核对原件")
 		return
 	}
+	selection := readMatrixSelection(doc, table)
 	if selection.ambiguous {
 		out.Manual = append(out.Manual, label+"有多张同名矩阵，底纹需按实际对象核验")
 		return
@@ -746,6 +746,9 @@ func checkMatrixFixedText(out *evaluation, doc Document, table int, label string
 		}
 		expected := matrixFixedText(cell)
 		if expected == "" || strings.Join(strings.Fields(cell.ActualText), "") == expected {
+			continue
+		}
+		if doc.ParsedPDF != nil && !pdfMatrixTextReliable(doc, i) {
 			continue
 		}
 		actual := strings.TrimSpace(cell.ActualText)

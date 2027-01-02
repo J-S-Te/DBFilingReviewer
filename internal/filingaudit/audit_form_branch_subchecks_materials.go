@@ -23,6 +23,9 @@ func planFilingMaterialsBranch(doc Document, group filingSubcheckRows, tables []
 		outcome.Notes = []string{"同对象表三 03 实填为" + protectionGradeLabel(grade)}
 	}
 	applicability := filingBranchCheck(doc, group, "assets", "materials_applicability", title, input, outcome)
+	if doc.ParsedPDF != nil && grade == "" {
+		return []AuditSubcheck{applicability}
+	}
 	if grade != "" && grade < "3" && applicability.Status == "checked" {
 		applicability.Status = "not_applicable"
 		return []AuditSubcheck{applicability}
@@ -78,7 +81,7 @@ func filingMaterialsGrade(doc Document, materials filingSubcheckRows, tables []f
 	}
 	grade := branchFieldInput(doc, matched[0].rows, "定级对象安全保护等级|定级对象的安全保护等级")
 	matchedRefs = append(matchedRefs, grade.label)
-	if !grade.known {
+	if !grade.known || pdfChoiceUncertain(doc, matched[0], "F3.03", "level") {
 		return "", input, matchedRefs
 	}
 	matchedRefs = append(matchedRefs, grade.evidence...)

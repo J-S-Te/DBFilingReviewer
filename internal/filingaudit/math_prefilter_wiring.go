@@ -194,6 +194,9 @@ func mathComplianceIssues(docs []Document, plan []AuditSubcheck) []Issue {
 	return kept
 }
 
+// mathMatrixIssues 用途 仅使用证据完整的矩阵进行等级预检。
+// 参数 docs 为同批审核材料。
+// 返回值 已确认的等级问题或可读矩阵的选格待核项。
 func mathMatrixIssues(docs []Document) []Issue {
 	var issues []Issue
 	for _, doc := range docs {
@@ -202,8 +205,12 @@ func mathMatrixIssues(docs []Document) []Issue {
 			continue
 		}
 		level := mathDeclaredLevel(doc)
-		selected := false
+		selected, readable := false, false
 		for table := 1; table <= 2; table++ {
+			if !pdfMatrixComplete(doc, table) {
+				continue
+			}
+			readable = true
 			selection := reportGrayMatrixSelection(doc, table)
 			if selection.grade == "" {
 				continue
@@ -214,7 +221,7 @@ func mathMatrixIssues(docs []Document) []Issue {
 			}
 			issues = append(issues, EvaluateGradingMatrix(selection.x, selection.y, level)...)
 		}
-		if !selected {
+		if readable && !selected {
 			issue := mathIssue("math_matrix", "matrix_no_selected_shading", "", "定级矩阵",
 				"未检测到矩阵选中底纹（待人工核验）", nil)
 			issue.Kind, issue.Status, issue.TerminalFinding = "pending", "pending", false

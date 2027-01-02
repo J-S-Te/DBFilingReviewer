@@ -13,6 +13,21 @@
 7. `REVIEW_MAX_CONCURRENCY` 为 HTTP 审核准入上限（默认 4、范围 1–16），超限返回 429。LibreOffice、Poppler、Tesseract 另有独立的 3 个重型子进程槽位，不占用该上限。可选 `REVIEW_REDIS_URL`（`redis://`/`rediss://`，含凭据时只放 0600 环境文件）会启用 Redis 分布式续审：`SET NX` 占用锁、异版 409、AES-256-GCM 加密快照及 TTL；配置后优先于本机共享目录。未设置时保持内存/共享卷单机模式，不连接任何外部服务。Redis 不可用会使启动失败，须与审核服务同受信网络。
 8. `REVIEW_RULES_DICT_PATH` 可选，指向审核服务可读的规则词典 YAML（如放进只读 `REVIEW_CONFIG_DIR`）；未设置使用内嵌默认词典。外部规则覆盖/追加拓扑设备同义词、区域/术语异写、技术缩写错字、模板说明前缀与关键阈值；非法 YAML、未知字段或越界阈值会阻断启动。词典 SHA-256 摘要进入配置指纹与续审范围，更新词典需保留旧文件和回滚版本。
 
+## 可选的业务审核策略
+
+在审核服务的私有环境文件中配置单行 `FILING_AUDIT_POLICY_JSON`，服务启动时读取。
+两组[业务核验](../docs/pdf-review.md#可选业务规则)默认关闭，对 Word、PDF 与混合办件统一生效。
+`filingValueChecks` 开启 2.1 表内核验，`filingRelationChecks` 开启 2.2 关联核验。
+两项可以单独切换。以下示例保留默认主管人员姓名核对，并开启两组扩展。
+
+```dotenv
+FILING_AUDIT_POLICY_JSON={"version":"2027-01-02.1","responsibilityNameMatchRequired":true,"filingValueChecks":true,"filingRelationChecks":true}
+```
+
+已有策略请保留实际使用的 `responsibilityNameMatchRequired` 值，更新版本号并显式指定新开关。
+版本号建议使用字母、数字、短横线或点。开关只接受布尔值，未知字段会导致启动失败。
+变更策略后沿用旧续审键会产生范围冲突，需按新策略重新发起审核。回退时恢复原策略配置。
+
 ## 可选的 PDF 解析服务
 
 默认开启：向解析服务方确认受信 HTTPS 地址和证书，

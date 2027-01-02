@@ -22,6 +22,7 @@ SINGLE = {"DEEPSEEK_API_KEY", "DEEPSEEK_VISION_MODEL", "DEEPSEEK_BASE_URL"}
 ROUTED = {"REVIEW_TEXT_API_KEY", "REVIEW_VISION_API_KEY"}
 CHANNELS = SINGLE | ROUTED
 SYSTEM = {
+    "FILING_AUDIT_POLICY_JSON",
     "REVIEW_SERVICE_TOKEN", "REVIEW_REVISION", "REVIEW_CONFIG_DIR", "REVIEW_AUDIT_CALL_CONTENT",
     "DBFP_ENABLED", "DBFP_ENDPOINT", "DBFP_TOKEN", "DBFP_TIMEOUT", "DBFP_MAX_CONCURRENCY",
 }
@@ -124,13 +125,33 @@ def runtime_dbfp():
     return data
 
 
+def check_policy(raw):
+    """用途 只允许受管审核策略使用单行 JSON，拒绝插值和无效版本。
+    参数 raw 为部署配置中的原始策略字符串。
+    返回值 无，参数无效时阻止发布。
+    """
+    require(isinstance(raw, str) and re.fullmatch(r'[a-zA-Z0-9{}":,._ -]+', raw),
+            "审核策略须为单行 JSON")
+    try:
+        policy = json.loads(raw)
+    except ValueError:
+        raise Failure("审核策略格式错误") from None
+    require(isinstance(policy, dict) and isinstance(policy.get("version"), str)
+            and policy["version"].strip() and all(isinstance(value, bool)
+            for key, value in policy.items() if key != "version"), "请核对审核策略版本及开关")
+
+
 def encode(values):
-    """用途 输出可由平台 systemd 和本机 Compose 使用的受限键值文件。
+    """用途 保存受限服务变量，独立审核策略按单行 JSON 校验。
     参数 values 是经白名单筛选的变量。
     返回值 单行变量组成的文本，存在歧义字符时中止并要求本地配置。
     """
-    require(all(isinstance(v, str) and re.fullmatch(r"[a-zA-Z0-9:/._+=@~%-]+", v)
-                for v in values.values()), "不支持的配置字符，请在主机调整")
+    for key, value in values.items():
+        if key == "FILING_AUDIT_POLICY_JSON":
+            check_policy(value)
+        else:
+            require(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9:/._+=@~%-]+", value),
+                    "不支持的配置字符，请在主机调整")
     return "".join(f"{key}={value}\n" for key, value in sorted(values.items()))
 
 
@@ -175,7 +196,7 @@ def legacy_config():
 
 
 def validate(model, env, *, require_pdf=True):
-    """用途 验证解析配置、模型类型、视觉开关、服务身份及脱敏明细政策。
+    """用途 验证审核与解析配置、模型类型、视觉开关、服务身份及脱敏明细政策。
     参数 model 为无内嵌密钥的审核策略，env 是本机服务配置。
     返回值 无，缺凭据或混用了不同通道则中止。
     """
@@ -183,6 +204,8 @@ def validate(model, env, *, require_pdf=True):
             and set(env) <= CHANNELS | SYSTEM and len(env.get("REVIEW_SERVICE_TOKEN", "")) >= 32
             and env.get("REVIEW_AUDIT_CALL_CONTENT", "false") in {"true", "false"},
             "审核服务配置不完整")
+    if "FILING_AUDIT_POLICY_JSON" in env:
+        check_policy(env["FILING_AUDIT_POLICY_JSON"])
     enabled = env.get("DBFP_ENABLED", "true")
     require(enabled in {"true", "false"}, "PDF 解析开关须为布尔值")
     if enabled == "true" and require_pdf:

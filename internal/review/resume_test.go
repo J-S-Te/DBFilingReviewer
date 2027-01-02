@@ -64,7 +64,7 @@ func TestAuditResumeBoundary(t *testing.T) {
 	}
 }
 
-// TestResumeIdentity 用途 确认原件内容、原件名、模型与授权变化不能命中相同审核范围。
+// TestResumeIdentity 用途 确认原件、策略、模型与授权变化不能命中相同审核范围。
 // 参数 t 为合成附件和服务端档案测试上下文。
 // 返回值 无，摘要只看部分附件或忽略授权时失败。
 func TestResumeIdentity(t *testing.T) {
@@ -92,6 +92,19 @@ func TestResumeIdentity(t *testing.T) {
 		return scope
 	}
 	base := key(raw, "model", true, false)
+	previous := filingaudit.ActiveAuditPolicy()
+	t.Cleanup(func() { _ = filingaudit.SetAuditPolicy(previous) })
+	changedPolicy := previous
+	changedPolicy.Version = "policy-changed"
+	if err := filingaudit.SetAuditPolicy(changedPolicy); err != nil {
+		t.Fatal(err)
+	}
+	if key(raw, "model", true, false) == base {
+		t.Fatal("变更审核策略后误用旧回执")
+	}
+	if err := filingaudit.SetAuditPolicy(previous); err != nil {
+		t.Fatal(err)
+	}
 	changed := bytes.Clone(raw)
 	changed[bytes.LastIndex(changed, []byte("word/document.xml"))] = 'x'
 	if key(changed, "model", true, false) == base || key(raw, "other", true, false) == base ||

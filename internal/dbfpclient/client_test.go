@@ -420,3 +420,20 @@ func TestOCRRejection(t *testing.T) {
 		}
 	}
 }
+
+// TestPDFErrorJobFiltering 用途 仅允许单个符合解析服务格式的作业号用于排障。
+// 参数 t 为无网络的响应校验上下文。
+// 返回值 无，伪造、多值或过长的头部进入技术提示时失败。
+func TestPDFErrorJobFiltering(t *testing.T) {
+	for _, jobs := range [][]string{{"job-123"}, {"job-private"}, {"job-1", "job-2"}, {"job-" + strings.Repeat("9", 1024)}} {
+		resp := &http.Response{StatusCode: 429, Header: http.Header{}}
+		for _, job := range jobs {
+			resp.Header.Add("X-DBFP-Job", job)
+		}
+		_, err := (Client{}).response(t.Context(), authorized, "", resp)
+		var status HTTPError
+		if !errors.As(err, &status) || (status.Job == "job-123") != (jobs[0] == "job-123") || (jobs[0] != "job-123" && status.Job != "") {
+			t.Error("技术失败时未正确过滤作业号")
+		}
+	}
+}

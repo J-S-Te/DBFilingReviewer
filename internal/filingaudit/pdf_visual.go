@@ -119,7 +119,8 @@ func pdfVisualChecks(object semanticObject, sources []preparedSource, coverage *
 				p.gap(coverage, line, "assets", "report_topology_scope",
 					"请对照 PDF 拓扑原图和 R02 正文核实尚无图文双边依据的关系及设备数量。")
 			case doc.Kind == form && b.Image.Kind == "CERTIFICATE" && p.scopes[b.Scope].Code == "F4":
-				if filingCertificateVisualNotApplicable(doc, p.image(b, "filing_certificate")) {
+				if pdfCertificateDeferred(doc.ParsedPDF, b.Scope, line.CertificateTechnology) ||
+					filingCertificateVisualNotApplicable(doc, p.image(b, "filing_certificate")) {
 					continue
 				}
 				key := ""

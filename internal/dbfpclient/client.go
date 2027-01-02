@@ -77,7 +77,10 @@ type Result struct {
 }
 
 // HTTPError 返回受控状态，调用者不得用服务端原始错误正文构造审核问题。
-type HTTPError struct{ Status int }
+type HTTPError struct {
+	Status int
+	Job    string
+}
 
 // Error 用途 仅公开受控 HTTP 状态。
 // 参数 无。
@@ -201,23 +204,27 @@ func (c Client) request(
 	return req, digest, nil
 }
 
-// 用途 仅接收规定状态、作业号、媒体类型和预算内的回包。
+// response 用途 校验状态、作业号、媒体类型和响应预算，错误仅保留受控诊断信息。
 // 参数 ctx 为办件上下文，in 为身份和授权，digest 为原件摘要，resp 为响应。
 // 返回值 通过校验的结果，异常时返回空结果和受控错误。
 func (c Client) response(
 	ctx context.Context, in Input, digest string, resp *http.Response,
 ) (Result, error) {
+	failure := HTTPError{Status: resp.StatusCode}
+	jobs := resp.Header.Values("X-DBFP-Job")
+	if len(jobs) == 1 && len(jobs[0]) <= 64 && jobID.MatchString(jobs[0]) {
+		failure.Job = jobs[0]
+	}
 	typ, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusUnprocessableEntity {
-		return Result{}, HTTPError{resp.StatusCode}
+		return Result{}, failure
 	}
 	if err != nil || typ != "application/json" || len(resp.Header.Values("Content-Type")) != 1 {
 		if resp.StatusCode == http.StatusOK {
 			return Result{}, errInvalid
 		}
-		return Result{}, HTTPError{resp.StatusCode}
+		return Result{}, failure
 	}
-	jobs := resp.Header.Values("X-DBFP-Job")
 	if len(jobs) != 1 || !jobID.MatchString(jobs[0]) {
 		return Result{}, errInvalid
 	}

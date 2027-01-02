@@ -24,10 +24,11 @@ type filingSubcheckRows struct {
 	rows  []*filingFormRow
 }
 
-// planFilingDetailSubchecks 用途 为表二和表六的每个可识别物理表单独登记必审实填项。
+// planFilingDetailSubchecks 用途 按物理表登记表二和表六必审实填及可选数值核验。
 // 参数 docs 为本批备案原件及其定级报告。
 // 返回值 带同表实填证据的各栏回执，缺证时保留可定位的待核项。
 func planFilingDetailSubchecks(docs []Document) []AuditSubcheck {
+	extensions := ActiveAuditPolicy().FilingValueChecks
 	reports := make(map[materialKey]Document)
 	for _, object := range semanticObjects(docs) {
 		if !object.unresolved && len(object.documents) == 2 {
@@ -56,6 +57,9 @@ func planFilingDetailSubchecks(docs []Document) []AuditSubcheck {
 		reported := personalReportFacts(doc, reports[doc.materialKey()], dataTables)
 		for _, group := range tables {
 			fields := planDetailTableSubchecks(doc, group, texts)
+			if extensions {
+				fields = append(fields, filingValueChecks(doc, group)...)
+			}
 			if group.table.number == 2 {
 				fields = append(fields, planNetworkFilingConditions(doc, group)...)
 			} else {

@@ -203,7 +203,8 @@ func planNetworkFilingConditions(doc Document, table filingSubcheckRows) []Audit
 		checks = append(checks, conflict)
 	}
 	if cell, found := findFilingConditionCell(table, "网络性质"); found &&
-		selectedFilingConditionOption(cell.value.Text, "互联网") != "" {
+		selectedFilingConditionOption(cell.value.Text, "互联网") != "" &&
+		!pdfChoiceUncertain(doc, table, "F2.06", "nature") {
 		ref := filingCellEvidence(doc, cell.value)
 		for _, spec := range []filingConditionField{
 			{"internet_source_ip", "表二互联网源站 IP 范围", []string{"源站ip地址范围", "源站ip范围"}},
@@ -214,7 +215,8 @@ func planNetworkFilingConditions(doc Document, table filingSubcheckRows) []Audit
 		}
 	}
 	if cell, found := findFilingConditionCell(table, "是否分系统", "是否为分系统"); found &&
-		technologyChoice(cell.value.Text) == "yes" {
+		technologyChoice(cell.value.Text) == "yes" &&
+		!pdfChoiceUncertain(doc, table, "F2.09", "choice") {
 		ref := filingCellEvidence(doc, cell.value)
 		checks = append(checks, checkConditionalFilingPresence(doc, table, SystemInformationRuleID,
 			filingConditionField{"parent_system", "表二上级系统名称", []string{"上级系统名称"}}, ref))
@@ -229,7 +231,7 @@ func planNetworkFilingConditions(doc Document, table filingSubcheckRows) []Audit
 // 返回值 跨省和跨地市的独立回执，无法确认数量格时保持待核。
 func planFilingServiceQuantities(doc Document, table filingSubcheckRows) []AuditSubcheck {
 	cell, found := findFilingConditionCell(table, "地理服务范围", "服务范围")
-	if !found {
+	if !found || pdfChoiceUncertain(doc, table, "F2.05", "scope") {
 		return nil
 	}
 	var checks []AuditSubcheck
@@ -264,7 +266,7 @@ func planDataFilingConditions(doc Document, table filingSubcheckRows, reported .
 	}
 	if cell, found := findFilingConditionCell(table, "数据来源"); found {
 		option := selectedFilingConditionOption(cell.value.Text, "其他")
-		if option != "" {
+		if option != "" && !pdfChoiceUncertain(doc, table, "F6.09", "choice") {
 			var outcome evaluation
 			outcome.addEvidence(filingCellEvidence(doc, cell.value))
 			if suffix := strings.Trim(strings.SplitN(option, "其他", 2)[1], " \t　（）():：_＿—-"); filled(suffix) {
@@ -348,6 +350,12 @@ func planFilingPersonalConditions(doc Document, table filingSubcheckRows, report
 	if !found {
 		return nil
 	}
+	spec := filingConditionField{key: "personal_selection", title: "表六个人信息勾选"}
+	if pdfChoiceUncertain(doc, table, "F6.06", "choice") {
+		outcome := evaluation{Manual: []string{"表六 06 个人信息涉及情况未确认，请核对勾选后再确定数量要求"}}
+		outcome.addEvidence(filingCellEvidence(doc, cell.label))
+		return []AuditSubcheck{filingConditionReceipt(doc, table, carriedDataRuleID, spec, cell, outcome)}
+	}
 	var selected personalClass
 	var ref Evidence
 	outcome := evaluation{Notes: []string{"表六个人信息涉及时的实际勾选已核对"}}
@@ -388,7 +396,7 @@ func planFilingPersonalConditions(doc Document, table filingSubcheckRows, report
 		}
 	}
 	checks := []AuditSubcheck{filingConditionReceipt(doc, table, carriedDataRuleID,
-		filingConditionField{key: "personal_selection", title: "表六个人信息勾选"}, cell, outcome)}
+		spec, cell, outcome)}
 	if !personal {
 		return checks
 	}

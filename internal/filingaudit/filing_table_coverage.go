@@ -21,7 +21,7 @@ type filingTableRequirement struct {
 	issues  []string
 }
 
-// planFilingTableCoverage 用途 按同批备案原件分别核对表一至表六适用性、张数和缺整表。
+// planFilingTableCoverage 用途 按同批原件核对各表适用性、张数和可唯一关联的业务事实。
 // 参数 docs、unit 为当前材料快照及关联备案单位。
 // 返回值 可独立发布的六张表回执；没有任何备案表文件时沿用主材料缺失处理。
 func planFilingTableCoverage(docs []Document, unit Unit) []AuditSubcheck {
@@ -39,7 +39,12 @@ func planFilingTableCoverage(docs []Document, unit Unit) []AuditSubcheck {
 	if check, ok := filingBatchCountReceipt(inventory, population, docs); ok {
 		plan = append(plan, check)
 	}
-	return append(plan, planBatchCrossChecks(bindFilingBatchObjects(inventory, docs))...)
+	batch := bindFilingBatchObjects(inventory, docs)
+	plan = append(plan, planBatchCrossChecks(batch)...)
+	if ActiveAuditPolicy().FilingRelationChecks {
+		plan = append(plan, filingRelationChecks(inventory, population, batch)...)
+	}
+	return plan
 }
 
 // filingTableRequirements 用途 按单位、同一对象、新技术、最终级别和数据分类推导各表数量依据。

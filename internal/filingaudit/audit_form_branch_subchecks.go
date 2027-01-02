@@ -3,6 +3,7 @@ package filingaudit
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -175,6 +176,9 @@ func planFilingTechnologyBranch(doc Document, group filingSubcheckRows, rows []*
 	if slices.Equal(selected, []string{"否"}) {
 		return []AuditSubcheck{declinedFilingTechnology(doc, group, rows, adoption, tech, check)}
 	}
+	if doc.ParsedPDF != nil && len(selected) == 0 {
+		return []AuditSubcheck{check}
+	}
 	adopted := slices.Contains(selected, "是")
 	plan := []AuditSubcheck{check}
 	for _, field := range filingBranchCommonFields[tech] {
@@ -296,6 +300,9 @@ func planFilingGradingBranches(doc Document, group filingSubcheckRows) []AuditSu
 // 返回值 分开记录的状态与附件回执。
 func planFilingChecklistBranch(doc Document, group filingSubcheckRows, spec filingBranchChecklist) []AuditSubcheck {
 	status, choice, input := filingChecklistInputs(doc, group, spec)
+	if doc.ParsedPDF != nil && choice == "" {
+		return []AuditSubcheck{status}
+	}
 	title := branchChecklistTitle(group, spec) + "附件名称"
 	outcome := branchAttachmentOutcome(input, status.Evidence, choice, title, group.table.number == 5)
 	check := filingBranchCheck(doc, group, spec.rule, spec.key+"_attachment", title, input, outcome)
@@ -321,6 +328,9 @@ func filingChecklistInputs(doc Document, group filingSubcheckRows, spec filingBr
 
 	}
 	choice := branchChecklistChoice(status, spec)
+	if doc.ParsedPDF != nil && pdfChoiceUncertain(doc, group, "F"+strconv.Itoa(group.table.number)+"."+spec.code, "choice") {
+		choice = ""
+	}
 	title := branchChecklistTitle(group, spec)
 	if !strings.HasSuffix(title, "状态") {
 		title += "状态"
@@ -588,6 +598,15 @@ func branchFieldInput(doc Document, rows []*filingFormRow, labels string) filing
 			}
 			found = true
 			input = filingBranchInput{label: label, target: label}
+			if row.Table == 4 && doc.ParsedPDF != nil {
+				at := cell.Line
+				if at < 0 && index+1 < len(row.Cells) {
+					at = row.Cells[index+1].Line
+				}
+				if at >= 0 && at < len(doc.Lines) && pdfTechnologyUncertain(doc, doc.Lines[at].PDFScope, labels) {
+					return input
+				}
+			}
 			if inline {
 				input = branchCellInput(doc, cell, label)
 				_, _, input.text = branchLabel(input.text, labels)

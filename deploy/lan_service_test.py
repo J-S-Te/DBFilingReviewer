@@ -142,6 +142,23 @@ class LocalRelease(unittest.TestCase):
             self.assertEqual(execute.call_args.args[1:], (
                 "exec", "-T", "reviewer", "/usr/local/bin/reviewer", "filing-model-smoke"))
 
+    def test_optional_filing_policy(self):
+        """用途 验证本机环境可以按版本传递审核规则开关。
+        参数 self 为隔离的服务环境。
+        返回值 无，允许字段无法保存或透传时失败。
+        """
+        raw = '{"version":"fixture","filingValueChecks":true,"filingRelationChecks":false}'
+        env = dict(self.env, REVIEW_SERVICE_TOKEN="a" * 32, FILING_AUDIT_POLICY_JSON=raw)
+        service.validate(self.legacy, env)
+        self.assertIn("FILING_AUDIT_POLICY_JSON=" + raw, service.encode(env))
+        for invalid in ('{"version":"bad","filingValueChecks":"false"}', '{"version":""}',
+                        '{"version":"${PATH}"}', raw + "\nEXTRA=value", "not-json"):
+            env["FILING_AUDIT_POLICY_JSON"] = invalid
+            with self.assertRaises(service.Failure):
+                service.validate(self.legacy, env)
+        with self.assertRaises(service.Failure):
+            service.encode({"REVIEW_SERVICE_TOKEN": raw})
+
     # 用途 检查解析默认开启且必须配齐 HTTPS 端点与独立服务令牌，显式 false 才可停用。
     # 参数 self 为本机隔离的配置环境。
     # 返回值 无，配置启用不完整或停用时依赖解析器会失败。

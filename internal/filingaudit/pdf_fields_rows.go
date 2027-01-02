@@ -110,6 +110,7 @@ func (p *pdfProjection) attachFormRow(indexes []int, sheets map[string]int) {
 	for _, i := range indexes {
 		line := p.lines[i]
 		if line.PDFUncertain {
+			first.FormRow = pdfTechnologyHeading(row)
 			return
 		}
 		fields := p.fields[line.PDFBlockID]
